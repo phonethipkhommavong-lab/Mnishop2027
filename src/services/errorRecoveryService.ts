@@ -419,14 +419,32 @@ export async function fetchWithAutoRetry(
 export function installGlobalResilientFetch(): void {
   if (typeof window === 'undefined' || resilientFetchInstalled) return;
   resilientFetchInstalled = true;
+  if (typeof window.fetch !== 'function') return;
   rawFetchRef = window.fetch.bind(window);
 
-  window.fetch = (
+  const wrappedFetch = (
     input: RequestInfo | URL,
     init?: RequestInit
   ): Promise<Response> => {
     return fetchWithAutoRetry(input, init, AUTO_RETRY_ATTEMPTS);
   };
+
+  try {
+    const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (!desc || desc.writable || typeof desc.set === 'function') {
+      window.fetch = wrappedFetch;
+    } else if (desc.configurable) {
+      Object.defineProperty(window, 'fetch', {
+        value: wrappedFetch,
+        writable: true,
+        configurable: true,
+      });
+    }
+    // If window.fetch is a non-configurable getter-only property (e.g. Google AI Studio preview sandbox),
+    // gracefully keep the host fetch without crashing app startup.
+  } catch {
+    // Gracefully skip patching window.fetch in read-only sandboxed environments
+  }
 }
 
 export function installGlobalErrorHandlers(): void {
