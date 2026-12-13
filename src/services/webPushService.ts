@@ -1,4 +1,5 @@
 import { AppLanguage } from '../types/shop';
+import { getAdminAuthHeaders } from './adminAuthService';
 
 const PUSH_DISMISSED_UNTIL_KEY = 'minishop_push_prompt_dismissed_until_v1';
 const PUSH_ENDPOINT_KEY = 'minishop_push_active_endpoint_v1';
@@ -119,12 +120,16 @@ async function postSubscriptionToServer(params: {
     if (!subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
       return false;
     }
+    const headers: HeadersInit =
+      params.role === 'admin'
+        ? getAdminAuthHeaders(true)
+        : {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          };
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
+      headers,
       credentials: 'include',
       body: JSON.stringify({
         subscription: {

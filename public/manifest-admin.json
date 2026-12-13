@@ -1,0 +1,39 @@
+{
+  "id": "/admin",
+  "name": "Mini Shop Admin — ລະບົບຈັດການແອັດມິນ",
+  "short_name": "Mini Admin",
+  "description": "ລະບົບຫຼັງບ້ານແອັດມິນ Mini Shop 2027 ສຳລັບອະນຸມັດການຊຳລະເງິນ, ຮ້ານຄ້າ, KYC, ການເງິນ ແລະ ແຊັດລູກຄ້າແບບ Real-time",
+  "lang": "lo",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1E36",
+  "theme_color": "#0C4A6E",
+  "icons": [
+    {
+      "src": "/icons/admin-icon-192x192.png?v=2027admin1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-icon-512x512.png?v=2027admin1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-maskable-192x192.png?v=2027admin1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/admin-maskable-512x512.png?v=2027admin1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

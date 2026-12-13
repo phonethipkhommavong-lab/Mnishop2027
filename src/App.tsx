@@ -1,6 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { User } from 'firebase/auth';
-import { ArrowLeft, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  LogOut,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import {
   AdminExpenseRecord,
   AppLanguage,
@@ -185,7 +193,12 @@ import { TopSearchBar } from './components/TopSearchBar';
 import { ProductImageScanModal } from './components/ProductImageScanModal';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
+import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
 import { AdminEmailApprovalModal } from './components/AdminEmailApprovalModal';
+import {
+  getCustomerStorefrontUrl,
+  isAdminPortalLocation,
+} from './utils/portalMode';
 import { UnauthGateView } from './components/UnauthGateView';
 import { PostLoginHomeView } from './components/PostLoginHomeView';
 import { ProductCatalog } from './components/ProductCatalog';
@@ -678,6 +691,9 @@ export default function App() {
     }
   });
   const [authGateMode, setAuthGateMode] = useState<'choice' | 'login' | 'register'>('choice');
+  const [isAdminPortal] = useState<boolean>(() => isAdminPortalLocation());
+  const [isCheckingAdminPortalSession, setIsCheckingAdminPortalSession] =
+    useState<boolean>(() => isAdminPortalLocation());
   const [adminSession, setAdminSession] = useState<AdminSessionState>({
     authenticated: false,
   });
@@ -5602,16 +5618,38 @@ export default function App() {
   // Restore 7-day server-verified Admin Mode session on load (strict single-admin whitelist + Gmail Magic Link auto-login)
   const initialEmailDeepLinkRef = useRef(emailDeepLink);
   useEffect(() => {
-    fetchAdminSession().then((session) => {
-      const valid = isValidWhitelistedAdminSession(session);
-      setAdminSession(valid ? session : { authenticated: false });
-      if (valid && initialEmailDeepLinkRef.current) {
-        setActiveView('admin');
-        setIsRestoringSession(false);
-        void hydrateAdminFullSnapshot().catch(() => {});
-      }
-    });
-  }, [hydrateAdminFullSnapshot]);
+    let active = true;
+    fetchAdminSession()
+      .then((session) => {
+        if (!active) return;
+        const valid = isValidWhitelistedAdminSession(session);
+        setAdminSession(valid ? session : { authenticated: false });
+        const validPlatformAdmin =
+          valid && getEffectiveSessionRole(session) !== 'shop_owner';
+        if (isAdminPortal) {
+          setIsCheckingAdminPortalSession(false);
+          if (validPlatformAdmin) {
+            setActiveView('admin');
+            setIsRestoringSession(false);
+            void hydrateAdminFullSnapshot().catch(() => {});
+          }
+          return;
+        }
+        if (valid && initialEmailDeepLinkRef.current) {
+          setActiveView('admin');
+          setIsRestoringSession(false);
+          void hydrateAdminFullSnapshot().catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (active && isAdminPortal) {
+          setIsCheckingAdminPortalSession(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [hydrateAdminFullSnapshot, isAdminPortal]);
 
   // Execute One-Click Approve / Reject / View deep-link from Gmail once Admin session & data are ready
   useEffect(() => {
@@ -5764,7 +5802,7 @@ export default function App() {
     const handleAdminExpired = () => {
       void logoutAdminAccount();
       setAdminSession({ authenticated: false });
-      if (activeViewRef.current === 'admin') {
+      if (!isAdminPortal && activeViewRef.current === 'admin') {
         setActiveView('profile');
         setShowAdminLoginModal(true);
       }
@@ -5818,16 +5856,17 @@ export default function App() {
       window.removeEventListener('focus', revalidateWithServer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [adminSession, language]);
+  }, [adminSession, isAdminPortal, language]);
 
   // Strict guard: never allow rendering Admin view without valid verified 7-day whitelisted session
   useEffect(() => {
+    if (isAdminPortal) return;
     if (activeView === 'admin' && !isValidWhitelistedAdminSession(adminSession)) {
       setAdminSession({ authenticated: false });
       setActiveView('profile');
       setShowAdminLoginModal(true);
     }
-  }, [activeView, adminSession]);
+  }, [activeView, adminSession, isAdminPortal]);
 
   const handleRequestSwitchToAdminMode = useCallback(async () => {
     const fresh = await fetchAdminSession();
@@ -5850,7 +5889,9 @@ export default function App() {
       }
       setAdminSession(session);
       setShowAdminLoginModal(false);
-      setViewHistory((prev) => [...prev, activeViewRef.current]);
+      if (!isAdminPortal) {
+        setViewHistory((prev) => [...prev, activeViewRef.current]);
+      }
       setActiveView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast(
@@ -5863,13 +5904,15 @@ export default function App() {
           : `ເຂົ້າສູ່ໂໝດແອັດມິນສຳເລັດ (${session.adminId || ''})`
       );
     },
-    [language, showToast]
+    [isAdminPortal, language, showToast]
   );
 
   const handleLogoutAdminMode = useCallback(async () => {
     await logoutAdminAccount();
     setAdminSession({ authenticated: false });
-    setActiveView('profile');
+    if (!isAdminPortal) {
+      setActiveView('profile');
+    }
     showToast(
       language === 'th'
         ? 'ออกจากโหมดแอดมินแล้ว'
@@ -5879,7 +5922,7 @@ export default function App() {
         ? '已退出管理员模式'
         : 'ອອກຈາກໂໝດແອັດມິນແລ້ວ'
     );
-  }, [language, showToast]);
+  }, [isAdminPortal, language, showToast]);
 
   const handleAdminEmailApprovalSuccess = useCallback(
     (
@@ -9007,6 +9050,434 @@ export default function App() {
       }}
     />
   ) : null;
+
+  // =========================================================================
+  // DEDICATED ADMIN PORTAL (admin.minishoplaos.net / /admin / ?portal=admin)
+  // Isolated from Customer storefront — strictly super_admin & admin only
+  // =========================================================================
+  if (isAdminPortal) {
+    if (isCheckingAdminPortalSession) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Loading Mini Shop Admin Portal"
+          className="w-full min-h-screen relative bg-transparent"
+        >
+          <AmbientGlassBackground />
+          {pageLoaderOverlay}
+        </div>
+      );
+    }
+
+    const toggleAdminPortalTheme = () => {
+      handleConfirmThemeMode(themeMode === 'dark' ? 'light' : 'dark');
+    };
+
+    if (!isPlatformAdmin) {
+      const wrongRoleSession =
+        isValidWhitelistedAdminSession(adminSession) &&
+        getEffectiveSessionRole(adminSession) === 'shop_owner'
+          ? adminSession
+          : null;
+      return (
+        <>
+          <AdminPortalLoginScreen
+            language={language}
+            onChangeLanguage={setLanguage}
+            themeMode={themeMode}
+            onToggleThemeMode={toggleAdminPortalTheme}
+            onSuccess={handleAdminLoginSuccess}
+            wrongRoleSession={wrongRoleSession}
+            onLogoutWrongRole={handleLogoutAdminMode}
+          />
+          {toastMessage && (
+            <SwipeableToast
+              onDismiss={() => setToastMessage(null)}
+              className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-sky-950 text-white text-sm font-medium shadow-lg border border-sky-800 max-w-sm"
+            >
+              {toastMessage}
+            </SwipeableToast>
+          )}
+          {pageLoaderOverlay}
+        </>
+      );
+    }
+
+    const activeReceiptOrder = receiptOrderId
+      ? orders.find((o) => o.orderId === receiptOrderId) || null
+      : null;
+    const effectiveAdminRole = getEffectiveSessionRole(adminSession);
+    const isDarkPortal = themeMode === 'dark';
+    const storefrontUrl = getCustomerStorefrontUrl();
+    const adminPortalRoleLabel =
+      effectiveAdminRole === 'super_admin'
+        ? language === 'th'
+          ? 'แอดมินหลัก (Super Admin)'
+          : language === 'en'
+          ? 'Super Admin'
+          : language === 'zh'
+          ? '超级管理员 (Super Admin)'
+          : 'ແອັດມິນຫຼັກ (Super Admin)'
+        : language === 'th'
+        ? 'แอดมิน (Admin)'
+        : language === 'en'
+        ? 'Admin'
+        : language === 'zh'
+        ? '管理员 (Admin)'
+        : 'ແອັດມິນ (Admin)';
+
+    return (
+      <div
+        className={`w-full min-h-screen flex flex-col relative ${
+          isDarkPortal
+            ? 'bg-[#071526] text-slate-100'
+            : 'bg-transparent text-[#0B2239]'
+        }`}
+      >
+        <AmbientGlassBackground />
+        <header
+          className={`sticky top-0 z-30 w-full backdrop-blur-2xl border-b transition-colors ${
+            isDarkPortal
+              ? 'bg-[#091C34]/92 border-sky-500/25 shadow-[0_8px_28px_-10px_rgba(2,6,23,0.75)]'
+              : 'bg-gradient-to-r from-white/92 via-[#EDF6FF]/92 to-[#DCF0FF]/92 border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]'
+          }`}
+        >
+          <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            {/* Brand + Role */}
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
+                <img
+                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
+                  alt="Mini Shop 2027"
+                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(2,132,199,0.28)]"
+                />
+              </div>
+              <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center p-1 shrink-0">
+                <img
+                  src="/assets/clean/logo_admin_panel.png"
+                  alt="Admin Portal"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p
+                    className={`font-display text-sm sm:text-base font-extrabold leading-tight truncate ${
+                      isDarkPortal ? 'text-white' : 'text-[#0A2540]'
+                    }`}
+                  >
+                    Mini Shop Admin
+                  </p>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shrink-0">
+                    {adminPortalRoleLabel}
+                  </span>
+                </div>
+                <p
+                  className={`text-[11px] font-mono-tabular truncate ${
+                    isDarkPortal ? 'text-sky-200/80' : 'text-[#3C5675]'
+                  }`}
+                >
+                  {adminSession.displayName || 'Admin'} · ID:{' '}
+                  {adminSession.adminId || OWNER_ADMIN_ID}
+                </p>
+              </div>
+            </div>
+
+            {/* Utility Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+              <div
+                className={`hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-full border ${
+                  isDarkPortal
+                    ? 'bg-slate-900/80 border-slate-700'
+                    : 'bg-white/85 border-sky-200'
+                }`}
+              >
+                {(['lo', 'th', 'en', 'zh'] as const).map((langCode) => (
+                  <button
+                    key={langCode}
+                    type="button"
+                    onClick={() => setLanguage(langCode)}
+                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                      language === langCode
+                        ? 'bg-sky-600 text-white'
+                        : isDarkPortal
+                        ? 'text-slate-300 hover:text-white'
+                        : 'text-slate-600 hover:text-sky-800'
+                    }`}
+                  >
+                    {langCode === 'lo'
+                      ? 'ລາວ'
+                      : langCode === 'th'
+                      ? 'ไทย'
+                      : langCode === 'en'
+                      ? 'EN'
+                      : '中文'}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleAdminPortalTheme}
+                title={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
+                aria-label={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-slate-900/90 border-slate-700 text-amber-300 hover:bg-slate-800'
+                    : 'bg-white border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
+                }`}
+              >
+                {isDarkPortal ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
+              <a
+                href={storefrontUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="www.minishoplaos.net"
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full border transition-all cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-slate-900/85 border-sky-500/35 text-sky-200 hover:bg-slate-800'
+                    : 'bg-white/95 border-sky-200 text-[#0A2540] hover:bg-white shadow-xs'
+                }`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-sky-500" />
+                <span className="hidden sm:inline">
+                  {language === 'th'
+                    ? 'หน้าร้าน'
+                    : language === 'en'
+                    ? 'Storefront'
+                    : 'ໜ້າຮ້ານ'}
+                </span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void handleSoftRefreshCurrentPage()}
+                disabled={isRefreshingPage}
+                title="ໂຫຼດຂໍ້ມູນໃໝ່"
+                aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-slate-900/90 border-slate-700 text-sky-300 hover:bg-slate-800'
+                    : 'bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] border-white ring-1 ring-sky-200/80 text-[#0369A1] shadow-xs'
+                }`}
+              >
+                <RefreshCw
+                  className={`w-4 h-4 stroke-[2.5] ${
+                    isRefreshingPage ? 'animate-spin' : ''
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogoutAdminMode}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>
+                  {language === 'th'
+                    ? 'ออกจากระบบ'
+                    : language === 'en'
+                    ? 'Logout'
+                    : language === 'zh'
+                    ? '退出登录'
+                    : 'ອອກຈາກລະບົບ'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="relative flex-1 glass-surface-scope pb-12">
+          <SafeSection
+            name="DedicatedAdminPortalBackend"
+            resetKey={adminSession.adminId}
+          >
+            <AdminBackendSection
+              language={language}
+              adminDisplayName={
+                adminSession.displayName ||
+                adminSession.adminId ||
+                OWNER_ADMIN_ID
+              }
+              adminRole={effectiveAdminRole}
+              adminShopType={adminSession.shopType}
+              assignedStoreId={adminSession.storeId}
+              assignedStoreName={adminSession.storeName}
+              stores={stores}
+              onSaveStore={handleSaveStore}
+              onDeleteStore={handleDeleteStore}
+              products={products}
+              onSaveProductEdit={handleSaveProductEdit}
+              onAddProductToStore={handleAddProductToStore}
+              onDeleteProduct={handleDeleteProduct}
+              onAdminDeleteReview={handleAdminDeleteReview}
+              vouchers={vouchers}
+              onSaveVoucher={handleSaveVoucher}
+              onDeleteVoucher={handleDeleteVoucher}
+              gameTopUps={gameTopUps}
+              onSaveGameTopUp={handleSaveGameTopUp}
+              onDeleteGameTopUp={handleDeleteGameTopUp}
+              promoAds={promoAds}
+              onPromoAdsChange={setPromoAds}
+              registeredCustomers={registeredCustomers}
+              onCustomersBulkUpdated={() => {
+                void hydrateAdminFullSnapshot();
+              }}
+              onResetCustomerPassword={handleResetCustomerPassword}
+              onAdminUpdateCustomerKyc={handleAdminUpdateCustomerKyc}
+              onApproveCustomerKyc={handleApproveCustomerKyc}
+              onRejectCustomerKyc={handleRejectCustomerKyc}
+              onAdminCreateCustomer={handleAdminCreateCustomer}
+              onAdminUpdateCustomer={handleAdminUpdateCustomer}
+              onToggleBlockCustomer={handleToggleBlockCustomer}
+              onDeleteCustomer={handleDeleteCustomer}
+              orders={orders}
+              onOpenReceipt={(order) => setReceiptOrderId(order.orderId)}
+              onConfirmBankPaymentReceived={handleConfirmBankPaymentReceived}
+              onRejectBankPayment={handleRejectBankPayment}
+              onUpdateOrderTrackingStatus={handleUpdateOrderTrackingStatus}
+              onAdminUpdateOrderStage={handleAdminUpdateOrderStage}
+              shopApplications={shopApplications}
+              onUpdateShopApplication={handleAdminUpdateShopApplication}
+              onRejectShopApplication={handleAdminRejectShopApplication}
+              onApproveShopApplication={handleAdminApproveShopApplication}
+              onAdminFullShopOwnerCreated={handleAdminFullShopOwnerCreated}
+              onAdminSetOrderOutcome={handleAdminSetOrderOutcome}
+              onMarkOrderOutOfStockRefund={handleMarkOrderOutOfStockRefund}
+              onUploadShippingBill={handleUploadShippingBill}
+              onClearAllOrders={handleClearAllOrders}
+              bankSettings={bankSettings}
+              onSaveBankSettings={handleSaveBankSettings}
+              adminExpenses={adminExpenses}
+              onAddAdminExpense={handleAddAdminExpense}
+              onUpdateAdminExpense={handleUpdateAdminExpense}
+              onDeleteAdminExpense={handleDeleteAdminExpense}
+              onExportFinanceReportToGoogleSheets={
+                handleExportFinanceReportToGoogleSheets
+              }
+              onRequestSyncProductsToSheet={() =>
+                setPendingConfirm({ kind: 'sync-products' })
+              }
+              onPullProductsFromSheet={handlePullProductsFromSheet}
+              googleUser={googleUser}
+              needsGoogleAuth={!googleUser || !getAccessToken()}
+              isLoggingInGoogle={isLoggingInGoogle}
+              onGoogleLogin={handleGoogleLogin}
+              onGoogleLogout={handleGoogleLogout}
+              workspaceConfig={workspaceConfig}
+              onUpdateNotifyEmail={(email) =>
+                setWorkspaceConfig((prev) => ({ ...prev, notifyEmail: email }))
+              }
+              onCreateNewSheet={handleCreateNewSheet}
+              onConnectExistingSheet={handleConnectExistingSheet}
+              isSheetBusy={isSheetBusy}
+              sheetCustomers={sheetCustomers}
+              onRefreshSheetData={handleRefreshSheetData}
+              workspaceFeedback={workspaceFeedback}
+              initialAdminTab={
+                (emailDeepLink?.tab as
+                  | 'orders'
+                  | 'stores'
+                  | 'shop_apps'
+                  | 'customers'
+                  | 'payments'
+                  | 'vouchers'
+                  | 'game_topup'
+                  | 'ads'
+                  | 'reviews'
+                  | 'chats'
+                  | 'admins'
+                  | 'workspace'
+                  | undefined) || 'orders'
+              }
+              initialFocusOrderId={emailDeepLink?.orderId}
+              shippingNotifyByOrder={shippingNotifyByOrder}
+            />
+          </SafeSection>
+        </main>
+
+        {activeReceiptOrder && (
+          <SafeSection
+            name="AdminPortalReceiptModal"
+            variant="inline"
+            resetKey={receiptOrderId}
+          >
+            <StoreReceiptModal
+              order={activeReceiptOrder}
+              language={language}
+              onClose={() => setReceiptOrderId(null)}
+            />
+          </SafeSection>
+        )}
+
+        <ConfirmDialog
+          open={Boolean(confirmDialogConfig)}
+          title={confirmDialogConfig?.title || ''}
+          description={confirmDialogConfig?.description || ''}
+          details={confirmDialogConfig?.details || []}
+          confirmLabel={confirmDialogConfig?.confirmLabel || 'ຢືນຢັນ'}
+          isProcessing={isConfirmProcessing}
+          onConfirm={handleConfirmExecution}
+          onCancel={() => {
+            if (!isConfirmProcessing) setPendingConfirm(null);
+          }}
+        />
+
+        {pendingAdminApproval && (
+          <SafeSection
+            name="AdminPortalEmailApprovalModal"
+            variant="inline"
+            resetKey={pendingAdminApproval.token}
+          >
+            <AdminEmailApprovalModal
+              approvalToken={pendingAdminApproval.token}
+              approvalRequestId={pendingAdminApproval.requestId || null}
+              language={language}
+              workspaceConfig={workspaceConfig}
+              onUpdateWorkspaceSheet={(meta) =>
+                setWorkspaceConfig((prev) => ({
+                  ...prev,
+                  spreadsheetId: meta.spreadsheetId,
+                  spreadsheetTitle: meta.title,
+                  spreadsheetUrl: meta.spreadsheetUrl,
+                }))
+              }
+              onApprovedSession={handleAdminEmailApprovalSuccess}
+              onClose={() => setPendingAdminApproval(null)}
+            />
+          </SafeSection>
+        )}
+
+        {!activeReceiptOrder && !pendingConfirm && !pendingAdminApproval && (
+          <PushNotificationPrompt
+            language={language}
+            customerId={adminSession.adminId}
+            phone={adminSession.phone}
+            role="admin"
+            onEnabled={(msg) => showToast(msg)}
+          />
+        )}
+
+        {toastMessage && (
+          <SwipeableToast
+            onDismiss={() => setToastMessage(null)}
+            className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-sky-950 text-white text-sm font-medium shadow-lg border border-sky-800 max-w-sm"
+          >
+            {toastMessage}
+          </SwipeableToast>
+        )}
+        {pageLoaderOverlay}
+      </div>
+    );
+  }
 
   // Wait cleanly on ambient background only while restoring an uncached session
   // (The transparent Blue Water Droplet Swirl Preloader plays smoothly on top of the live site)

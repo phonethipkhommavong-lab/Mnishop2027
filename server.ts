@@ -1614,8 +1614,14 @@ function getAllowedHostnames(req: express.Request): Set<string> {
   addHost(req.headers['x-forwarded-host']);
   addHost(req.headers.host);
   addHost(process.env.APP_URL);
+  addHost(process.env.ADMIN_APP_URL);
   addHost(process.env.VERCEL_URL);
   addHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  addHost('minishoplaos.net');
+  addHost('www.minishoplaos.net');
+  addHost('admin.minishoplaos.net');
+  addHost('shop.minishoplaos.net');
+  addHost('rider.minishoplaos.net');
   return allowed;
 }
 
@@ -7286,6 +7292,14 @@ export function createApiApp(): express.Express {
     return 'https://www.minishoplaos.net';
   }
 
+  function resolveAdminPortalBaseUrl(req: express.Request): string {
+    const envAdminUrl = getCleanEnv('ADMIN_APP_URL');
+    if (envAdminUrl && /^https?:\/\//i.test(envAdminUrl)) {
+      return envAdminUrl.replace(/\/+$/, '');
+    }
+    return resolvePublicSiteBaseUrl(req);
+  }
+
   function formatLaoInternationalPhone(rawPhone: string): string {
     const normalized = normalizePhoneDigits(rawPhone);
     if (!normalized) return '';
@@ -7831,7 +7845,8 @@ export function createApiApp(): express.Express {
     if (parsed.tab) {
       queryParams.set('adminTab', parsed.tab);
     }
-    res.redirect(302, `/?${queryParams.toString()}`);
+    const redirectBasePath = parsed.recipientRole === 'shop_owner' ? '/' : '/admin';
+    res.redirect(302, `${redirectBasePath}?${queryParams.toString()}`);
   });
 
   // =========================================================================
@@ -8853,6 +8868,7 @@ export function createApiApp(): express.Express {
 
     // B) Primary Super Admin Email Notification (always for Admin events & single chat-open alert)
     const shouldNotifySuperAdmin = true;
+    const adminBaseUrl = resolveAdminPortalBaseUrl(req);
 
     let plainWithLinks = cleanMessage;
     if (shouldNotifySuperAdmin) {
@@ -8883,8 +8899,8 @@ export function createApiApp(): express.Express {
           iat: now,
           exp: now + EMAIL_ACTION_TTL_MS,
         });
-        approveUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(approveToken)}`;
-        rejectUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(rejectToken)}`;
+        approveUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(approveToken)}`;
+        rejectUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(rejectToken)}`;
       }
 
       let viewUrl: string | undefined;
@@ -8898,7 +8914,7 @@ export function createApiApp(): express.Express {
           iat: now,
           exp: now + EMAIL_ACTION_TTL_MS,
         });
-        viewUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(viewToken)}`;
+        viewUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(viewToken)}`;
       }
 
       plainWithLinks = [
@@ -9024,7 +9040,7 @@ export function createApiApp(): express.Express {
         sendPushToAdminDevices({
           title: cleanSubject.slice(0, 120),
           body: cleanMessage.slice(0, 220),
-          url: '/',
+          url: '/admin',
           tag: `admin-${eventType || 'event'}-${targetEntityId}`,
           data: {
             eventType,

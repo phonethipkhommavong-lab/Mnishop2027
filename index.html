@@ -12,6 +12,39 @@
     <link rel="shortcut icon" type="image/png" href="/icons/icon-192x192.png?v=2027b" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180x180.png?v=2027b" />
     <title>Mini Shop — ຮ້ານຄ້າອອນລາຍສິນຄ້າໄລຟ໌ສະໄຕລ໌ໂທນສີຟ້າອ່ອນ</title>
+    <script>
+      (function () {
+        try {
+          var host = (window.location.hostname || '').toLowerCase();
+          var path = (window.location.pathname || '').toLowerCase();
+          var search = window.location.search || '';
+          var isAdminPortal =
+            host === 'admin.minishoplaos.net' ||
+            host.indexOf('admin.') === 0 ||
+            /^admin[-.]/.test(host) ||
+            path === '/admin' ||
+            path.indexOf('/admin/') === 0 ||
+            /[?&]portal=admin(?:&|$)/i.test(search);
+          if (!isAdminPortal) return;
+          window.__MINISHOP_PORTAL__ = 'admin';
+          document.title = 'Mini Shop Admin — ລະບົບຈັດການແອັດມິນ';
+          var manifestLink = document.querySelector('link[rel="manifest"]');
+          if (manifestLink) {
+            manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin1');
+          }
+          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (appleTitle) appleTitle.setAttribute('content', 'Mini Admin');
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) themeMeta.setAttribute('content', '#0C4A6E');
+          var iconLink = document.querySelector('link[rel="icon"]');
+          if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin1');
+          var shortcutLink = document.querySelector('link[rel="shortcut icon"]');
+          if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin1');
+          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin1');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="Mini Shop ຮ້ານຄ້າອອນລາຍໂທນສີຟ້າອ່ອນ ສະໝັກສະມາຊິກ ເລືອກຊື້ສິນຄ້າ ຊຳລະເງິນ ບັນທຶກຂໍ້ມູນລູກຄ້າລົງ Google Sheets ແລະ ແຈ້ງເຕືອນຄຳສັ່ງຊື້ເຂົ້າ Gmail" />
     <meta property="og:title" content="Mini Shop — ຮ້ານຄ້າອອນລາຍສິນຄ້າໄລຟ໌ສະໄຕລ໌" />
     <meta property="og:description" content="ເລືອກເບິ່ງສິນຄ້າ ສະໝັກສະມາຊິກ ຊຳລະເງິນສະດວກ ພ້ອມຊິ້ງຂໍ້ມູນເຂົ້າ Google Sheets ແລະ ແຈ້ງເຕືອນເຂົ້າ Gmail" />
@@ -297,7 +330,11 @@
           try {
             var manifestLink = document.querySelector('link[rel="manifest"]');
             if (manifestLink) {
-              manifestLink.setAttribute('href', '/manifest.json?v=2027b&t=' + Date.now());
+              var manifestUrl =
+                window.__MINISHOP_PORTAL__ === 'admin'
+                  ? '/manifest-admin.json?v=2027admin1&t=' + Date.now()
+                  : '/manifest.json?v=2027b&t=' + Date.now();
+              manifestLink.setAttribute('href', manifestUrl);
             }
           } catch (e) {}
         });

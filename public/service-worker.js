@@ -1,9 +1,10 @@
-const CACHE_NAME = 'minishop-pwa-v11';
+const CACHE_NAME = 'minishop-pwa-v12';
 const ICON_VERSION = '2027b';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
   `/manifest.json?v=${ICON_VERSION}`,
+  '/manifest-admin.json?v=2027admin1',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,
   `/assets/clean/minishop_logo_2027.png?v=${ICON_VERSION}`,
@@ -78,9 +79,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for manifest & app icons so Home Screen / WebAPK icon updates apply immediately
+  // Network-first for manifests & app icons so Home Screen / WebAPK icon updates apply immediately
   if (
     url.pathname === '/manifest.json' ||
+    url.pathname === '/manifest-admin.json' ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/favicon.ico'
   ) {

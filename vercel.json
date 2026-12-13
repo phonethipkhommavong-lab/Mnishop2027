@@ -7,6 +7,12 @@
       ]
     },
     {
+      "source": "/manifest-admin.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
       "source": "/service-worker.js",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
@@ -28,6 +34,6 @@
   "rewrites": [
     { "source": "/api/gemini", "destination": "/api/gemini" },
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/|assets/|src/assets/|icons/|favicon\\.ico|manifest\\.json|service-worker\\.js).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|src/assets/|icons/|favicon\\.ico|manifest\\.json|manifest-admin\\.json|service-worker\\.js).*)", "destination": "/index.html" }
   ]
 }
