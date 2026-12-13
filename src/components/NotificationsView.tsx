@@ -8,6 +8,7 @@ import {
   ChevronUp,
   MessageCircle,
   Package,
+  ShieldCheck,
   Sparkles,
   Star,
   Trash2,
@@ -20,8 +21,7 @@ import {
   AppNotification,
   AppNotificationType,
 } from '../types/shop';
-import { TRANSLATIONS } from '../i18n/translations';
-import { BackReturnButton } from './BackReturnButton';
+import { PageNavBar } from './PageNavBar';
 
 type FilterTab = 'all' | 'orders' | 'chat' | 'reviews' | 'promos';
 
@@ -30,8 +30,8 @@ interface NotificationsViewProps {
   language: AppLanguage;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  onTestSound: () => void;
   onBack: () => void;
+  onGoHome?: () => void;
   onOpenNotification: (notification: AppNotification) => void;
   onMarkAllRead: () => void;
   onDeleteNotification: (id: string) => void;
@@ -43,7 +43,6 @@ const UI_COPY: Record<
     title: string;
     soundOn: string;
     soundOff: string;
-    testSound: string;
     markAllRead: string;
     emptyTitle: string;
     emptyDesc: string;
@@ -57,9 +56,8 @@ const UI_COPY: Record<
 > = {
   th: {
     title: 'การแจ้งเตือน',
-    soundOn: 'เสียง iPhone เปิด',
-    soundOff: 'เสียงปิด',
-    testSound: 'ทดสอบเสียง',
+    soundOn: 'เปิดเสียง',
+    soundOff: 'ปิดเสียง',
     markAllRead: 'อ่านทั้งหมด',
     emptyTitle: 'ยังไม่มีข้อความแจ้งเตือน',
     emptyDesc:
@@ -82,13 +80,14 @@ const UI_COPY: Record<
       review_comment: 'ดูรีวิว',
       store_chat: 'เปิดแชตร้าน',
       daily_promo: 'ดูโปรโมชั่น',
+      kyc_status: 'ไปหน้ายืนยันตัวตน KYC',
+      shop_application: 'ดูสถานะสมัครร้านค้า',
     },
   },
   lo: {
     title: 'ການແຈ້ງເຕືອນ',
-    soundOn: 'ສຽງ iPhone ເປີດ',
+    soundOn: 'ເປີດສຽງ',
     soundOff: 'ປິດສຽງ',
-    testSound: 'ທົດສອບສຽງ',
     markAllRead: 'ອ່ານທັງໝົດ',
     emptyTitle: 'ຍັງບໍ່ມີຂໍ້ຄວາມແຈ້ງເຕືອນ',
     emptyDesc:
@@ -111,13 +110,14 @@ const UI_COPY: Record<
       review_comment: 'ເບິ່ງຣີວິວ',
       store_chat: 'ເປີດແຊັດຮ້ານ',
       daily_promo: 'ເບິ່ງໂປຣໂມຊັນ',
+      kyc_status: 'ໄປໜ້າຢືນຢັນຕົວຕົນ KYC',
+      shop_application: 'ເບິ່ງສະຖານະສະໝັກຮ້ານຄ້າ',
     },
   },
   en: {
     title: 'Notifications',
-    soundOn: 'iPhone Sound ON',
+    soundOn: 'Sound ON',
     soundOff: 'Sound OFF',
-    testSound: 'Test Sound',
     markAllRead: 'Mark all read',
     emptyTitle: 'No notifications yet',
     emptyDesc:
@@ -140,13 +140,14 @@ const UI_COPY: Record<
       review_comment: 'View review',
       store_chat: 'Open chat',
       daily_promo: 'View promo',
+      kyc_status: 'Open KYC verification',
+      shop_application: 'View shop application',
     },
   },
   zh: {
     title: '消息通知',
-    soundOn: 'iPhone 提示音开',
-    soundOff: '静音',
-    testSound: '试听',
+    soundOn: '开启声音',
+    soundOff: '关闭声音',
     markAllRead: '全部已读',
     emptyTitle: '暂无通知消息',
     emptyDesc:
@@ -169,6 +170,8 @@ const UI_COPY: Record<
       review_comment: '查看评价',
       store_chat: '进入聊天',
       daily_promo: '查看优惠',
+      kyc_status: '查看实名认证',
+      shop_application: '查看开店申请',
     },
   },
 };
@@ -229,6 +232,13 @@ function getTypeStyle(type: AppNotificationType): {
         badgeClass: 'bg-indigo-600 text-white',
         linkClass: 'text-indigo-700',
       };
+    case 'kyc_status':
+      return {
+        icon: <ShieldCheck className="w-4 h-4" />,
+        boxClass: 'bg-rose-50 text-rose-700 border-rose-200',
+        badgeClass: 'bg-rose-600 text-white',
+        linkClass: 'text-rose-700',
+      };
     case 'daily_promo':
     default:
       return {
@@ -245,13 +255,12 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   language,
   soundEnabled,
   onToggleSound,
-  onTestSound,
   onBack,
+  onGoHome,
   onOpenNotification,
   onMarkAllRead,
   onDeleteNotification,
 }) => {
-  const t = TRANSLATIONS[language];
   const c = UI_COPY[language];
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -285,57 +294,75 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   };
 
   return (
-    <section className="max-w-3xl mx-auto px-3 sm:px-6 pt-4 pb-16 min-h-[65vh] space-y-3">
-      {/* Compact Header Bar */}
-      <div className="flex items-center justify-between gap-2">
+    <section className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-16 min-h-[75vh] space-y-4">
+      {/* Header Bar with Back 1 Step + Product Home */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="relative w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Bell className="w-4 h-4" />
+          <div className="relative w-11 h-11 rounded-2xl shrink-0 shadow-[0_8px_18px_-4px_rgba(2,132,199,0.45)]">
+            <img
+              src="/assets/notification_envelope_icon.png"
+              alt={c.title}
+              className="w-full h-full rounded-2xl object-cover select-none"
+              draggable={false}
+            />
             {totalUnread > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center border border-white">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full badge-3d-red text-[10px] font-extrabold font-mono-tabular flex items-center justify-center">
                 {totalUnread > 99 ? '99+' : totalUnread}
               </span>
             )}
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-base sm:text-lg font-bold text-sky-950 truncate">
+            <h1 className="font-display text-base sm:text-lg font-extrabold text-[#0A2540] truncate">
               {c.title}
             </h1>
-            <p className="text-[11px] text-slate-500 font-mono-tabular">
+            <p className="text-[11px] text-[#3C5675] font-mono-tabular font-semibold">
               {notifications.length} {c.timesUnit}
             </p>
           </div>
         </div>
 
-        <BackReturnButton compact onClick={onBack} label={t.backBtn} />
+        <PageNavBar
+          compact
+          language={language}
+          onBack={onBack}
+          onGoHome={onGoHome || onBack}
+        />
       </div>
 
-      {/* Sound Controls (iPhone Mode) + Mark All Read */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-sky-100">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* Desktop 2-Column Split: Controls/Filters (Left) + Feed (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 space-y-3">
+      {/* Sound Controls: ONLY เปิดเสียง / ปิดเสียง (Removed iPhone sound & Test sound) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-2xl glass-panel">
+        <div className="inline-flex items-center rounded-xl bg-white/60 p-1 border border-white/80 gap-1">
           <button
             type="button"
-            onClick={onToggleSound}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${
+            onClick={() => {
+              if (!soundEnabled) onToggleSound();
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               soundEnabled
-                ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
-                : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                ? 'btn-3d-blue text-white'
+                : 'text-[#3C5675] hover:text-[#0284C7]'
             }`}
           >
-            {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            )}
-            <span>{soundEnabled ? c.soundOn : c.soundOff}</span>
+            <Volume2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{c.soundOn}</span>
           </button>
 
           <button
             type="button"
-            onClick={onTestSound}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-sky-700 bg-white hover:bg-sky-50 border border-sky-200 transition-colors"
+            onClick={() => {
+              if (soundEnabled) onToggleSound();
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              !soundEnabled
+                ? 'bg-slate-700 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-800'
+            }`}
           >
-            <span>🔔 {c.testSound}</span>
+            <VolumeX className="w-3.5 h-3.5 shrink-0" />
+            <span>{c.soundOff}</span>
           </button>
         </div>
 
@@ -343,7 +370,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           <button
             type="button"
             onClick={onMarkAllRead}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
           >
             <CheckCheck className="w-3.5 h-3.5 shrink-0" />
             <span>{c.markAllRead}</span>
@@ -351,8 +378,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         )}
       </div>
 
-      {/* Horizontal Filter Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      {/* Filter Tabs (Horizontal on Mobile, Vertical Stack on Desktop) */}
+      <div className="flex lg:flex-col items-stretch gap-1.5 overflow-x-auto lg:overflow-visible pb-0.5 lg:p-2 lg:bg-white lg:rounded-2xl lg:border lg:border-sky-100 lg:shadow-xs">
         {(['all', 'orders', 'chat', 'reviews', 'promos'] as FilterTab[]).map(
           (tab) => {
             const isActive = activeFilter === tab;
@@ -362,9 +389,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 key={tab}
                 type="button"
                 onClick={() => setActiveFilter(tab)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center lg:justify-between gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-sky-600 text-white border-sky-600'
+                    ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
                     : 'bg-white text-slate-700 border-sky-100 hover:bg-sky-50'
                 }`}
               >
@@ -385,10 +412,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           }
         )}
       </div>
+      </div>
 
-      {/* Slim Stacked Notification Rows (Compact List, NOT Large Bulky Blocks) */}
+      {/* Notification Feed Column */}
+      <div className="lg:col-span-8 xl:col-span-9 min-w-0">
+      {/* Slim Stacked Notification Rows */}
       {filtered.length === 0 ? (
-        <div className="py-12 px-5 rounded-2xl bg-white border border-sky-100 text-center space-y-2">
+        <div className="py-12 px-5 rounded-2xl bg-white border border-sky-100 text-center space-y-2 shadow-xs">
           <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-400 mx-auto flex items-center justify-center">
             <Bell className="w-5 h-5" />
           </div>
@@ -409,24 +439,23 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               <div
                 key={item.id}
                 className={`transition-colors ${
-                  item.read ? 'bg-white hover:bg-slate-50/70' : 'bg-sky-50/45 hover:bg-sky-50/80'
+                  item.read
+                    ? 'bg-white hover:bg-slate-50/70'
+                    : 'bg-sky-50/45 hover:bg-sky-50/80'
                 }`}
               >
                 <div className="flex items-start gap-2.5 px-3 py-2.5">
-                  {/* Clickable Main Row Content -> Links Directly to Target Menu */}
                   <button
                     type="button"
                     onClick={() => onOpenNotification(item)}
                     className="flex-1 min-w-0 flex items-start gap-3 text-left group"
                   >
-                    {/* Left Icon with Top-Right Numeric Count Badge */}
                     <div className="relative shrink-0 mt-0.5">
                       <div
                         className={`w-9 h-9 rounded-xl border flex items-center justify-center ${style.boxClass}`}
                       >
                         {style.icon}
                       </div>
-                      {/* Always show numeric count badge on top when count >= 1 */}
                       <span
                         title={`${item.count} ${c.timesUnit}`}
                         className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold font-mono-tabular flex items-center justify-center border border-white shadow-xs ${
@@ -437,7 +466,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       </span>
                     </div>
 
-                    {/* Row Text Content */}
                     <div className="flex-1 min-w-0 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -463,7 +491,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                         {item.body[language]}
                       </p>
 
-                      {/* Bottom Compact Meta Strip: Repeat Count + Deep-link Hint */}
                       <div className="flex items-center flex-wrap gap-2 pt-0.5">
                         {item.count > 1 && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono-tabular text-[10px] font-bold">
@@ -480,7 +507,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     </div>
                   </button>
 
-                  {/* Right Compact Action Controls (Expand Group History / Delete) */}
                   <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5">
                     <button
                       type="button"
@@ -508,7 +534,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Expandable Grouped Message Log when repeated count > 1 */}
                 {hasHistory && isExpanded && (
                   <div className="px-4 pb-2.5 pl-14 space-y-1 bg-slate-50/70 border-t border-sky-50">
                     {item.history!.slice(0, 8).map((entry, idx) => (
@@ -531,6 +556,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           })}
         </div>
       )}
+      </div>
+      </div>
     </section>
   );
 };

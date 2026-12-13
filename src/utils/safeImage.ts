@@ -33,20 +33,20 @@ export function compressImageFileToDataUrl(
   return new Promise((resolve, reject) => {
     const allowedMime = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
     if (!allowedMime.includes(file.type.toLowerCase())) {
-      reject(new Error('รองรับเฉพาะไฟล์รูปภาพ PNG, JPG, WEBP หรือ GIF เท่านั้น'));
+      reject(new Error('ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ PNG, JPG, WEBP ຫຼື GIF ເທົ່ານັ້ນ'));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      reject(new Error('ขนาดไฟล์รูปภาพต้องไม่เกิน 10 MB'));
+      reject(new Error('ຂະໜາດໄຟລ໌ຮູບພາບຕ້ອງບໍ່ເກີນ 10 MB'));
       return;
     }
 
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
+    reader.onerror = () => reject(new Error('ບໍ່ສາມາດອ່ານໄຟລ໌ຮູບພາບໄດ້'));
     reader.onload = () => {
       const rawDataUrl = String(reader.result || '');
       const img = new Image();
-      img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
+      img.onerror = () => reject(new Error('ໄຟລ໌ຮູບພາບບໍ່ຖືກຕ້ອງ'));
       img.onload = () => {
         let { width, height } = img;
         if (width > maxDimension || height > maxDimension) {
@@ -63,7 +63,7 @@ export function compressImageFileToDataUrl(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('ไม่สามารถประมวลผลรูปภาพได้'));
+          reject(new Error('ບໍ່ສາມາດປະມວນຜົນຮູບພາບໄດ້'));
           return;
         }
         const usePng = file.type.toLowerCase() === 'image/png';

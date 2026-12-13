@@ -121,6 +121,24 @@
           "type": "array",
           "description": "Bounded list of up to 1 linked customer bank account."
         },
+        "storeCreditBalance": {
+          "type": "number"
+        },
+        "storeCreditHistory": {
+          "type": "array",
+          "description": "Bounded list of up to 50 store credit transactions."
+        },
+        "savedVoucherCodes": {
+          "type": "array",
+          "description": "Bounded list of up to 500 saved voucher codes collected in Profile."
+        },
+        "usedVoucherCodes": {
+          "type": "array",
+          "description": "Bounded list of up to 200 voucher codes already redeemed by this customer."
+        },
+        "kyc": {
+          "type": "object"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -284,6 +302,16 @@
         "shippingFee": {
           "type": "number"
         },
+        "storeCreditUsed": {
+          "type": "number"
+        },
+        "voucherCodeUsed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "voucherDiscountAmount": {
+          "type": "number"
+        },
         "total": {
           "type": "number"
         },
@@ -348,6 +376,20 @@
         "paymentSlipNote": {
           "type": "string",
           "maxLength": 200
+        },
+        "shippingBillImageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "shippingBillUploadedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "outOfStockRefunded": {
+          "type": "boolean"
+        },
+        "outOfStockRefundAmount": {
+          "type": "number"
         },
         "review": {
           "type": "object"
@@ -734,6 +776,167 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ChatSessionDocument": {
+      "title": "ChatSessionDocument",
+      "description": "Real-time cross-device live chat room between a customer and store/admin support synced via Firestore onSnapshot.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["support", "store"]
+        },
+        "storeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "storeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ai", "waiting_agent", "agent_active", "closed"]
+        },
+        "assignedAdminName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "unreadByAdmin": {
+          "type": "number"
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded list of up to 200 chat messages."
+        },
+        "feedback": {
+          "type": "object"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "updatedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "ownerUid",
+        "channel",
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "status",
+        "unreadByAdmin",
+        "messages",
+        "createdAtMs",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoucherDocument": {
+      "title": "VoucherDocument",
+      "description": "Global discount voucher created by Admin and readable/redeemable by all authenticated customers across devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAtLabel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "maxUses",
+        "usedCount",
+        "startDate",
+        "endDate",
+        "discountAmount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -757,6 +960,10 @@
       "schema": { "$ref": "#/entities/OrderDocument" },
       "description": "Customer purchase orders with owner-scoped reads/updates and admin approval controls."
     },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatSessionDocument" },
+      "description": "Real-time customer-to-admin live chat rooms synchronized via Firestore onSnapshot."
+    },
     "/stores/{storeId}": {
       "schema": { "$ref": "#/entities/StoreDocument" },
       "description": "Shared store profiles and promotions managed by Admin."
@@ -764,6 +971,10 @@
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/ProductDocument" },
       "description": "Shared product catalog items managed by Admin."
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/VoucherDocument" },
+      "description": "Global discount vouchers created by Admin, readable by all customers, and atomically decremented (+1 usedCount) upon checkout redemption."
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/BankSettingDocument" },

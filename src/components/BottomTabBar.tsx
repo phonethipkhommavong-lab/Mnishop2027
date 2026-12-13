@@ -34,7 +34,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   return (
     <nav
       aria-label="ເມນູລຸ່ມ"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/96 border-t border-slate-200/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-6px_rgba(10,52,99,0.12)]"
     >
       <div className="grid grid-cols-4 items-center h-16">
         {tabs.map((tab) => {
@@ -45,7 +45,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors relative ${
+              className={`min-h-[44px] touch-manipulation active:scale-[0.95] flex flex-col items-center justify-center gap-1 transition-colors relative ${
                 isActive
                   ? 'text-[#0891B2]'
                   : 'text-slate-400 hover:text-slate-600'

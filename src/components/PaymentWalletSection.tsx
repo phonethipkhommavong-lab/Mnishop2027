@@ -27,6 +27,7 @@ interface PaymentWalletSectionProps {
   language: AppLanguage;
   onAddBankAccount: (account: Omit<SavedBankAccount, 'id' | 'createdAt'>) => void;
   onDeleteBankAccount: (accountId: string) => void;
+  embedded?: boolean;
 }
 
 const DIGIT_REGEX = /[0-9\u0ED0-\u0ED9\u0E50-\u0E59]/;
@@ -38,10 +39,14 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
   language,
   onAddBankAccount,
   onDeleteBankAccount,
+  embedded = false,
 }) => {
   const t = TRANSLATIONS[language];
   const savedAccounts = currentCustomer.bankAccounts || [];
-  const hasReachedLimit = savedAccounts.length >= MAX_BANK_ACCOUNTS;
+  const isLockedByKyc =
+    currentCustomer.kyc?.status === 'verified' ||
+    savedAccounts.some((acc) => acc.lockedByKyc);
+  const hasReachedLimit = savedAccounts.length >= MAX_BANK_ACCOUNTS || isLockedByKyc;
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedBankId, setSelectedBankId] = useState<CustomerBankId | null>(null);
@@ -54,13 +59,10 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
   const selectedBank =
     CUSTOMER_BANK_OPTIONS.find((b) => b.id === selectedBankId) || null;
 
-  // Strict Validation Rules:
-  // 1. Account Name: must be non-empty and contain NO digits anywhere
   const trimmedName = accountName.trim();
   const hasDigitsInName = DIGIT_REGEX.test(accountName);
   const isAccountNameValid = trimmedName.length >= 2 && !hasDigitsInName;
 
-  // 2. Account Number: must be digits-only (no letters/symbols) and >= 6 digits
   const trimmedNumber = accountNumber.trim();
   const hasNonDigitsInNumber =
     accountNumber.length > 0 && NON_ASCII_DIGIT_REGEX.test(accountNumber);
@@ -100,7 +102,7 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
 
   const handleConfirmSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (hasReachedLimit) {
+    if (hasReachedLimit || isLockedByKyc) {
       setShowAddForm(false);
       return;
     }
@@ -124,24 +126,45 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
   return (
     <section
       aria-label={t.walletTitle}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6"
+      className={
+        embedded
+          ? 'w-full space-y-4'
+          : 'w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-6 space-y-6'
+      }
     >
-      <div className="bg-white border border-sky-100 rounded-2xl p-6 sm:p-8 space-y-6">
+      <div
+        className={
+          embedded
+            ? 'space-y-4'
+            : 'glass-panel rounded-3xl p-6 sm:p-8 space-y-6'
+        }
+      >
         {/* Section Header with Wallet Logo */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sky-100">
+        <div
+          className={
+            embedded
+              ? 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sky-100'
+              : 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/80'
+          }
+        >
           <div className="flex items-center gap-3.5 min-w-0">
-            <WalletLogo className="w-12 h-12 shrink-0" />
+            <WalletLogo className="w-12 h-12 shrink-0 drop-shadow-[0_6px_14px_rgba(2,132,199,0.28)]" />
             <div className="min-w-0">
-              <h3 className="font-display text-lg sm:text-xl font-bold text-sky-950 truncate">
+              <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#0A2540] truncate">
                 {t.walletTitle}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              <p className="text-xs sm:text-sm text-[#476A8F] mt-0.5">
                 {t.walletSubtitle}
               </p>
             </div>
           </div>
 
-          {!hasReachedLimit ? (
+          {isLockedByKyc ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800 bg-white/85 border border-emerald-200/90 shadow-xs px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
+              <Lock className="w-3.5 h-3.5 text-emerald-600" />
+              <span>ລັອກບັນຊີທະນາຄານໂດຍລະບົບ KYC</span>
+            </span>
+          ) : !hasReachedLimit ? (
             <button
               type="button"
               onClick={() => {
@@ -153,7 +176,7 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   setShowAddForm(true);
                 }
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-xs transition-colors shrink-0 whitespace-nowrap"
+              className="btn-3d-blue inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-extrabold rounded-full transition-all active:scale-[0.97] shrink-0 whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4 shrink-0" />
               <span>
@@ -173,16 +196,26 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
           )}
         </div>
 
-        {hasReachedLimit && (
-          <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900">
-            {language === 'th'
-              ? 'จำกัดการเพิ่มบัญชีธนาคารในโปรไฟล์ได้เพียง 1 บัญชีเท่านั้น — หากต้องการใช้บัญชีอื่น กรุณาลบบัญชีเดิมออกก่อน'
-              : language === 'en'
-              ? 'Only 1 bank account can be linked per profile — please delete the existing account first to add another.'
-              : language === 'zh'
-              ? '每个资料仅限添加 1 个银行账户 — 如需使用其他账户，请先删除原有账户。'
-              : 'ຈຳກັດການເພີ່ມບັນຊີທະນາຄານໃນໂປຣໄຟລ໌ໄດ້ພຽງ 1 ບັນຊີເທົ່ານັ້ນ — ຫາກຕ້ອງການໃຊ້ບັນຊີອື່ນ ກະລຸນາລຶບບັນຊີເດີມອອກກ່ອນ'}
+        {/* Category 4.3: Post-KYC Bank Lock Notice */}
+        {isLockedByKyc ? (
+          <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              ບັນຊີທະນາຄານນີ້ໄດ້ຮັບການຜູກ ແລະ ຢືນຢັນຜ່ານລະບົບຢືນຢັນຕົວຕົນ (KYC) ຮຽບຮ້ອຍແລ້ວ ບໍ່ສາມາດລຶບ ແກ້ໄຂ ຫຼື ເພີ່ມບັນຊີອື່ນໄດ້ອີກ ຫາກຕ້ອງການປ່ຽນແປງບັນຊີກະລຸນາຕິດຕໍ່ແອັດມິນ
+            </p>
           </div>
+        ) : (
+          hasReachedLimit && (
+            <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900">
+              {language === 'th'
+                ? 'จำกัดการเพิ่มบัญชีธนาคารในโปรไฟล์ได้เพียง 1 บัญชีเท่านั้น — หากต้องการใช้บัญชีอื่น กรุณาลบบัญชีเดิมออกก่อน'
+                : language === 'en'
+                ? 'Only 1 bank account can be linked per profile — please delete the existing account first to add another.'
+                : language === 'zh'
+                ? '每个资料仅限添加 1 个银行账户 — 如需使用其他账户，请先删除原有账户。'
+                : 'ຈຳກັດການເພີ່ມບັນຊີທະນາຄານໃນໂປຣໄຟລ໌ໄດ້ພຽງ 1 ບັນຊີເທົ່ານັ້ນ — ຫາກຕ້ອງການໃຊ້ບັນຊີອື່ນ ກະລຸນາລຶບບັນຊີເດີມອອກກ່ອນ'}
+            </div>
+          )
         )}
 
         {/* Saved Bank Accounts Vertical List */}
@@ -194,19 +227,29 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
           savedAccounts.length > 0 && (
             <div className="flex flex-col space-y-2.5">
               {savedAccounts.map((acc) => {
-                const bankOpt = CUSTOMER_BANK_OPTIONS.find((b) => b.id === acc.bankId);
+                const bankOpt = CUSTOMER_BANK_OPTIONS.find(
+                  (b) => b.id === acc.bankId
+                );
                 return (
                   <div
                     key={acc.id}
-                    className="p-4 rounded-2xl bg-[#F8FCFF] border border-sky-200 flex items-center justify-between gap-3"
+                    className="glass-card p-4 rounded-2xl flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <BankLogo bankId={acc.bankId} className="w-11 h-11 shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-sky-950 truncate">
-                          {bankOpt ? bankOpt.fullName[language] : acc.bankName}
-                        </p>
-                        <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-extrabold text-[#0A2540] truncate">
+                            {bankOpt ? bankOpt.fullName[language] : acc.bankName}
+                          </p>
+                          {(isLockedByKyc || acc.lockedByKyc) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-700">
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>ຢືນຢັນ KYC</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-bold text-[#0B2239] truncate mt-0.5">
                           {acc.accountName}
                         </p>
                         <p className="text-xs font-mono-tabular text-slate-600 mt-0.5 truncate">
@@ -215,23 +258,30 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onDeleteBankAccount(acc.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors shrink-0"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>
-                        {language === 'th'
-                          ? 'ลบบัญชี'
-                          : language === 'en'
-                          ? 'Delete'
-                          : language === 'zh'
-                          ? '删除账户'
-                          : 'ລຶບບັນຊີ'}
+                    {!isLockedByKyc && !acc.lockedByKyc ? (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteBankAccount(acc.id)}
+                        className="btn-3d-red inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-full transition-all active:scale-95 shrink-0 cursor-pointer"
+                        aria-label="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {language === 'th'
+                            ? 'ลบบัญชี'
+                            : language === 'en'
+                            ? 'Delete'
+                            : language === 'zh'
+                            ? '删除账户'
+                            : 'ລຶບບັນຊີ'}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-bold shrink-0">
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>ລັອກຖາວອນ</span>
                       </span>
-                    </button>
+                    )}
                   </div>
                 );
               })}
@@ -239,13 +289,12 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
           )
         )}
 
-        {/* Add Payment Bank Account Form (Appears only after clicking Add Payment Method and under 1-account limit) */}
-        {showAddForm && !hasReachedLimit && (
+        {/* Add Payment Bank Account Form */}
+        {showAddForm && !hasReachedLimit && !isLockedByKyc && (
           <form
             onSubmit={handleConfirmSave}
             className="p-4 sm:p-6 rounded-2xl bg-[#F6FBFE] border border-sky-200 space-y-5"
           >
-            {/* Step 1: Show 4 Banks Vertically ONLY Before a Bank is Selected */}
             {!selectedBank ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -286,9 +335,7 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                 </div>
               </div>
             ) : (
-              /* Step 2: Only the Chosen Bank Remains Visible (Other Banks Hidden) */
               <div className="space-y-4">
-                {/* Selected Bank Banner + Real Info Notice + Back to Pick Another Bank */}
                 <div className="flex items-start sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border-2 border-sky-200">
                   <div className="flex items-center gap-3 min-w-0">
                     <BankLogo bankId={selectedBank.id} className="w-11 h-11 shrink-0" />
@@ -314,7 +361,6 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   />
                 </div>
 
-                {/* Top Input: Account Name (NO NUMBERS ALLOWED) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1.5">
                     {t.bankAccountNameLabel}
@@ -348,7 +394,6 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   )}
                 </div>
 
-                {/* Bottom Input: Account Number (DIGITS ONLY - NO LETTERS) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1.5">
                     {t.bankAccountNumberLabel}
@@ -392,7 +437,6 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   )}
                 </div>
 
-                {/* Step 3: Password Verification (Only Unlocks Once Name & Number Pass!) */}
                 {canVerifyPassword && (
                   <div className="p-4 rounded-xl bg-white border border-sky-200 space-y-3">
                     <label className="block text-xs font-bold text-sky-950">
@@ -404,6 +448,7 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                         <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="password"
+                          autoComplete="current-password"
                           value={passwordInput}
                           onChange={(e) => {
                             setPasswordInput(e.target.value);
@@ -445,7 +490,6 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   </div>
                 )}
 
-                {/* Final Confirm & Save Button */}
                 <div className="flex justify-end gap-2.5 pt-2">
                   <button
                     type="button"
@@ -459,8 +503,9 @@ export const PaymentWalletSection: React.FC<PaymentWalletSectionProps> = ({
                   </button>
                   <button
                     type="submit"
+                    data-save-guard="true"
                     disabled={!canVerifyPassword || !isPasswordVerified}
-                    className="px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:text-slate-500 rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-xs"
+                    className="px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors inline-flex items-center gap-1.5 shadow-xs"
                   >
                     <Check className="w-4 h-4" />
                     <span>{t.confirmSaveBankBtn}</span>

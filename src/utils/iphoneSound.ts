@@ -1,11 +1,31 @@
-// Authentic iPhone-style Notification Chime (iOS Tri-tone / Note inspired)
-// Synthesized via Web Audio API so it works reliably offline with zero external audio assets.
+// Custom Mini Shop Notification Sound (/assets/sounds/notification_tritone.mp3)
+// Plays the exact TikTok iPhone Tri-tone audio file across all in-app notifications & status updates,
+// with preloaded AudioBuffer (instant iOS/Android playback) + HTMLAudioElement fallback.
 
 const SOUND_PREF_KEY = 'minishop_iphone_notif_sound_v1';
+export const NOTIFICATION_SOUND_URL = '/assets/sounds/notification_tritone.mp3';
 
 let sharedAudioCtx: AudioContext | null = null;
+let decodedAudioBuffer: AudioBuffer | null = null;
+let audioFetchPromise: Promise<AudioBuffer | null> | null = null;
+let fallbackAudioEl: HTMLAudioElement | null = null;
+let hasUserGestureUnlocked = false;
 
-function getAudioContext(): AudioContext | null {
+function canStartAudioContext(): boolean {
+  if (hasUserGestureUnlocked) return true;
+  if (typeof navigator !== 'undefined') {
+    const activation = (
+      navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }
+    ).userActivation;
+    if (activation && activation.hasBeenActive) {
+      hasUserGestureUnlocked = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+function getAudioContext(allowCreate = true): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctx =
     window.AudioContext ||
@@ -13,9 +33,72 @@ function getAudioContext(): AudioContext | null {
       .webkitAudioContext;
   if (!Ctx) return null;
   if (!sharedAudioCtx) {
+    if (!allowCreate || !canStartAudioContext()) return null;
     sharedAudioCtx = new Ctx();
   }
   return sharedAudioCtx;
+}
+
+function ensureFallbackAudioElement(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!fallbackAudioEl) {
+    const el = new Audio(NOTIFICATION_SOUND_URL);
+    el.preload = 'auto';
+    el.volume = 0.95;
+    fallbackAudioEl = el;
+  }
+  return fallbackAudioEl;
+}
+
+async function preloadDecodedAudioBuffer(
+  ctx: AudioContext
+): Promise<AudioBuffer | null> {
+  if (decodedAudioBuffer) return decodedAudioBuffer;
+  if (!audioFetchPromise) {
+    audioFetchPromise = fetch(NOTIFICATION_SOUND_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error('Audio fetch failed');
+        return res.arrayBuffer();
+      })
+      .then((arrayBuf) => ctx.decodeAudioData(arrayBuf.slice(0)))
+      .then((buffer) => {
+        decodedAudioBuffer = buffer;
+        return buffer;
+      })
+      .catch(() => {
+        audioFetchPromise = null;
+        return null;
+      });
+  }
+  return audioFetchPromise;
+}
+
+function playDecodedBuffer(ctx: AudioContext, buffer: AudioBuffer): void {
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.95, ctx.currentTime);
+  source.buffer = buffer;
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(0);
+}
+
+function playFallbackHtmlAudio(): boolean {
+  try {
+    const base = ensureFallbackAudioElement();
+    if (!base) return false;
+    // Clone or reset currentTime so rapid back-to-back notifications both ring cleanly
+    const player = base.paused ? base : (base.cloneNode(true) as HTMLAudioElement);
+    player.currentTime = 0;
+    player.volume = 0.95;
+    const p = player.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isNotificationSoundEnabled(): boolean {
@@ -37,77 +120,65 @@ export function setNotificationSoundEnabled(enabled: boolean): void {
 }
 
 export function unlockNotificationAudio(): void {
+  hasUserGestureUnlocked = true;
   try {
-    const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    const ctx = getAudioContext(true);
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      void preloadDecodedAudioBuffer(ctx);
     }
+    ensureFallbackAudioElement();
   } catch {
     // ignore audio unlock errors
   }
 }
 
+let lastSoundPlayedAt = 0;
+const SOUND_COOLDOWN_MS = 1500;
+
 /**
- * Plays a crisp, glassy 3-note iPhone Tri-tone chime (Bb5 -> D6 -> F6 with bell overtone).
+ * Plays the custom notification sound (/assets/sounds/notification_tritone.mp3)
+ * for all order updates, status changes, chat alerts, and in-app notifications.
  */
 export function playIphoneNotificationSound(force = false): void {
   if (!force && !isNotificationSoundEnabled()) return;
+  const now = Date.now();
+  if (!force && now - lastSoundPlayedAt < SOUND_COOLDOWN_MS) {
+    return;
+  }
+  lastSoundPlayedAt = now;
 
   try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (force) {
+      hasUserGestureUnlocked = true;
     }
 
-    const now = ctx.currentTime + 0.015;
-    // Iconic iOS Tri-tone frequencies: Bb5 (932.33 Hz) -> D6 (1174.66 Hz) -> F6 (1396.91 Hz)
-    const notes = [
-      { freq: 932.33, start: 0, duration: 0.2 },
-      { freq: 1174.66, start: 0.135, duration: 0.2 },
-      { freq: 1396.91, start: 0.27, duration: 0.42 },
-    ];
+    const ctx = getAudioContext(true);
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (decodedAudioBuffer) {
+        playDecodedBuffer(ctx, decodedAudioBuffer);
+        return;
+      }
+      // Play via HTMLAudioElement immediately while decoding AudioBuffer in parallel for next time
+      void preloadDecodedAudioBuffer(ctx);
+      if (playFallbackHtmlAudio()) {
+        return;
+      }
+      // If HTMLAudioElement couldn't start yet, play as soon as AudioBuffer decodes
+      void preloadDecodedAudioBuffer(ctx).then((buf) => {
+        if (buf) {
+          playDecodedBuffer(ctx, buf);
+        }
+      });
+      return;
+    }
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.32, now);
-    masterGain.connect(ctx.destination);
-
-    notes.forEach(({ freq, start, duration }) => {
-      const t0 = now + start;
-
-      // Primary pure sine bell body
-      const oscMain = ctx.createOscillator();
-      const gainMain = ctx.createGain();
-      oscMain.type = 'sine';
-      oscMain.frequency.setValueAtTime(freq, t0);
-
-      gainMain.gain.setValueAtTime(0.0001, t0);
-      gainMain.gain.linearRampToValueAtTime(0.75, t0 + 0.012);
-      gainMain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
-
-      oscMain.connect(gainMain);
-      gainMain.connect(masterGain);
-
-      oscMain.start(t0);
-      oscMain.stop(t0 + duration + 0.02);
-
-      // Subtle harmonic shimmer (2x frequency) for crystalline iPhone glass timbre
-      const oscOvertone = ctx.createOscillator();
-      const gainOvertone = ctx.createGain();
-      oscOvertone.type = 'triangle';
-      oscOvertone.frequency.setValueAtTime(freq * 2, t0);
-
-      gainOvertone.gain.setValueAtTime(0.0001, t0);
-      gainOvertone.gain.linearRampToValueAtTime(0.18, t0 + 0.008);
-      gainOvertone.gain.exponentialRampToValueAtTime(0.0005, t0 + duration * 0.55);
-
-      oscOvertone.connect(gainOvertone);
-      gainOvertone.connect(masterGain);
-
-      oscOvertone.start(t0);
-      oscOvertone.stop(t0 + duration * 0.6);
-    });
+    playFallbackHtmlAudio();
   } catch {
     // Ignore playback errors when autoplay policy blocks before interaction
   }

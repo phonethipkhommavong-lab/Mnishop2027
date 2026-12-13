@@ -16,13 +16,37 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // Allows phone+password members registered via Firebase Email/Password with synthetic member domain
+    function isPhoneMemberAuth() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email is string &&
+        request.auth.token.email.matches('^p\\.[0-9]{8,15}@member\\.minishop\\.app$');
+    }
+
+    function isAuthenticatedCustomer() {
+      return isVerifiedUser() || isPhoneMemberAuth();
+    }
+
     function isBootstrappedAdmin() {
       return isVerifiedUser() &&
         request.auth.token.email == 'phonethipkhommavong@gmail.com';
     }
 
+    // Primary Phone Admin (02097315462) authenticated via Firebase Email/Password
+    function isPhoneAdmin() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email == 'p.02097315462@member.minishop.app';
+    }
+
+    // Token-only root admin check safe for allow list (zero get()/exists() calls)
+    function isRootAdmin() {
+      return isBootstrappedAdmin() || isPhoneAdmin();
+    }
+
     function isAdmin() {
-      return isBootstrappedAdmin() || (
+      return isRootAdmin() || (
         isVerifiedUser() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
@@ -53,10 +77,6 @@ service cloud.firestore {
 
     function isValidOptionalBool(data, field) {
       return !(field in data) || data[field] is bool;
-    }
-
-    function isValidBoundedList(val, maxLen) {
-      return val is list && val.size() <= maxLen;
     }
 
     function isValidMapList(val, maxLen) {
@@ -110,7 +130,10 @@ service cloud.firestore {
           'ownerUid', 'customerId', 'fullName', 'phone',
           'avatarUrl', 'avatarFrameColor', 'otpVerified',
           'termsAccepted', 'termsAcceptedAt', 'registeredAt',
-          'addresses', 'bankAccounts', 'createdAt', 'updatedAt'
+          'addresses', 'bankAccounts', 'storeCreditBalance',
+          'storeCreditHistory', 'savedVoucherCodes', 'usedVoucherCodes', 'kyc',
+          'blocked', 'blockedAt',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerUid) &&
         data.ownerUid == userId &&
@@ -133,6 +156,13 @@ service cloud.firestore {
         data.registeredAt.size() <= 64 &&
         isValidMapList(data.addresses, 3) &&
         isValidMapList(data.bankAccounts, 1) &&
+        (!('storeCreditBalance' in data) || (data.storeCreditBalance is number && data.storeCreditBalance >= 0)) &&
+        (!('storeCreditHistory' in data) || isValidMapList(data.storeCreditHistory, 50)) &&
+        (!('savedVoucherCodes' in data) || isValidStringList(data.savedVoucherCodes, 500)) &&
+        (!('usedVoucherCodes' in data) || isValidStringList(data.usedVoucherCodes, 200)) &&
+        (!('kyc' in data) || data.kyc is map) &&
+        isValidOptionalBool(data, 'blocked') &&
+        isValidOptionalString(data, 'blockedAt', 64) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -173,11 +203,18 @@ service cloud.firestore {
           'orderId', 'ownerUid', 'customerId', 'customerName', 'customerPhone',
           'orderDate', 'orderTimestamp', 'carrierId', 'province', 'village', 'district',
           'branchName', 'addressDetail', 'shippingBranch', 'note', 'itemsSummary', 'items',
-          'subtotal', 'systemFee', 'shippingFee', 'total', 'cartItemKeys',
+          'subtotal', 'systemFee', 'shippingFee', 'storeCreditUsed', 'voucherCodeUsed',
+          'voucherDiscountAmount', 'total', 'cartItemKeys',
           'paymentMethod', 'paymentMethodLabel', 'paymentAccountUsed', 'paymentStatus',
           'paymentApprovalState', 'paymentRejectedAt', 'paymentExpiresAt',
           'fulfillmentStage', 'paidAt', 'deliveredAt', 'cancelledAt', 'adminStatusNote',
-          'receiptVerifyCode', 'paymentSlipUrl', 'paymentSlipNote', 'review',
+          'receiptVerifyCode', 'paymentSlipUrl', 'paymentSlipNote',
+          'shippingBillImageUrl', 'shippingBillUploadedAt',
+          'packingProofImageUrl', 'packingProofAt',
+          'deliveryProofImageUrl', 'deliveryProofAt',
+          'outOfStockRefunded', 'outOfStockRefundAmount',
+          'cancelRefundedToCredit', 'cancelRefundAmount', 'cancelReason', 'cancelledFromStage',
+          'review',
           'trackingStatus', 'syncedToSheet', 'gmailAlertSent', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.orderId) &&
@@ -214,6 +251,9 @@ service cloud.firestore {
         isValidOptionalNumber(data, 'systemFee') &&
         data.shippingFee is number &&
         data.shippingFee >= 0 &&
+        isValidOptionalNumber(data, 'storeCreditUsed') &&
+        isValidOptionalString(data, 'voucherCodeUsed', 64) &&
+        isValidOptionalNumber(data, 'voucherDiscountAmount') &&
         data.total is number &&
         data.total >= 0 &&
         (!('cartItemKeys' in data) || isValidStringList(data.cartItemKeys, 50)) &&
@@ -237,11 +277,65 @@ service cloud.firestore {
         isValidOptionalString(data, 'receiptVerifyCode', 128) &&
         isValidOptionalString(data, 'paymentSlipUrl', 350000) &&
         isValidOptionalString(data, 'paymentSlipNote', 200) &&
+        isValidOptionalString(data, 'shippingBillImageUrl', 350000) &&
+        isValidOptionalString(data, 'shippingBillUploadedAt', 64) &&
+        isValidOptionalString(data, 'packingProofImageUrl', 350000) &&
+        isValidOptionalString(data, 'packingProofAt', 64) &&
+        isValidOptionalString(data, 'deliveryProofImageUrl', 350000) &&
+        isValidOptionalString(data, 'deliveryProofAt', 64) &&
+        isValidOptionalBool(data, 'outOfStockRefunded') &&
+        isValidOptionalNumber(data, 'outOfStockRefundAmount') &&
+        isValidOptionalBool(data, 'cancelRefundedToCredit') &&
+        isValidOptionalNumber(data, 'cancelRefundAmount') &&
+        isValidOptionalString(data, 'cancelReason', 400) &&
+        isValidOptionalString(data, 'cancelledFromStage', 32) &&
         (!('review' in data) || data.review is map) &&
         data.trackingStatus is string &&
         data.trackingStatus in ['ຮ້ານຄ້າຮັບອໍເດີ້ແລ້ວ', 'ກຳລັງກຽມອໍເດີ້', 'ຝາກອໍເດີ້ແລ້ວ', 'ກຳລັງຢູ່ໃນການຈັດສົ່ງ', 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ'] &&
         isValidOptionalBool(data, 'syncedToSheet') &&
         isValidOptionalBool(data, 'gmailAlertSent') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatSession(data, chatId) {
+      return data.keys().hasAll([
+          'sessionId', 'ownerUid', 'channel', 'customerId', 'customerName',
+          'customerPhone', 'status', 'unreadByAdmin', 'messages',
+          'createdAtMs', 'updatedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'ownerUid', 'channel', 'storeId', 'storeName',
+          'customerId', 'customerName', 'customerPhone', 'status',
+          'assignedAdminName', 'unreadByAdmin', 'messages', 'feedback',
+          'createdAtMs', 'updatedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.sessionId) &&
+        data.sessionId == chatId &&
+        isValidId(data.ownerUid) &&
+        data.channel is string &&
+        data.channel in ['support', 'store'] &&
+        isValidOptionalString(data, 'storeId', 128) &&
+        isValidOptionalString(data, 'storeName', 120) &&
+        data.customerId is string &&
+        data.customerId.size() >= 3 &&
+        data.customerId.size() <= 64 &&
+        data.customerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.customerName is string &&
+        data.customerName.size() >= 1 &&
+        data.customerName.size() <= 120 &&
+        data.customerPhone is string &&
+        data.customerPhone.size() >= 1 &&
+        data.customerPhone.size() <= 32 &&
+        data.status is string &&
+        data.status in ['ai', 'waiting_agent', 'agent_active', 'closed'] &&
+        isValidOptionalString(data, 'assignedAdminName', 120) &&
+        data.unreadByAdmin is number &&
+        data.unreadByAdmin >= 0 &&
+        isValidMapList(data.messages, 200) &&
+        (!('feedback' in data) || data.feedback is map) &&
+        data.createdAtMs is number &&
+        data.updatedAtMs is number &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -311,6 +405,40 @@ service cloud.firestore {
         data.specs.size() <= 1000 &&
         isValidMapList(data.variants, 20) &&
         (!('sizes' in data) || isValidMapList(data.sizes, 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data, voucherId) {
+      return data.keys().hasAll([
+          'id', 'code', 'maxUses', 'usedCount', 'startDate', 'endDate',
+          'discountAmount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'maxUses', 'usedCount', 'startDate', 'endDate',
+          'discountAmount', 'status', 'createdAtLabel', 'updatedAtLabel',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == voucherId &&
+        data.code is string &&
+        data.code.size() >= 1 &&
+        data.code.size() <= 64 &&
+        data.maxUses is number &&
+        data.maxUses >= 1 &&
+        data.usedCount is number &&
+        data.usedCount >= 0 &&
+        data.usedCount <= data.maxUses &&
+        data.startDate is string &&
+        data.startDate.size() <= 32 &&
+        data.endDate is string &&
+        data.endDate.size() <= 32 &&
+        data.discountAmount is number &&
+        data.discountAmount >= 0 &&
+        data.status is string &&
+        data.status in ['active', 'inactive'] &&
+        isValidOptionalString(data, 'createdAtLabel', 64) &&
+        isValidOptionalString(data, 'updatedAtLabel', 64) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -408,31 +536,31 @@ service cloud.firestore {
     // 1. Admins directory
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (
-        isBootstrappedAdmin() || (isVerifiedUser() && request.auth.uid == adminUid)
+        isRootAdmin() || (isVerifiedUser() && request.auth.uid == adminUid)
       );
-      allow list: if isBootstrappedAdmin();
-      allow create: if isBootstrappedAdmin() &&
+      allow list: if isRootAdmin();
+      allow create: if isRootAdmin() &&
         isValidId(adminUid) &&
         isValidAdminRole(incoming()) &&
         incoming().uid == adminUid &&
         incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+      allow delete: if isRootAdmin() && isValidId(adminUid);
     }
 
     // 2. Users anchor + PII-isolated subcollections
     match /users/{userId} {
       allow get: if isValidId(userId) && (
-        (isVerifiedUser() && request.auth.uid == userId) || isAdmin()
+        (isAuthenticatedCustomer() && request.auth.uid == userId) || isAdmin()
       );
-      allow list: if isBootstrappedAdmin();
-      allow create: if isVerifiedUser() &&
+      allow list: if isRootAdmin();
+      allow create: if isAuthenticatedCustomer() &&
         isValidId(userId) &&
         request.auth.uid == userId &&
         isValidUserPublic(incoming(), userId) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
+      allow update: if isAuthenticatedCustomer() &&
         isValidId(userId) &&
         isValidUserPublic(incoming(), userId) &&
         incoming().uid == existing().uid &&
@@ -452,21 +580,22 @@ service cloud.firestore {
           get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
       }
 
-      // 2a. PII Private Profile (phone, up to 3 addresses, up to 1 bank account)
+      // 2a. PII Private Profile (phone, up to 3 addresses, up to 1 bank account, KYC, store credit, saved/used vouchers)
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (
-          (isVerifiedUser() && request.auth.uid == userId && parentUserExists()) || isAdmin()
+          (isAuthenticatedCustomer() && request.auth.uid == userId && parentUserExists()) || isAdmin()
         );
         allow list: if false;
-        allow create: if isVerifiedUser() &&
+        allow create: if isAuthenticatedCustomer() &&
           isValidId(userId) &&
           docId == 'profile' &&
           request.auth.uid == userId &&
           isValidUserPrivateProfile(incoming(), userId) &&
+          (!('storeCreditBalance' in incoming()) || incoming().storeCreditBalance == 0) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           parentUserExists();
-        allow update: if isVerifiedUser() &&
+        allow update: if isAuthenticatedCustomer() &&
           isValidId(userId) &&
           docId == 'profile' &&
           isValidUserPrivateProfile(incoming(), userId) &&
@@ -475,13 +604,37 @@ service cloud.firestore {
           incoming().registeredAt == existing().registeredAt &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time && (
+            // Tier 1: Admin full operational override (KYC approval, refund store credit top-ups)
             isAdmin() || (
               request.auth.uid == userId &&
-              parentUserExists() &&
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'fullName', 'phone', 'avatarUrl', 'avatarFrameColor',
-                'termsAccepted', 'termsAcceptedAt', 'addresses', 'bankAccounts', 'updatedAt'
-              ])
+              parentUserExists() && (
+                // Action A: Standard customer profile & voucher wallet edits (cannot modify storeCreditBalance or self-verify KYC)
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'fullName', 'phone', 'avatarUrl', 'avatarFrameColor',
+                    'termsAccepted', 'termsAcceptedAt', 'addresses', 'bankAccounts',
+                    'savedVoucherCodes', 'usedVoucherCodes', 'kyc', 'updatedAt'
+                  ]) &&
+                  (
+                    !('kyc' in incoming().diff(existing()).affectedKeys()) || (
+                      (!('kyc' in existing()) || existing().kyc.status != 'verified') &&
+                      (!('status' in incoming().kyc) || incoming().kyc.status == 'pending') &&
+                      (!('locked' in incoming().kyc) || incoming().kyc.locked == false)
+                    )
+                  )
+                ) ||
+                // Action B: Checkout auto-deduction (can ONLY deduct storeCreditBalance monotonically, never increase)
+                (
+                  ('storeCreditBalance' in existing()) &&
+                  ('storeCreditBalance' in incoming()) &&
+                  incoming().storeCreditBalance >= 0 &&
+                  incoming().storeCreditBalance <= existing().storeCreditBalance &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'storeCreditBalance', 'storeCreditHistory',
+                    'savedVoucherCodes', 'usedVoucherCodes', 'updatedAt'
+                  ])
+                )
+              )
             )
           );
         allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
@@ -490,10 +643,10 @@ service cloud.firestore {
       // 2b. Per-User Synced Workspace State (cart, coupon, language, notifications)
       match /state/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (
-          (isVerifiedUser() && request.auth.uid == userId && parentUserExists()) || isAdmin()
+          (isAuthenticatedCustomer() && request.auth.uid == userId && parentUserExists()) || isAdmin()
         );
         allow list: if false;
-        allow create: if isVerifiedUser() &&
+        allow create: if isAuthenticatedCustomer() &&
           isValidId(userId) &&
           docId == 'workspace' &&
           request.auth.uid == userId &&
@@ -501,7 +654,7 @@ service cloud.firestore {
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           parentUserExists();
-        allow update: if isVerifiedUser() &&
+        allow update: if isAuthenticatedCustomer() &&
           isValidId(userId) &&
           docId == 'workspace' &&
           isValidUserWorkspaceState(incoming(), userId) &&
@@ -524,22 +677,36 @@ service cloud.firestore {
     // 3. Orders (Owner-scoped + Tiered Action-Based Updates + Terminal State Lock + Admin Controls)
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid) || isAdmin()
+        (isAuthenticatedCustomer() && existing().ownerUid == request.auth.uid) || isAdmin()
       );
-      allow list: if isBootstrappedAdmin() || (
-        isVerifiedUser() && resource.data.ownerUid == request.auth.uid
+      allow list: if isRootAdmin() || (
+        isAuthenticatedCustomer() && resource.data.ownerUid == request.auth.uid
       );
-      allow create: if isVerifiedUser() &&
+      allow create: if isAuthenticatedCustomer() &&
         isValidId(orderId) &&
         isValidOrder(incoming(), orderId) &&
         incoming().ownerUid == request.auth.uid &&
-        incoming().paymentStatus == 'ລໍຖ້າຊຳລະ' &&
-        incoming().fulfillmentStage == 'pending_payment' &&
-        (!('paymentApprovalState' in incoming()) || incoming().paymentApprovalState == 'waiting') &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid));
-      allow update: if isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+          // Standard bank transfer order starts strictly pending_payment
+          (
+            incoming().paymentStatus == 'ລໍຖ້າຊຳລະ' &&
+            incoming().fulfillmentStage == 'pending_payment' &&
+            (!('paymentApprovalState' in incoming()) || incoming().paymentApprovalState == 'waiting')
+          ) ||
+          // Fully covered 0-payable order paid via verified store credit or discount voucher
+          (
+            incoming().total == 0 &&
+            incoming().paymentStatus == 'ຈ່າຍແລ້ວ' &&
+            incoming().fulfillmentStage == 'paid' &&
+            incoming().paymentApprovalState == 'approved' && (
+              (('storeCreditUsed' in incoming()) && incoming().storeCreditUsed > 0) ||
+              (('voucherDiscountAmount' in incoming()) && incoming().voucherDiscountAmount > 0)
+            )
+          )
+        );
+      allow update: if isAuthenticatedCustomer() &&
         isValidId(orderId) &&
         isValidOrder(incoming(), orderId) &&
         incoming().orderId == existing().orderId &&
@@ -547,7 +714,7 @@ service cloud.firestore {
         incoming().customerId == existing().customerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          // Tier 1: Admin full operational override (approve/reject payment, update tracking, retro outcome)
+          // Tier 1: Admin full operational override (approve/reject payment, update tracking, upload shipping bill, retro outcome)
           isAdmin() || (
             // Tier 2: Owner Action-Based Updates (Strictly non-terminal & non-payment-approval)
             existing().ownerUid == request.auth.uid && (
@@ -585,7 +752,7 @@ service cloud.firestore {
         );
       allow delete: if isValidId(orderId) && (
         isAdmin() || (
-          isVerifiedUser() &&
+          isAuthenticatedCustomer() &&
           existing().ownerUid == request.auth.uid &&
           existing().paymentStatus == 'ລໍຖ້າຊຳລະ' &&
           existing().fulfillmentStage == 'pending_payment'
@@ -593,7 +760,39 @@ service cloud.firestore {
       );
     }
 
-    // 4. Shared Stores (Readable by authenticated users, writable only by Admin)
+    // 4. Real-Time Live Chats (Customer <-> Admin cross-device via Firestore onSnapshot)
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && (
+        (isAuthenticatedCustomer() && existing().ownerUid == request.auth.uid) || isAdmin()
+      );
+      allow list: if isRootAdmin() || (
+        isAuthenticatedCustomer() && resource.data.ownerUid == request.auth.uid
+      );
+      allow create: if isAuthenticatedCustomer() &&
+        isValidId(chatId) &&
+        isValidChatSession(incoming(), chatId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAuthenticatedCustomer() &&
+        isValidId(chatId) &&
+        isValidChatSession(incoming(), chatId) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'messages', 'status', 'unreadByAdmin', 'feedback',
+              'customerName', 'customerPhone', 'updatedAtMs', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(chatId);
+    }
+
+    // 5. Shared Stores (Readable by authenticated users, writable only by Admin)
     match /stores/{storeId} {
       allow get: if isSignedIn() && isValidId(storeId);
       allow list: if isSignedIn() && resource.data.id is string;
@@ -611,7 +810,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(storeId);
     }
 
-    // 5. Shared Products Catalog (Readable by authenticated users, writable only by Admin)
+    // 6. Shared Products Catalog (Readable by authenticated users, writable only by Admin)
     match /products/{productId} {
       allow get: if isSignedIn() && isValidId(productId);
       allow list: if isSignedIn() && resource.data.id is string;
@@ -629,7 +828,34 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(productId);
     }
 
-    // 6. Shared Receiving Bank & LAO QR Settings (Readable by authenticated users, writable only by Admin)
+    // 7. Global Discount Vouchers (Readable by all signed-in accounts; created/edited/deleted by Admin; redeemed +1 by customers)
+    match /vouchers/{voucherId} {
+      allow get: if isSignedIn() && isValidId(voucherId);
+      allow list: if isSignedIn() && resource.data.id is string;
+      allow create: if isAdmin() &&
+        isValidId(voucherId) &&
+        isValidVoucher(incoming(), voucherId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAuthenticatedCustomer() &&
+        isValidId(voucherId) &&
+        isValidVoucher(incoming(), voucherId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin full voucher management
+          isAdmin() || (
+            // Tier 2: Authenticated customer checkout redemption (strictly +1 usedCount while active & under maxUses)
+            existing().status == 'active' &&
+            existing().usedCount < existing().maxUses &&
+            incoming().usedCount == existing().usedCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(voucherId);
+    }
+
+    // 8. Shared Receiving Bank & LAO QR Settings (Readable by authenticated users, writable only by Admin)
     match /settings/{settingId} {
       allow get: if isSignedIn() && isValidId(settingId);
       allow list: if false;
@@ -646,12 +872,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 7. Admin Email Approval Requests (Created by verified user, approved/rejected strictly by bootstrapped owner)
+    // 9. Admin Email Approval Requests (Created by verified user, approved/rejected strictly by root admin)
     match /adminApprovalRequests/{requestId} {
       allow get: if isValidId(requestId) && isVerifiedUser() && (
-        isBootstrappedAdmin() || existing().requesterUid == request.auth.uid
+        isRootAdmin() || existing().requesterUid == request.auth.uid
       );
-      allow list: if isBootstrappedAdmin();
+      allow list: if isRootAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(requestId) &&
         isValidAdminApprovalRequest(incoming(), requestId) &&
@@ -660,7 +886,7 @@ service cloud.firestore {
         !('approvedByEmail' in incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isBootstrappedAdmin() &&
+      allow update: if isRootAdmin() &&
         isValidId(requestId) &&
         isValidAdminApprovalRequest(incoming(), requestId) &&
         incoming().requestId == existing().requestId &&
@@ -677,25 +903,25 @@ service cloud.firestore {
         existing().status == 'pending' &&
         incoming().status in ['approved', 'rejected'] &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedByEmail', 'updatedAt']);
-      allow delete: if isBootstrappedAdmin() && isValidId(requestId);
+      allow delete: if isRootAdmin() && isValidId(requestId);
     }
 
-    // 8. Owner-Approved Admin Access Keys (Non-listable 256-bit PBKDF2 lookup keys; zero PII or passwords)
+    // 10. Owner-Approved Admin Access Keys (Non-listable 256-bit PBKDF2 lookup keys; zero PII or passwords)
     match /adminAccessKeys/{keyHash} {
       allow get: if isValidSha256Hex(keyHash);
       allow list: if false;
-      allow create: if isBootstrappedAdmin() &&
+      allow create: if isRootAdmin() &&
         isValidSha256Hex(keyHash) &&
         isValidAdminAccessKey(incoming(), keyHash) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isBootstrappedAdmin() &&
+      allow update: if isRootAdmin() &&
         isValidSha256Hex(keyHash) &&
         isValidAdminAccessKey(incoming(), keyHash) &&
         incoming().keyHash == existing().keyHash &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
-      allow delete: if isBootstrappedAdmin() && isValidSha256Hex(keyHash);
+      allow delete: if isRootAdmin() && isValidSha256Hex(keyHash);
     }
   }
 }

@@ -16,6 +16,9 @@ import { getCarrierInfoByNameOrId } from '../data/laoShipping';
 import { TRANSLATIONS } from '../i18n/translations';
 import { useCurrency } from '../context/CurrencyContext';
 
+import { resolveOrderStage } from './CartOrderStatusPanels';
+import { XCircle } from 'lucide-react';
+
 interface OrderTrackingViewProps {
   orders: OrderRecord[];
   language?: AppLanguage;
@@ -26,7 +29,52 @@ interface OrderTrackingViewProps {
   onOpenReceipt?: (order: OrderRecord) => void;
 }
 
-const STEP_ICONS = [CheckCircle2, Box, PackageCheck, Truck, Home];
+const FOUR_STAGE_STEPS: Array<{
+  stage: 'paid' | 'packing' | 'shipping' | 'delivered';
+  icon: typeof CheckCircle2;
+  labels: Record<AppLanguage, string>;
+}> = [
+  {
+    stage: 'paid',
+    icon: CheckCircle2,
+    labels: {
+      th: 'ชำระเงินสำเร็จ',
+      lo: 'ຊຳລະເງິນສຳເລັດ',
+      en: 'Payment Confirmed',
+      zh: '支付成功',
+    },
+  },
+  {
+    stage: 'packing',
+    icon: Box,
+    labels: {
+      th: 'กำลังแพ็กสินค้า',
+      lo: 'ກຳລັງແພັກສິນຄ້າ',
+      en: 'Packing',
+      zh: '正在打包',
+    },
+  },
+  {
+    stage: 'shipping',
+    icon: Truck,
+    labels: {
+      th: 'อยู่ระหว่างการจัดส่ง',
+      lo: 'ຢູ່ລະຫວ່າງການຈັດສົ່ງ',
+      en: 'In Transit / Shipping',
+      zh: '配送中',
+    },
+  },
+  {
+    stage: 'delivered',
+    icon: Home,
+    labels: {
+      th: 'จัดส่งสำเร็จ',
+      lo: 'ຈັດສົ່ງສຳເລັດ',
+      en: 'Delivered / Completed',
+      zh: '已送达完成',
+    },
+  },
+];
 
 export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
   orders,
@@ -42,13 +90,25 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
   const activeOrder =
     orders.find((o) => o.orderId === activeOrderId) || orders[0] || null;
 
-  const currentStepIndex = activeOrder
-    ? Math.max(0, ORDER_TRACKING_STEPS.indexOf(activeOrder.trackingStatus))
-    : 0;
+  const activeStage = activeOrder ? resolveOrderStage(activeOrder) : 'pending_payment';
+  const currentStepIndex = (() => {
+    switch (activeStage) {
+      case 'paid':
+        return 0;
+      case 'packing':
+        return 1;
+      case 'shipping':
+        return 2;
+      case 'delivered':
+        return 3;
+      default:
+        return -1;
+    }
+  })();
 
   return (
-    <section id="tracking" className="py-10 sm:py-14 border-t border-sky-100 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <section id="tracking" className="w-full py-10 sm:py-14 border-t border-sky-100 bg-white">
+      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-sky-700 mb-1.5">
@@ -93,7 +153,15 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
                   <span className="font-mono-tabular text-2xl sm:text-3xl font-bold text-sky-950">
                     #{activeOrder.orderId}
                   </span>
-                  <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
+                  <span
+                    className={`text-xs font-semibold px-3 py-1 rounded-lg border ${
+                      activeStage === 'cancelled'
+                        ? 'text-rose-800 bg-rose-50 border-rose-200'
+                        : activeStage === 'pending_payment'
+                        ? 'text-amber-800 bg-amber-50 border-amber-200'
+                        : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                    }`}
+                  >
                     {activeOrder.paymentStatus} · {activeOrder.paymentMethodLabel}
                   </span>
                 </div>
@@ -122,49 +190,74 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
               </div>
             </div>
 
-            {/* 5-Step Tracking Timeline */}
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-              {ORDER_TRACKING_STEPS.map((stepLabel, idx) => {
-                const Icon = STEP_ICONS[idx];
-                const isCompleted = idx <= currentStepIndex;
-                const isCurrent = idx === currentStepIndex;
+            {/* 4-Stage Tracking Timeline (or Cancelled Banner) */}
+            {activeStage === 'cancelled' ? (
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-5 flex items-start gap-3">
+                <XCircle className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-rose-900">
+                    {language === 'th'
+                      ? 'คำสั่งซื้อถูกยกเลิก'
+                      : language === 'en'
+                      ? 'Order Cancelled'
+                      : language === 'zh'
+                      ? '订单已取消'
+                      : 'ຄຳສັ່ງຊື້ຖືກຍົກເລີກ'}
+                  </p>
+                  {activeOrder.adminStatusNote && (
+                    <p className="text-xs text-rose-800">{activeOrder.adminStatusNote}</p>
+                  )}
+                  {activeOrder.cancelledAt && (
+                    <p className="text-[11px] text-rose-600 font-mono-tabular">
+                      {activeOrder.cancelledAt}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                {FOUR_STAGE_STEPS.map((step, idx) => {
+                  const Icon = step.icon;
+                  const isCompleted = currentStepIndex >= idx;
+                  const isCurrent = currentStepIndex === idx;
 
-                return (
-                  <div
-                    key={stepLabel}
-                    className={`rounded-2xl p-4 border transition-colors ${
-                      isCurrent
-                        ? 'bg-white border-sky-500 shadow-sm'
-                        : isCompleted
-                        ? 'bg-sky-50/80 border-sky-200'
-                        : 'bg-white/60 border-sky-100 opacity-65'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                          isCompleted
-                            ? 'bg-sky-600 text-white'
-                            : 'bg-sky-100 text-sky-400'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <span className="font-mono-tabular text-xs font-semibold text-slate-400">
-                        0{idx + 1}
-                      </span>
-                    </div>
-                    <p
-                      className={`text-sm font-semibold leading-snug ${
-                        isCompleted ? 'text-sky-950' : 'text-slate-500'
+                  return (
+                    <div
+                      key={step.stage}
+                      className={`rounded-2xl p-4 border transition-colors ${
+                        isCurrent
+                          ? 'bg-white border-sky-500 shadow-sm ring-2 ring-sky-200/70'
+                          : isCompleted
+                          ? 'bg-sky-50/80 border-sky-200'
+                          : 'bg-white/60 border-sky-100 opacity-65'
                       }`}
                     >
-                      {t.orderSteps[idx] || stepLabel}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+                      <div className="flex items-center justify-between mb-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                            isCompleted
+                              ? 'bg-sky-600 text-white'
+                              : 'bg-sky-100 text-sky-400'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <span className="font-mono-tabular text-xs font-semibold text-slate-400">
+                          0{idx + 1}
+                        </span>
+                      </div>
+                      <p
+                        className={`text-sm font-semibold leading-snug ${
+                          isCompleted ? 'text-sky-950' : 'text-slate-500'
+                        }`}
+                      >
+                        {step.labels[language]}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Order Items + Sync Status */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">

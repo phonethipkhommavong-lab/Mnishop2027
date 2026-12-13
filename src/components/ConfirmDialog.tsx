@@ -28,13 +28,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/35 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/35 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white border border-sky-200 shadow-xl overflow-hidden">
-        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-sky-100">
+      <div className="w-full max-w-lg rounded-2xl bg-white border border-sky-200 shadow-xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[90dvh] flex flex-col my-auto">
+        <div className="flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-sky-100 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
               <ShieldAlert className="w-5 h-5" />
@@ -60,7 +60,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </button>
         </div>
 
-        <div className="px-6 py-5 bg-[#F8FCFF]">
+        <div className="px-5 sm:px-6 py-5 bg-[#F8FCFF] flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
           <p className="text-xs font-medium text-sky-900 mb-3">
             ລາຍລະອຽດຂໍ້ມູນທີ່ຈະດຳເນີນການກັບບັນຊີ Google ຂອງທ່ານ:
           </p>

@@ -7,8 +7,21 @@ export const SHIPPING_FEE_SIZE_L_PLUS = 15000; // Size L and above -> 15,000 Kip
 
 export type ShippingSizeTier = 'S' | 'M' | 'L+';
 
-export function getCartItemKey(item: Pick<CartItem, 'product' | 'variant' | 'selectedSize'>): string {
-  return `${item.product.id}__${item.variant.id}__${item.selectedSize?.id || 'std'}`;
+export function getCartItemKey(
+  item: Pick<
+    CartItem,
+    'product' | 'variant' | 'selectedSize' | 'selectedBrand' | 'selectedCustomOptions'
+  >
+): string {
+  const brandPart = item.selectedBrand ? `__${item.selectedBrand}` : '';
+  const customPart =
+    item.selectedCustomOptions && Object.keys(item.selectedCustomOptions).length > 0
+      ? `__${Object.keys(item.selectedCustomOptions)
+          .sort()
+          .map((k) => `${k}:${item.selectedCustomOptions?.[k] || ''}`)
+          .join('|')}`
+      : '';
+  return `${item.product.id}__${item.variant.id}__${item.selectedSize?.id || 'std'}${brandPart}${customPart}`;
 }
 
 export function getShippingSizeTier(size?: ProductSize): ShippingSizeTier {
@@ -58,6 +71,26 @@ export function getShippingFeeForSize(size?: ProductSize): number {
   return SHIPPING_FEE_SIZE_M;
 }
 
+/**
+ * Returns the unit shipping fee for a product:
+ * - If Admin / Store explicitly configured a per-product `shippingFee` (>= 0, including 0 for Free Shipping), use it directly.
+ * - Otherwise fall back to standard size-based shipping fee.
+ */
+export function getProductUnitShippingFee(
+  product?: { shippingFee?: number } | null,
+  size?: ProductSize
+): number {
+  if (
+    product &&
+    typeof product.shippingFee === 'number' &&
+    !Number.isNaN(product.shippingFee) &&
+    product.shippingFee >= 0
+  ) {
+    return Math.round(product.shippingFee);
+  }
+  return getShippingFeeForSize(size);
+}
+
 export interface CheckoutTotals {
   selectedLineCount: number;
   totalUnits: number;
@@ -91,10 +124,14 @@ export function calculateCheckoutTotals(
   let shippingFee = 0;
 
   for (const item of items) {
-    const unitPrice = item.product.price + (item.selectedSize?.priceDelta || 0);
+    const unitPrice =
+      item.product.price +
+      (item.selectedSize?.priceDelta || 0) +
+      (item.customOptionsPriceDelta || 0);
     totalUnits += item.quantity;
     subtotal += unitPrice * item.quantity;
-    shippingFee += getShippingFeeForSize(item.selectedSize) * item.quantity;
+    shippingFee +=
+      getProductUnitShippingFee(item.product, item.selectedSize) * item.quantity;
   }
 
   const discountAmount = Math.round(subtotal * discountRate);

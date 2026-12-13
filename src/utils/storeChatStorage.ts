@@ -1,7 +1,17 @@
 import { StoreChatMessage } from '../types/shop';
 
-export const STORE_CHAT_STORAGE_KEY = 'minishop_store_chat_v1';
 export const STORE_CHAT_UPDATED_EVENT = 'minishop-store-chat-updated';
+
+let inMemoryLegacyMessages: StoreChatMessage[] = [];
+
+// Purge any legacy localStorage chat key on load (zero localStorage for chats)
+try {
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    localStorage.removeItem('minishop_store_chat_v1');
+  }
+} catch {
+  // ignore
+}
 
 export function formatChatTimeLabel(date = new Date()): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(
@@ -10,31 +20,18 @@ export function formatChatTimeLabel(date = new Date()): string {
 }
 
 export function readStoreChatMessages(): StoreChatMessage[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(STORE_CHAT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StoreChatMessage[]) : [];
-  } catch {
-    return [];
-  }
+  return inMemoryLegacyMessages;
 }
 
 export function saveStoreChatMessages(messages: StoreChatMessage[]): void {
-  try {
-    localStorage.setItem(STORE_CHAT_STORAGE_KEY, JSON.stringify(messages));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent(STORE_CHAT_UPDATED_EVENT));
-    }
-  } catch {
-    // ignore storage quota errors
+  inMemoryLegacyMessages = messages.slice(-200);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(STORE_CHAT_UPDATED_EVENT));
   }
 }
 
 export function appendStoreChatMessage(msg: StoreChatMessage): StoreChatMessage[] {
-  const existing = readStoreChatMessages();
-  const next = [...existing, msg];
+  const next = [...inMemoryLegacyMessages, msg].slice(-200);
   saveStoreChatMessages(next);
   return next;
 }

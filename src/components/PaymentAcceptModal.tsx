@@ -141,17 +141,17 @@ export const PaymentAcceptModal: React.FC<PaymentAcceptModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 touch-none"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-accept-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-sky-200 overflow-hidden touch-auto"
+        className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-sky-200 overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[90dvh] flex flex-col my-auto"
       >
         {/* Top Header */}
-        <div className="px-5 pt-5 pb-4 bg-gradient-to-b from-[#EFF7FF] to-white border-b border-sky-100 text-center space-y-2">
+        <div className="px-5 pt-5 pb-4 bg-gradient-to-b from-[#EFF7FF] to-white border-b border-sky-100 text-center space-y-2 shrink-0">
           <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white mx-auto flex items-center justify-center shadow-sm">
             <ShieldAlert className="w-6 h-6" />
           </div>
@@ -167,7 +167,7 @@ export const PaymentAcceptModal: React.FC<PaymentAcceptModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
           {/* Highlighted Exact Amount Box */}
           <div className="p-4 rounded-2xl bg-[#F4FAFF] border-2 border-blue-200 text-center space-y-1.5">
             <p className="text-xs font-semibold text-slate-600">

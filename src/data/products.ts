@@ -1,14 +1,20 @@
 import {
   CollectionFilter,
   OrderTrackingStatus,
+  PresetProductCategory,
   Product,
   ProductCategory,
   ProductSize,
   ProductVariant,
 } from '../types/shop';
 import { LAO_PROVINCE_DISTRICTS, SHIPPING_CARRIERS } from './laoShipping';
+import {
+  buildEveryday50Products,
+  buildReviewVideoForProduct,
+} from './everydayProducts50';
+import { buildEverydayExtraProducts } from './everydayProductsExtra';
 
-export const STORE_LOGO_URL = '/assets/aistudio/IMG_6175_8e7a3a83.png';
+export const STORE_LOGO_URL = '/assets/clean/minishop_logo_2027.png?v=2027b';
 export const HERO_BANNER_URL = '/src/assets/images/hero_minishop_collection_1795798107284.jpg';
 export const TSHIRT_STUDIO_URL = '/src/assets/images/prod_sky_tshirt_1795810684589.jpg';
 export const HOODIE_STUDIO_URL = '/src/assets/images/prod_sky_hoodie_1795810684935.jpg';
@@ -44,7 +50,7 @@ export const FEATURED_COLLECTIONS: Array<{ id: CollectionFilter; label: string }
   { id: 'promotion', label: 'ໂປຣໂມຊັນ' },
   { id: 'best-seller', label: 'ສິນຄ້າຍອດຂາຍດີ' },
   { id: 'trending', label: 'ສິນຄ້າຍອດຮິດ' },
-  { id: 'new-arrival', label: 'ສິນຄ້າມາໃໝ່' },
+  { id: 'new-arrival', label: 'ສິນຄ້າໃໝ່' },
 ];
 
 export const COLOR_PRESETS: Record<
@@ -93,7 +99,7 @@ export const COLOR_PRESETS: Record<
   },
 };
 
-const SIZE_PRESETS: Record<Exclude<ProductCategory, 'all'>, ProductSize[]> = {
+const SIZE_PRESETS: Record<Exclude<PresetProductCategory, 'all'>, ProductSize[]> = {
   clothing: [
     {
       id: 'size-s',
@@ -214,7 +220,8 @@ const SIZE_PRESETS: Record<Exclude<ProductCategory, 'all'>, ProductSize[]> = {
 export function getDefaultSizesForCategory(
   category: Exclude<ProductCategory, 'all'>
 ): ProductSize[] {
-  return (SIZE_PRESETS[category] || SIZE_PRESETS['home-living']).map((s) => ({ ...s }));
+  const presetKey = category as Exclude<PresetProductCategory, 'all'>;
+  return (SIZE_PRESETS[presetKey] || SIZE_PRESETS['home-living']).map((s) => ({ ...s }));
 }
 
 export function getDefaultVariants(): ProductVariant[] {
@@ -864,106 +871,142 @@ const EDITION_MODIFIERS = [
 ];
 
 function roundKipPrice(val: number): number {
-  return Math.max(45000, Math.round(val / 5000) * 5000);
+  return Math.max(20000, Math.round(val / 5000) * 5000);
 }
 
-function buildMixedCatalogProducts(): Product[] {
-  const result: Product[] = [];
+const DEFAULT_BRANDS_BY_CATEGORY: Record<Exclude<PresetProductCategory, 'all'>, string[]> = {
+  clothing: ['Mini Studio', 'Uniqlo Style', 'MUJI Basic', 'Urban Lao'],
+  drinkware: ['Mini Craft', 'LocknLock', 'Stanley Style', 'Kinto'],
+  'audio-tech': ['Mini Tech', 'Sony', 'Anker', 'Baseus'],
+  bags: ['Mini Carry', 'Herschel Style', 'MUJI', 'Samsonite'],
+  'home-living': ['Mini Home', 'MUJI Living', 'IKEA Style', 'Xiaomi Home'],
+};
+
+function buildMixedCatalogProducts(): {
+  products: Product[];
+  removedIds: Set<string>;
+} {
+  const originalUnique: Product[] = [];
   let serialNum = 1;
 
-  // Interleave across all 5 categories (clothing, drinkware, audio-tech, bags, home-living)
-  // so scrolling down the main menu shows a rich mix of clothing + home appliances + gadgets!
+  // Single unique pass over original templates (NO duplicate editions!)
+  // Base price of every original sample product is halved by 50% cleanly without adding extra promo badges
   const maxItemsInAnyCat = Math.max(...CATALOG_TEMPLATES.map((t) => t.items.length));
 
-  for (let edIdx = 0; edIdx < EDITION_MODIFIERS.length; edIdx++) {
-    const edition = EDITION_MODIFIERS[edIdx];
+  for (let itemIdx = 0; itemIdx < maxItemsInAnyCat; itemIdx++) {
+    for (const template of CATALOG_TEMPLATES) {
+      const item = template.items[itemIdx];
+      if (!item) continue;
 
-    for (let itemIdx = 0; itemIdx < maxItemsInAnyCat; itemIdx++) {
-      for (const template of CATALOG_TEMPLATES) {
-        const item = template.items[itemIdx];
-        if (!item) continue;
-        if (result.length >= 112) break;
+      const serial = String(serialNum).padStart(3, '0');
+      const sku = `MS-${template.codePrefix}-${serial}`;
+      const id = `ms-${template.codePrefix.toLowerCase()}-${serial}`;
 
-        const serial = String(serialNum).padStart(3, '0');
-        const sku = `MS-${template.codePrefix}-${serial}`;
-        const id = `ms-${template.codePrefix.toLowerCase()}-${serial}`;
+      // Halve original sample price by 50% without forcing new promo badges
+      const halvedBasePrice = roundKipPrice(item.basePrice * 0.5);
+      // Preserve ONLY promotions that already existed explicitly on the product
+      const isBuyOneGetOne = Boolean(item.isBuyOneGetOne);
+      const discountPercent =
+        item.discountPercent && item.discountPercent > 0
+          ? item.discountPercent
+          : undefined;
+      const originalPrice =
+        discountPercent && discountPercent > 0
+          ? roundKipPrice(halvedBasePrice / (1 - discountPercent / 100))
+          : undefined;
 
-        const rawPrice = roundKipPrice(item.basePrice * edition.priceFactor);
-        const isBuyOneGetOne =
-          item.isBuyOneGetOne ?? (serialNum % 6 === 0);
-        const discountPercent =
-          item.discountPercent ??
-          (serialNum % 7 === 0
-            ? 30
-            : serialNum % 11 === 0
-            ? 35
-            : serialNum % 2 === 0
-            ? 15
-            : serialNum % 5 === 0
-            ? 20
-            : undefined);
-        const originalPrice =
-          discountPercent && discountPercent > 0
-            ? roundKipPrice(rawPrice / (1 - discountPercent / 100))
-            : undefined;
-
-        const tagsSet = new Set<Exclude<CollectionFilter, 'all'>>([
-          ...item.collectionTags,
-          ...edition.extraTags,
-        ]);
-        if (discountPercent && discountPercent > 0) {
-          tagsSet.add('promotion');
-        }
-        if (isBuyOneGetOne) {
-          tagsSet.add('promotion');
-        }
-
-        const image = item.useAltImg ? template.images[1] : template.images[0];
-        const colorKeys = item.colors || edition.colors;
-        const variants: ProductVariant[] = colorKeys.map((key) => ({
-          ...COLOR_PRESETS[key],
-        }));
-
-        const sizes = getDefaultSizesForCategory(template.category);
-
-        const promotionText = isBuyOneGetOne
-          ? `ຊື້ 1 ແຖມ 1 · ${item.promotion}`
-          : discountPercent && discountPercent > 0
-          ? `ຫຼຸດທັນທີ ${discountPercent}% · ${item.promotion}`
-          : item.promotion;
-
-        result.push({
-          id,
-          sku,
-          name: `${item.name}${edition.suffixLo}`,
-          nameTh: `${item.nameTh}${edition.suffixTh}`,
-          nameEn: `${item.nameEn}${edition.suffixEn}`,
-          nameZh: `${item.nameZh}${edition.suffixZh}`,
-          category: template.category,
-          categoryLabel: template.categoryLabel,
-          price: rawPrice,
-          originalPrice,
-          discountPercent,
-          isBuyOneGetOne,
-          soldCount: Math.max(95, item.soldCount - edIdx * 160 + (itemIdx % 4) * 35),
-          collectionTags: Array.from(tagsSet),
-          stock: Math.max(8, item.stock - edIdx * 3),
-          promotion: promotionText,
-          image,
-          description: item.description,
-          specs: item.specs,
-          variants,
-          sizes,
-        });
-
-        serialNum++;
+      const tagsSet = new Set<Exclude<CollectionFilter, 'all'>>([
+        ...item.collectionTags,
+      ]);
+      if (discountPercent && discountPercent > 0) {
+        tagsSet.add('promotion');
       }
-      if (result.length >= 112) break;
+      if (isBuyOneGetOne) {
+        tagsSet.add('promotion');
+      }
+
+      const image = item.useAltImg ? template.images[1] : template.images[0];
+      const colorKeys = item.colors || ['sky', 'black', 'red', 'white'];
+      const variants: ProductVariant[] = colorKeys.map((key) => ({
+        ...COLOR_PRESETS[key],
+      }));
+
+      const sizes = getDefaultSizesForCategory(template.category).map((sz) => ({
+        ...sz,
+        priceDelta: Math.round((sz.priceDelta * 0.5) / 5000) * 5000,
+      }));
+
+      const promotionText = isBuyOneGetOne
+        ? `ຊື້ 1 ແຖມ 1 · ${item.promotion}`
+        : discountPercent && discountPercent > 0
+        ? `ຫຼຸດທັນທີ ${discountPercent}% · ${item.promotion}`
+        : item.promotion;
+
+      originalUnique.push({
+        id,
+        sku,
+        name: item.name,
+        nameTh: item.nameTh,
+        nameEn: item.nameEn,
+        nameZh: item.nameZh,
+        category: template.category,
+        categoryLabel: template.categoryLabel,
+        price: halvedBasePrice,
+        originalPrice,
+        discountPercent,
+        isBuyOneGetOne,
+        soldCount: 0,
+        collectionTags: Array.from(tagsSet),
+        stock: Math.max(8, item.stock),
+        promotion: promotionText,
+        image,
+        storeId: `st-${String(((serialNum - 1) % 36) + 1).padStart(2, '0')}`,
+        description: item.description,
+        specs: item.specs,
+        brandOptions:
+          DEFAULT_BRANDS_BY_CATEGORY[
+            template.category as Exclude<PresetProductCategory, 'all'>
+          ] || DEFAULT_BRANDS_BY_CATEGORY['home-living'],
+        variants,
+        sizes,
+      });
+
+      serialNum++;
     }
-    if (result.length >= 112) break;
   }
 
-  return result;
+  // 50 everyday & electronics products + 57 additional everyday essentials (TV, Phones, Computers, Clothing, Shoes, Jackets, Bedding, Bottles, Kitchen)
+  const everyday50 = buildEveryday50Products(
+    COLOR_PRESETS,
+    getDefaultSizesForCategory
+  );
+  const everydayExtra57 = buildEverydayExtraProducts(
+    COLOR_PRESETS,
+    getDefaultSizesForCategory
+  );
+
+  // Interleave all 3 catalogs evenly so home feed & store shelves have rich variety across categories without clustering
+  const interleaved: Product[] = [];
+  const maxLen = Math.max(
+    everydayExtra57.length,
+    everyday50.length,
+    originalUnique.length
+  );
+  for (let i = 0; i < maxLen; i++) {
+    if (everydayExtra57[i]) interleaved.push(everydayExtra57[i]);
+    if (everyday50[i]) interleaved.push(everyday50[i]);
+    if (originalUnique[i]) interleaved.push(originalUnique[i]);
+  }
+
+  // All built-in sample/mock products are removed so only real Admin/User-added products appear.
+  // Keeping every sample ID in removedIds automatically filters legacy cached sample items out
+  // while preserving 100% of custom/admin-added products.
+  return {
+    products: [],
+    removedIds: new Set(interleaved.map((p) => p.id)),
+  };
 }
 
-export const DEFAULT_PRODUCTS: Product[] = buildMixedCatalogProducts();
+const CATALOG_BUILD = buildMixedCatalogProducts();
+export const DEFAULT_PRODUCTS: Product[] = CATALOG_BUILD.products;
+export const REMOVED_SAMPLE_PRODUCT_IDS: ReadonlySet<string> = CATALOG_BUILD.removedIds;

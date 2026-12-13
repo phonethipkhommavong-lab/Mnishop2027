@@ -14,13 +14,14 @@ import {
   formatKipPrice,
   useCurrency,
 } from '../context/CurrencyContext';
-import { BackReturnButton } from './BackReturnButton';
+import { PageNavBar } from './PageNavBar';
 
 interface LanguageCurrencyViewProps {
   language: AppLanguage;
   onChangeLanguage: (lang: AppLanguage) => void;
   onConfirmGoHome: () => void;
   onBack: () => void;
+  onGoHome?: () => void;
 }
 
 const COPY: Record<
@@ -88,6 +89,7 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
   onChangeLanguage,
   onConfirmGoHome,
   onBack,
+  onGoHome,
 }) => {
   const { currency, setCurrency } = useCurrency();
 
@@ -98,7 +100,6 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
   );
   const [hasInteracted, setHasInteracted] = useState<boolean>(false);
 
-  const t = TRANSLATIONS[draftLanguage];
   const c = COPY[draftLanguage];
 
   const activeLangOption =
@@ -134,11 +135,16 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
     draftCurrency !== currency;
 
   return (
-    <section className="max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-16 min-h-[75vh] space-y-5">
-      {/* Top Full-Page Header */}
-      <div className="flex items-start justify-between gap-4 pb-4 border-b border-sky-100">
+    <section className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-16 min-h-[75vh] space-y-6">
+      {/* Top Full-Page Navigation & Header */}
+      <div className="space-y-3 pb-4 border-b border-sky-100">
+        <PageNavBar
+          language={draftLanguage}
+          onBack={onBack}
+          onGoHome={onGoHome || onConfirmGoHome}
+        />
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
             <Globe className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -150,10 +156,10 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
             </p>
           </div>
         </div>
-
-        <BackReturnButton onClick={onBack} label={t.backBtn} />
       </div>
 
+      {/* Desktop 2-Column Side-by-Side Selectors */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* 1) Collapsible Language Selector */}
       <div className="bg-white rounded-2xl border border-sky-200 overflow-hidden shadow-xs">
         <button
@@ -324,14 +330,15 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
           </div>
         )}
       </div>
+      </div>
 
       {/* Confirm Button (Appears after selecting language/currency -> Applies & Jumps to Home) */}
       {showConfirmButton && (
-        <div className="pt-2">
+        <div className="pt-2 lg:flex lg:justify-end">
           <button
             type="button"
             onClick={handleConfirm}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 text-base font-extrabold text-white bg-sky-600 hover:bg-sky-700 active:scale-[0.99] rounded-2xl shadow-md transition-all"
+            className="w-full lg:w-auto lg:min-w-[280px] inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-extrabold text-white bg-sky-600 hover:bg-sky-700 active:scale-[0.99] rounded-2xl shadow-md transition-all cursor-pointer"
           >
             <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>{c.confirmBtn}</span>

@@ -1,6 +1,7 @@
 import { CustomerProfile, OrderRecord, OrderTrackingStatus, Product, ProductCategory, SavedAddress } from '../types/shop';
 import {
   DEFAULT_PRODUCTS,
+  STORE_LOGO_URL,
   getDefaultSizesForCategory,
   getDefaultVariants,
 } from '../data/products';
@@ -299,13 +300,6 @@ export async function writeProductsToSheet(
   await handleApiResponse(res);
 }
 
-const VALID_CATEGORIES: Array<Exclude<ProductCategory, 'all'>> = [
-  'clothing',
-  'drinkware',
-  'audio-tech',
-  'bags',
-  'home-living',
-];
 
 export async function fetchProductsFromSheet(
   accessToken: string,
@@ -328,10 +322,11 @@ export async function fetchProductsFromSheet(
   return rows
     .filter((r) => r.length >= 3 && r[2])
     .map((r, index) => {
-      const rawCategory = (r[4] || '').trim() as Exclude<ProductCategory, 'all'>;
-      const category: Exclude<ProductCategory, 'all'> = VALID_CATEGORIES.includes(rawCategory)
-        ? rawCategory
-        : 'home-living';
+      const rawCategory = (r[4] || '').trim();
+      const category: Exclude<ProductCategory, 'all'> =
+        rawCategory && rawCategory !== 'all'
+          ? (rawCategory as Exclude<ProductCategory, 'all'>)
+          : 'home-living';
 
       const id = (r[1] || `sheet-prod-${index + 1}`).trim();
       const defaultMatch = DEFAULT_PRODUCTS.find((dp) => dp.id === id || dp.sku === r[0]);
@@ -353,7 +348,7 @@ export async function fetchProductsFromSheet(
         collectionTags: defaultMatch?.collectionTags,
         stock: Math.max(0, Number(String(r[7] || '0').replace(/[^\d]/g, '')) || 0),
         promotion: r[8] || 'ລາຄາພິເສດ',
-        image: r[9] || defaultMatch?.image || DEFAULT_PRODUCTS[0].image,
+        image: r[9] || defaultMatch?.image || DEFAULT_PRODUCTS[0]?.image || STORE_LOGO_URL,
         description: r[10] || 'ສິນຄ້າຄຸນນະພາບຈາກ Mini Shop',
         specs: r[11] || 'ສິນຄ້າພ້ອມຈັດສົ່ງ',
         variants: defaultMatch?.variants || getDefaultVariants(),
@@ -768,26 +763,26 @@ export async function sendAdminApprovalRequestGmail(
     expiresAt: string;
   }
 ): Promise<void> {
-  const subjectText = `[Mini Shop] คำขออนุมัติสิทธิ์แอดมิน — ${payload.adminId} (${payload.phone})`;
+  const subjectText = `[Mini Shop] ຄຳຂໍອະນຸມັດສິດແອັດມິນ — ${payload.adminId} (${payload.phone})`;
   const encodedSubject = `=?UTF-8?B?${encodeUtf8ToBase64(subjectText)}?=`;
 
   const body = [
-    `[Mini Shop] มีคำขออนุมัติสิทธิ์เข้าสู่ระบบแอดมิน`,
+    `[Mini Shop] ມີຄຳຂໍອະນຸມັດສິດເຂົ້າສູ່ລະບົບແອັດມິນ`,
     `========================================`,
-    `เลขไอดีแอดมิน (Admin ID): ${payload.adminId}`,
-    `เบอร์โทรศัพท์: ${payload.phone}`,
-    `เวลาที่ส่งคำขอ: ${payload.requestedAt}`,
-    `ลิงก์หมดอายุเวลา: ${payload.expiresAt}`,
+    `ເລກໄອດີແອັດມິນ (Admin ID): ${payload.adminId}`,
+    `ເບີໂທລະສັບ: ${payload.phone}`,
+    `ເວລາທີ່ສົ່ງຄຳຂໍ: ${payload.requestedAt}`,
+    `ລິ້ງໝົດອາຍຸເວລາ: ${payload.expiresAt}`,
     ``,
-    `กดลิงก์ด้านล่างเพื่อเข้าไปหน้ายืนยันอนุมัติ (และบันทึกลง Gmail + Google Sheets อัตโนมัติ):`,
+    `ກົດລິ້ງດ້ານລຸ່ມເພື່ອເຂົ້າໄປໜ້າຢືນຢັນອະນຸມັດ (ແລະ ບັນທຶກລົງ Gmail + Google Sheets ອັດຕະໂນມັດ):`,
     `${payload.approvalUrl}`,
     ``,
-    `หมายเหตุความปลอดภัย:`,
-    `- เพื่อความปลอดภัย อีเมลนี้จะไม่แสดงรหัสผ่านแบบข้อความธรรมดา (รหัสผ่านถูกเข้ารหัสไว้บนเซิร์ฟเวอร์เรียบร้อยแล้ว)`,
-    `- เมื่อคุณกดยืนยันในลิงก์ด้านบนแล้ว ข้อมูลแอดมินจะถูกบันทึกและสามารถล็อกอินเข้าใช้งานได้ตลอดเวลาด้วยเลขไอดีหรือเบอร์โทรศัพท์ + รหัสผ่าน`,
-    `- หากคุณไม่ได้เป็นผู้ส่งคำขอนี้ สามารถกดปฏิเสธได้ทันที`,
+    `ໝາຍເຫດຄວາມປອດໄພ:`,
+    `- ເພື່ອຄວາມປອດໄພ ອີເມວນີ້ຈະບໍ່ສະແດງລະຫັດຜ່ານແບບຂໍ້ຄວາມທຳມະດາ (ລະຫັດຜ່ານຖືກເຂົ້າລະຫັດໄວ້ເທິງເຊີບເວີຮຽບຮ້ອຍແລ້ວ)`,
+    `- ເມື່ອທ່ານກົດຢືນຢັນໃນລິ້ງດ້ານເທິງແລ້ວ ຂໍ້ມູນແອັດມິນຈະຖືກບັນທຶກ ແລະ ສາມາດລັອກອິນເຂົ້າໃຊ້ງານໄດ້ຕະຫຼອດເວລາດ້ວຍເລກໄອດີ ຫຼື ເບີໂທລະສັບ + ລະຫັດຜ່ານ`,
+    `- ຫາກທ່ານບໍ່ໄດ້ເປັນຜູ້ສົ່ງຄຳຂໍນີ້ ສາມາດກົດປະຕິເສດໄດ້ທັນທີ`,
     `========================================`,
-    `ส่งอัตโนมัติจากระบบ Mini Shop`,
+    `ສົ່ງອັດຕະໂນມັດຈາກລະບົບ Mini Shop`,
   ].join('\r\n');
 
   const rawMime = [
@@ -823,23 +818,23 @@ export async function sendAdminApprovedConfirmationGmail(
     spreadsheetUrl?: string;
   }
 ): Promise<void> {
-  const subjectText = `[Mini Shop] ยืนยันบันทึกสิทธิ์แอดมินสำเร็จ — ${payload.adminId}`;
+  const subjectText = `[Mini Shop] ຢືນຢັນບັນທຶກສິດແອັດມິນສຳເລັດ — ${payload.adminId}`;
   const encodedSubject = `=?UTF-8?B?${encodeUtf8ToBase64(subjectText)}?=`;
 
   const body = [
-    `[Mini Shop] อนุมัติและบันทึกข้อมูลแอดมินเรียบร้อยแล้ว`,
+    `[Mini Shop] ອະນຸມັດ ແລະ ບັນທຶກຂໍ້ມູນແອັດມິນຮຽບຮ້ອຍແລ້ວ`,
     `========================================`,
-    `เลขไอดีแอดมิน (Admin ID): ${payload.adminId}`,
-    `เบอร์โทรศัพท์: ${payload.phone}`,
-    `อนุมัติโดยอีเมลเจ้าของเว็บ: ${payload.approvedByEmail}`,
-    `วัน-เวลาที่อนุมัติ: ${payload.approvedAt}`,
-    payload.spreadsheetUrl ? `บันทึกใน Google Sheets: ${payload.spreadsheetUrl}` : '',
+    `ເລກໄອດີແອັດມິນ (Admin ID): ${payload.adminId}`,
+    `ເບີໂທລະສັບ: ${payload.phone}`,
+    `ອະນຸມັດໂດຍອີເມວເຈົ້າຂອງເວັບ: ${payload.approvedByEmail}`,
+    `ວັນ-ເວລາທີ່ອະນຸມັດ: ${payload.approvedAt}`,
+    payload.spreadsheetUrl ? `ບັນທຶກໃນ Google Sheets: ${payload.spreadsheetUrl}` : '',
     ``,
-    `ตอนนี้คุณสามารถเข้าสู่ระบบแอดมินได้ทุกครั้งจากทุกอุปกรณ์โดยใช้:`,
-    `- เลขไอดีแอดมิน (${payload.adminId}) หรือ เบอร์โทรศัพท์ (${payload.phone})`,
-    `- พร้อมรหัสผ่านที่คุณตั้งไว้`,
+    `ຕອນນີ້ທ່ານສາມາດເຂົ້າສູ່ລະບົບແອັດມິນໄດ້ທຸກຄັ້ງຈາກທຸກອຸປະກອນໂດຍໃຊ້:`,
+    `- ເລກໄອດີແອັດມິນ (${payload.adminId}) ຫຼື ເບີໂທລະສັບ (${payload.phone})`,
+    `- ພ້ອມລະຫັດຜ່ານທີ່ທ່ານຕັ້ງໄວ້`,
     `========================================`,
-    `ระบบเก็บบันทึกข้อมูลผ่าน Gmail และ Google Sheets เรียบร้อยแล้ว`,
+    `ລະບົບເກັບບັນທຶກຂໍ້ມູນຜ່ານ Gmail ແລະ Google Sheets ຮຽບຮ້ອຍແລ້ວ`,
   ]
     .filter(Boolean)
     .join('\r\n');
@@ -865,3 +860,86 @@ export async function sendAdminApprovedConfirmationGmail(
   });
   await handleApiResponse(res);
 }
+
+export async function exportFinanceReportToSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  payload: {
+    reportTitle: string;
+    dateRangeLabel: string;
+    categoryLabel: string;
+    headers: string[];
+    rows: (string | number)[][];
+    summaryRows: (string | number)[][];
+  }
+): Promise<{ tabName: string; spreadsheetUrl: string }> {
+  const tabName = 'FinanceReport';
+  const inspectRes = await fetch(
+    `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  const inspected = (await handleApiResponse(inspectRes)) as {
+    sheets?: Array<{ properties?: { title?: string } }>;
+  };
+  const titles = (inspected.sheets || []).map((s) => s.properties?.title || '');
+  if (!titles.includes(tabName)) {
+    const addTabRes = await fetch(
+      `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          requests: [{ addSheet: { properties: { title: tabName } } }],
+        }),
+      }
+    );
+    await handleApiResponse(addTabRes);
+  }
+
+  // Clear existing contents in FinanceReport tab before writing fresh report
+  await fetch(
+    `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${tabName}!A1:Z2000`
+    )}:clear`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  ).catch(() => {});
+
+  const values: (string | number)[][] = [
+    [payload.reportTitle, '', '', '', '', '', '', '', ''],
+    [`ຊ່ວງເວລາ: ${payload.dateRangeLabel}`, `ໝວດລາຍງານ: ${payload.categoryLabel}`, `ສົ່ງອອກເມື່ອ: ${new Date().toLocaleString('lo-LA')}`],
+    [],
+    payload.headers,
+    ...payload.rows,
+    [],
+    ...payload.summaryRows,
+  ];
+
+  const writeRes = await fetch(
+    `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${tabName}!A1`
+    )}?valueInputOption=USER_ENTERED`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ values }),
+    }
+  );
+  await handleApiResponse(writeRes);
+
+  return {
+    tabName,
+    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`,
+  };
+}
+

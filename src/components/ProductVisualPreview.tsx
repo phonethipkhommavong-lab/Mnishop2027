@@ -42,12 +42,6 @@ function resolveColorFilter(variant: ProductVariant): string {
   }
 }
 
-function resolveSizeBoxClass(scaleFactor: number): string {
-  if (scaleFactor <= 0.9) return 'w-[50%] h-[50%]';
-  if (scaleFactor >= 1.08) return 'w-[94%] h-[94%]';
-  return 'w-[72%] h-[72%]';
-}
-
 export const ProductVisualPreview: React.FC<ProductVisualPreviewProps> = ({
   image,
   alt,
@@ -58,60 +52,64 @@ export const ProductVisualPreview: React.FC<ProductVisualPreviewProps> = ({
   className = '',
 }) => {
   const [imgError, setImgError] = useState(false);
+  const [fitMode, setFitMode] = useState<'cover' | 'contain'>('cover');
   const t = TRANSLATIONS[language];
 
-  const activeSrc = variant.image || image;
-  const scaleFactor = selectedSize?.scaleFactor ?? 1;
-  const sizeBoxClass = resolveSizeBoxClass(scaleFactor);
+  const activeSrc = (
+    (typeof variant.image === 'string' && variant.image.trim()) ||
+    (typeof image === 'string' && image.trim()) ||
+    ''
+  );
   const svgColorFilter = resolveColorFilter(variant);
   const localizedColor = getLocalizedColorLabel(variant, language);
 
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth, naturalHeight } = e.currentTarget;
+    if (!naturalWidth || !naturalHeight) return;
+    const ratio = naturalWidth / naturalHeight;
+    // Square and standard product photos (between ~2:3 and ~3:2) fill the frame edge-to-edge;
+    // only extreme panoramic/ultra-tall images use contain so important details are never clipped.
+    setFitMode(ratio >= 0.68 && ratio <= 1.5 ? 'cover' : 'contain');
+  };
+
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl bg-white border border-sky-100 flex items-center justify-center ${className}`}
+      className={`relative overflow-hidden rounded-2xl bg-slate-50/70 border border-sky-100 flex items-center justify-center ${className}`}
     >
-      {/* Subtle studio ruler & size reference frame */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-3 rounded-xl border border-dashed border-sky-200/70 pointer-events-none"
-      />
-
-      {!imgError ? (
-        <div className="w-full h-full flex items-center justify-center p-4 pb-12">
-          {/* Explicit size container so S / M / L visibly changes product dimensions */}
-          <div
-            className={`relative flex items-center justify-center transition-all duration-300 ease-out ${sizeBoxClass}`}
-          >
-            {isBuyOneGetOne ? (
-              <div className="relative w-full h-full flex items-center justify-center">
-                <img
-                  src={activeSrc}
-                  alt={`${alt} - ${localizedColor} (1)`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="w-[56%] h-[92%] object-contain -translate-x-[15%] -rotate-3 transition-all duration-300 drop-shadow-sm"
-                  style={{ filter: svgColorFilter }}
-                />
-                <img
-                  src={activeSrc}
-                  alt={`${alt} - ${localizedColor} (2)`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="w-[56%] h-[92%] object-contain translate-x-[15%] translate-y-[4%] rotate-3 transition-all duration-300 drop-shadow-md"
-                  style={{ filter: svgColorFilter }}
-                />
-              </div>
-            ) : (
+      {!imgError && activeSrc ? (
+        <div className="w-full h-full flex items-center justify-center">
+          {isBuyOneGetOne ? (
+            <div className="relative w-full h-full flex items-center justify-center p-2">
               <img
                 src={activeSrc}
-                alt={`${alt} - ${localizedColor}`}
+                alt={`${alt} - ${localizedColor} (1)`}
                 referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="w-full h-full object-contain transition-all duration-300 drop-shadow-sm"
+                className="w-[64%] h-[88%] object-cover rounded-xl -translate-x-[13%] -rotate-3 transition-all duration-300 shadow-sm"
                 style={{ filter: svgColorFilter }}
               />
-            )}
-          </div>
+              <img
+                src={activeSrc}
+                alt={`${alt} - ${localizedColor} (2)`}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-[64%] h-[88%] object-cover rounded-xl translate-x-[13%] translate-y-[3%] rotate-3 transition-all duration-300 shadow-md"
+                style={{ filter: svgColorFilter }}
+              />
+            </div>
+          ) : (
+            <img
+              src={activeSrc}
+              alt={`${alt} - ${localizedColor}`}
+              referrerPolicy="no-referrer"
+              onLoad={handleImageLoad}
+              onError={() => setImgError(true)}
+              className={`w-full h-full transition-all duration-300 ${
+                fitMode === 'cover' ? 'object-cover object-center' : 'object-contain'
+              }`}
+              style={{ filter: svgColorFilter }}
+            />
+          )}
         </div>
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-slate-400">

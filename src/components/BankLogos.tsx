@@ -14,7 +14,7 @@ export const CUSTOMER_BANK_OPTIONS: CustomerBankOption[] = [
   {
     id: 'bcel_one',
     shortName: 'BCEL One',
-    logoUrl: '/assets/aistudio/unnamed__2__3bdad9ef.png',
+    logoUrl: '/assets/clean/logo_bank_bcel.png',
     fullName: {
       lo: 'ທະນາຄານການຄ້າຕ່າງປະເທດລາວ (BCEL One)',
       th: 'ธนาคารการค้าต่างประเทศลาว (BCEL One)',
@@ -27,7 +27,7 @@ export const CUSTOMER_BANK_OPTIONS: CustomerBankOption[] = [
   {
     id: 'ldb',
     shortName: 'LDB',
-    logoUrl: '/assets/aistudio/ldb2021-01-01_816e7152.png',
+    logoUrl: '/assets/clean/logo_bank_ldb.png',
     fullName: {
       lo: 'ທະນາຄານພັດທະນາລາວ (LDB)',
       th: 'ธนาคารพัฒนาลาว (LDB)',
@@ -40,7 +40,7 @@ export const CUSTOMER_BANK_OPTIONS: CustomerBankOption[] = [
   {
     id: 'jdb',
     shortName: 'JDB',
-    logoUrl: '/assets/aistudio/images_21eef850.png',
+    logoUrl: '/assets/clean/logo_bank_jdb.png',
     fullName: {
       lo: 'ທະນາຄານຮ່ວມພັດທະນາ (JDB)',
       th: 'ธนาคารร่วมพัฒนา (JDB)',
@@ -53,7 +53,7 @@ export const CUSTOMER_BANK_OPTIONS: CustomerBankOption[] = [
   {
     id: 'indochina',
     shortName: 'INDOCHINA',
-    logoUrl: '/assets/aistudio/unnamed__3__65add041.png',
+    logoUrl: '/assets/clean/logo_bank_indochina.png',
     fullName: {
       lo: 'ທະນາຄານອິນດູຈີນ (INDOCHINA)',
       th: 'ธนาคารอินโดจีน (INDOCHINA)',
@@ -69,10 +69,10 @@ export const WalletLogo: React.FC<{ className?: string }> = ({
   className = 'w-11 h-11',
 }) => (
   <div
-    className={`${className} rounded-xl bg-sky-50 border border-sky-100 p-1.5 flex items-center justify-center overflow-hidden shrink-0`}
+    className={`ms-logo-box ms-logo-box-sky ${className} rounded-xl p-1.5 flex items-center justify-center overflow-hidden shrink-0`}
   >
     <img
-      src="/assets/aistudio/image_15099dad.png"
+      src="/assets/clean/logo_wallet.png"
       alt="Payment Wallet Logo"
       referrerPolicy="no-referrer"
       className="w-full h-full object-contain"
@@ -89,7 +89,7 @@ export const BankLogo: React.FC<{
 
   return (
     <div
-      className={`${className} rounded-xl bg-white p-0.5 border border-slate-100 flex items-center justify-center overflow-hidden shrink-0`}
+      className={`ms-logo-box ms-logo-box-bank ${className} rounded-xl p-1 flex items-center justify-center overflow-hidden shrink-0`}
     >
       <img
         src={bank.logoUrl}

@@ -1,235 +1,133 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
-  BadgeCheck,
   Eye,
   EyeOff,
   KeyRound,
-  Loader2,
   Lock,
+  Phone,
+  Shield,
   ShieldCheck,
+  Store,
   X,
 } from 'lucide-react';
-import { AppLanguage } from '../types/shop';
+import { AdminLoginMode, AppLanguage } from '../types/shop';
 import {
-  AdminAuthStatus,
   AdminSessionState,
-  claimInitialAdminAccount,
-  fetchAdminStatus,
-  loginAdminAccount,
-  loginAdminWithGoogle,
-  resetAdminCredentialsWithGoogle,
+  loginAdminWithCredentials,
 } from '../services/adminAuthService';
-import { auth, googleCustomerSignIn } from '../services/firebaseAuth';
-import { BOOTSTRAPPED_ADMIN_EMAIL } from '../services/firebaseDb';
 
 interface AdminLoginModalProps {
-  open: boolean;
-  language: AppLanguage;
-  onSuccess: (session: AdminSessionState) => void;
-  onOpenEmailApproval?: (approvalToken: string, requestId?: string) => void;
+  isOpen: boolean;
+  language?: AppLanguage;
   onClose: () => void;
-}
-
-type ModalMode = 'login' | 'reset';
-
-async function acquireOwnerGoogleIdToken(): Promise<string> {
-  const existing = auth.currentUser;
-  if (
-    existing &&
-    existing.emailVerified &&
-    existing.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
-  ) {
-    return await existing.getIdToken(true);
-  }
-  const user = await googleCustomerSignIn();
-  return await user.getIdToken(true);
+  onSuccess: (session: AdminSessionState) => void;
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
-  open,
-  language,
-  onSuccess,
+  isOpen,
+  language = 'lo',
   onClose,
+  onSuccess,
 }) => {
-  const isLo = language === 'lo';
-  const [status, setStatus] = useState<AdminAuthStatus | null>(null);
-  const [mode, setMode] = useState<ModalMode>('login');
-
-  // Simple 2-field inputs: Admin ID + Account Password
+  const [loginMode, setLoginMode] = useState<AdminLoginMode>('admin');
+  const [phone, setPhone] = useState('');
   const [adminId, setAdminId] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-
-  // Loading & error state
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [showPass, setShowPass] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    setStatus(null);
-    setMode('login');
-    setAdminId('');
-    setPassword('');
-    setShowPassword(false);
+    if (!isOpen) return;
     setError(null);
-    fetchAdminStatus().then(setStatus);
-  }, [open]);
+    setPassword('');
+    setShowPass(false);
+  }, [isOpen]);
 
-  if (!open) return null;
+  if (!isOpen) return null;
 
-  const ownerEmail = status?.ownerEmail || BOOTSTRAPPED_ADMIN_EMAIL;
-  const isStatusLoading = status === null;
-  const isFirstRunSetup = Boolean(status?.requiresSetup) && mode === 'login';
-  const isBusy = isSubmitting || isGoogleLoading || isStatusLoading;
+  const isShopOwnerMode = loginMode === 'shop_owner';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (isStatusLoading) return;
-
-    const cleanAdminId = adminId.trim();
-    const cleanPassword = password.trim();
-
-    if (!cleanAdminId || !cleanPassword) {
-      setError('กรุณากรอกเลขไอดีแอดมิน (Admin-2005) และรหัสผ่านบัญชีให้ครบถ้วน');
-      return;
-    }
-
-    if (isFirstRunSetup) {
-      if (cleanPassword.length < 4) {
-        setError('กรุณากรอกรหัสผ่านอย่างน้อย 4 ตัวอักษร');
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const session = await claimInitialAdminAccount({
-          adminId: cleanAdminId,
-          password: cleanPassword,
-        });
-        onSuccess(session);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'ไม่สามารถตั้งค่าบัญชีแอดมินได้ กรุณาลองใหม่อีกครั้ง'
-        );
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
-    setIsSubmitting(true);
+    setSubmitting(true);
     try {
-      const session = await loginAdminAccount({
-        adminId: cleanAdminId,
-        password: cleanPassword,
+      const session = await loginAdminWithCredentials({
+        phone: phone.trim(),
+        adminId: adminId.trim(),
+        password: password.trim(),
+        loginMode,
       });
       onSuccess(session);
-    } catch (err) {
-      const errWithCode = err as Error & { code?: string };
-      if (errWithCode?.code === 'ADMIN_UNCLAIMED') {
-        setStatus({
-          configuredByEnv: false,
-          claimed: false,
-          ownerEmail,
-          requiresSetup: true,
-        });
-        setError(null);
-      } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'เลขไอดีแอดมิน หรือรหัสผ่านบัญชีไม่ถูกต้อง'
-        );
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResetSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const cleanAdminId = adminId.trim() || 'Admin-2005';
-    const cleanPassword = password.trim();
-
-    if (cleanPassword.length < 4) {
-      setError('กรุณาตั้งรหัสผ่านใหม่อย่างน้อย 4 ตัวอักษร');
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const idToken = await acquireOwnerGoogleIdToken();
-      const session = await resetAdminCredentialsWithGoogle({
-        idToken,
-        adminId: cleanAdminId,
-        password: cleanPassword,
-      });
-      onSuccess(session);
+      setPhone('');
+      setAdminId('');
+      setPassword('');
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'ไม่สามารถตั้งรหัสแอดมินใหม่ได้ กรุณาเลือกบัญชี Google เจ้าของร้าน'
+          : 'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ ກະລຸນາກວດສອບເບີໂທລະສັບ, ID ແລະ ລະຫັດຜ່ານໃຫ້ຖືກຕ້ອງ'
       );
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const handleGoogleOwnerLogin = async () => {
-    setError(null);
-    setIsGoogleLoading(true);
-    try {
-      const idToken = await acquireOwnerGoogleIdToken();
-      const session = await loginAdminWithGoogle(idToken);
-      onSuccess(session);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'ไม่สามารถยืนยันบัญชี Google เจ้าของร้านได้ กรุณาลองใหม่อีกครั้ง'
-      );
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  };
+  const title = isShopOwnerMode
+    ? language === 'en'
+      ? 'Shop Owner Login'
+      : 'ເຂົ້າສູ່ລະບົບແບບເຈົ້າຂອງຮ້ານ (Shop Owner)'
+    : language === 'en'
+    ? 'Admin Login'
+    : 'ເຂົ້າສູ່ລະບົບແບບແອັດມິນ (Admin Login)';
+
+  const subtitle = isShopOwnerMode
+    ? language === 'en'
+      ? 'Manage only your store: products, orders, store income/expenses, and customer chat'
+      : 'ຈັດການສະເພາະຮ້ານຄ້າຂອງຕົນເອງ: ສິນຄ້າ, ອໍເດີ້, ລາຍຮັບ-ລາຍຈ່າຍຮ້ານ ແລະ ແຊັດລູກຄ້າ'
+    : language === 'en'
+    ? 'For Super Admin and approved administrators with full backend access'
+    : 'ສຳລັບແອັດມິນຫຼັກ ແລະ ຜູ້ດູແລລະບົບທີ່ໄດ້ຮັບອະນຸມັດສິດເທົ່ານັ້ນ';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
-      aria-label="Admin Login"
+      aria-labelledby="admin-login-title"
+      onClick={onClose}
     >
-      <div className="w-full max-w-md bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden my-auto">
-        {/* Top Navy Header */}
-        <div className="px-6 py-5 bg-sky-950 text-white flex items-center justify-between gap-3">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[90dvh] flex flex-col my-auto"
+      >
+        {/* Header */}
+        <div
+          className={`px-5 sm:px-6 py-4 sm:py-5 text-white flex items-center justify-between gap-3 transition-colors shrink-0 ${
+            isShopOwnerMode
+              ? 'bg-gradient-to-r from-[#92400E] via-[#B45309] to-[#D97706]'
+              : 'bg-gradient-to-r from-[#0C4A6E] via-[#0369A1] to-[#0284C7]'
+          }`}
+        >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">
-              {mode === 'reset' ? (
-                <KeyRound className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+              {isShopOwnerMode ? (
+                <Store className="w-5 h-5 text-white" />
               ) : (
-                <ShieldCheck className="w-5 h-5" />
+                <Shield className="w-5 h-5 text-white" />
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-lg font-bold truncate">
-                {mode === 'reset'
-                  ? 'ตั้งรหัสแอดมินใหม่'
-                  : isLo
-                    ? 'ເຂົ້າສູ່ລະບົບແອັດມິນ (Admin)'
-                    : 'เข้าสู่ระบบแอดมิน (Admin)'}
+              <h2
+                id="admin-login-title"
+                className="font-display text-base sm:text-lg font-bold leading-tight truncate"
+              >
+                {title}
               </h2>
-              <p className="text-xs text-sky-300 truncate">
-                {mode === 'reset'
-                  ? 'ยืนยันด้วย Google เจ้าของร้านเพื่อตั้งรหัสใหม่'
-                  : 'กรอกเลขไอดีแอดมิน และรหัสผ่านบัญชีแล้วกดยืนยัน'}
+              <p className="text-[11px] text-white/85 mt-0.5 line-clamp-2">
+                {subtitle}
               </p>
             </div>
           </div>
@@ -237,229 +135,175 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-sky-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
             aria-label="Close"
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          {isStatusLoading ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-600">
-              <Loader2 className="w-7 h-7 animate-spin text-sky-600" />
-              <p className="text-sm font-medium">กำลังโหลด...</p>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
+        {/* 2 Clear Mode Selector Buttons BEFORE Login Inputs */}
+        <div className="px-5 sm:px-6 pt-5 pb-2">
+          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2">
+            ເລືອກປະເພດການເຂົ້າສູ່ລະບົບຫຼັງບ້ານ
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('admin');
+                setError(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 px-3 py-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+                loginMode === 'admin'
+                  ? 'border-sky-600 bg-sky-50 text-sky-900 shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-sky-300'
+              }`}
+            >
+              <ShieldCheck
+                className={`w-5 h-5 ${
+                  loginMode === 'admin' ? 'text-sky-600' : 'text-slate-400'
+                }`}
+              />
+              <span className="text-xs font-bold leading-tight">
+                ເຂົ້າສູ່ລະບົບແບບແອັດມິນ
+              </span>
+              <span className="text-[10px] opacity-75">Admin Login</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('shop_owner');
+                setError(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 px-3 py-3 rounded-2xl border-2 text-center transition-all cursor-pointer ${
+                loginMode === 'shop_owner'
+                  ? 'border-amber-500 bg-amber-50 text-amber-950 shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300'
+              }`}
+            >
+              <Store
+                className={`w-5 h-5 ${
+                  loginMode === 'shop_owner' ? 'text-amber-600' : 'text-slate-400'
+                }`}
+              />
+              <span className="text-xs font-bold leading-tight">
+                ເຂົ້າສູ່ລະບົບແບບເຈົ້າຂອງຮ້ານ
+              </span>
+              <span className="text-[10px] opacity-75">Shop Owner Login</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3-Field Login Form */}
+        <form onSubmit={handleSubmit} className="p-6 pt-3 space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="admin-phone-input"
+              className="text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+            >
+              <Phone className="w-3.5 h-3.5 text-sky-600" />
+              <span>ເບີໂທລະສັບ (Phone Number) *</span>
+            </label>
+            <input
+              id="admin-phone-input"
+              type="tel"
+              required
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="020xxxxxxxx"
+              className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-slate-50 border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="admin-id-input"
+              className="text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-sky-600" />
+              <span>
+                {isShopOwnerMode
+                  ? 'ລະຫັດປະຈຳຕົວເຈົ້າຂອງຮ້ານ (Shop Owner ID) *'
+                  : 'ລະຫັດແອັດມິນ (Admin ID) *'}
+              </span>
+            </label>
+            <input
+              id="admin-id-input"
+              type="text"
+              required
+              autoComplete="username"
+              value={adminId}
+              onChange={(e) => setAdminId(e.target.value)}
+              placeholder={isShopOwnerMode ? 'ເຊັ່ນ SHOP-01' : 'ເຊັ່ນ Admin-2005'}
+              className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-slate-50 border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="admin-password-input"
+              className="text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5 text-sky-600" />
+              <span>ລະຫັດຜ່ານ (Password) *</span>
+            </label>
+            <div className="relative">
+              <input
+                id="admin-password-input"
+                type={showPass ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full pl-3.5 pr-10 py-2.5 text-sm font-mono-tabular bg-slate-50 border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass((p) => !p)}
+                aria-label="Toggle password visibility"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showPass ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
             </div>
-          ) : mode === 'reset' ? (
-            <form onSubmit={handleResetSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  เลขไอดีแอดมิน (ID) *
-                </label>
-                <div className="relative">
-                  <BadgeCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    value={adminId}
-                    onChange={(e) => setAdminId(e.target.value)}
-                    placeholder="Admin-2005"
-                    className="w-full pl-10 pr-3.5 py-3 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-600"
-                  />
-                </div>
-              </div>
+          </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  รหัสผ่านใหม่ *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="ตั้งรหัสผ่านบัญชีใหม่"
-                    className="w-full pl-10 pr-10 py-3 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-sky-700"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-sky-950 hover:bg-sky-900 disabled:bg-slate-400 rounded-xl transition-colors shadow-xs"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>กำลังยืนยัน...</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                    <span>ยืนยันด้วย Google เจ้าของร้านและบันทึก</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-slate-600 hover:text-sky-900"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>กลับหน้าเข้าสู่ระบบแอดมิน</span>
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  เลขไอดีแอดมิน (ID) *
-                </label>
-                <div className="relative">
-                  <BadgeCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={adminId}
-                    onChange={(e) => setAdminId(e.target.value)}
-                    placeholder="Admin-2005"
-                    className="w-full pl-10 pr-3.5 py-3 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  รหัสผ่านบัญชี *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="กรอกรหัสผ่านบัญชีที่ตั้งไว้"
-                    className="w-full pl-10 pr-10 py-3 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-sky-700"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-sky-950 hover:bg-sky-900 disabled:bg-slate-400 rounded-xl transition-colors shadow-xs"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>กำลังตรวจสอบ...</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>ยืนยัน</span>
-                  </>
-                )}
-              </button>
-
-              <div className="relative flex items-center py-0.5">
-                <div className="flex-1 border-t border-slate-200" />
-                <span className="px-3 text-[11px] font-medium text-slate-400">
-                  หรือเข้าด้วย Google เจ้าของร้าน
-                </span>
-                <div className="flex-1 border-t border-slate-200" />
-              </div>
-
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={handleGoogleOwnerLogin}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-60 rounded-xl transition-colors shadow-2xs"
-              >
-                {isGoogleLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-sky-700" />
-                    <span>กำลังยืนยัน...</span>
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                    </svg>
-                    <span className="truncate">Sign in with Google ({ownerEmail})</span>
-                  </>
-                )}
-              </button>
-
-              {!isFirstRunSetup && (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => {
-                    setError(null);
-                    setAdminId('Admin-2005');
-                    setMode('reset');
-                  }}
-                  className="w-full py-1.5 text-xs font-semibold text-sky-700 hover:text-sky-950 transition-colors"
-                >
-                  ลืมรหัสผ่าน / ตั้งรหัสแอดมินใหม่
-                </button>
-              )}
-            </form>
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
           )}
+
+          <button
+            type="submit"
+            disabled={submitting || !phone.trim() || !adminId.trim() || !password.trim()}
+            className={`w-full py-3 rounded-xl text-white text-sm font-bold shadow-md disabled:bg-slate-300 transition-colors cursor-pointer ${
+              isShopOwnerMode
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-sky-600 hover:bg-sky-700'
+            }`}
+          >
+            {submitting
+              ? 'ກຳລັງກວດສອບສິດ...'
+              : isShopOwnerMode
+              ? 'ເຂົ້າສູ່ລະບົບຫຼັງບ້ານ (ເຈົ້າຂອງຮ້ານ)'
+              : 'ເຂົ້າສູ່ລະບົບຫຼັງບ້ານ (ແອັດມິນ)'}
+          </button>
+
+          <p className="text-[11px] text-center text-slate-400">
+            ລະບົບກວດສອບສິດຕາມຕຳແໜ່ງທີ່ເລືອກອັດຕະໂນມັດ · ຈື່ສະຖານະການເຂົ້າລະບົບ 7 ວັນ
+          </p>
+        </form>
         </div>
       </div>
     </div>

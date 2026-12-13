@@ -1,13 +1,22 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { CurrencyProvider } from './context/CurrencyContext';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorBoundary, GlobalRecoveryBanner } from './components/ErrorBoundary';
+import {
+  installGlobalErrorHandlers,
+  installGlobalResilientFetch,
+} from './services/errorRecoveryService';
 import './index.css';
 
+// Install global 3x Auto-Retry fetch shield & uncaught error/rejection guards before React mounts
+installGlobalResilientFetch();
+installGlobalErrorHandlers();
+
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary>
+  <ErrorBoundary variant="page" sectionName="AppRoot">
     <CurrencyProvider>
       <App />
+      <GlobalRecoveryBanner />
     </CurrencyProvider>
   </ErrorBoundary>
 );

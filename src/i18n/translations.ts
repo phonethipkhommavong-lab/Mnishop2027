@@ -1,4 +1,4 @@
-import { AppLanguage, CollectionFilter, ColorKey, Product, ProductCategory } from '../types/shop';
+import { AppLanguage, CollectionFilter, ColorKey, PresetProductCategory, Product, ProductCategory } from '../types/shop';
 
 export const LANGUAGE_OPTIONS: Array<{
   code: AppLanguage;
@@ -277,7 +277,7 @@ export interface TranslationBundle {
   orderTimeLabel: string;
   viewBillDetailsBtn: string;
   hideDetailsBtn: string;
-  categories: Record<ProductCategory, string>;
+  categories: Record<PresetProductCategory, string>;
   colors: Record<ColorKey, string>;
   orderSteps: string[];
 }
@@ -302,221 +302,221 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     noSearchMatch: 'ບໍ່ພົບສິນຄ້າທີ່ກົງກັບ',
     tryImageScan: 'ລອງສະແກນຮູບສິນຄ້າທີ່ໃກ້ຄຽງແທນ',
     seeAllSearchResults: 'ເບິ່ງຜົນການຄົ້ນຫາທັງໝົດໃນໜ້າສິນຄ້າ',
-    promoSlide1Badge: 'ໂປຣໂມຊັນສະມາຊິກໃໝ່ · ຫຼຸດ 15%',
-    promoSlide1Title: 'ຮັບຄູປອງຫຼຸດທັນທີ 15%',
-    promoSlide2BadgePrefix: 'ໂປຣໂມຊັນຫຼຸດ',
-    promoSlide3Badge: 'ໂປຣໂມຊັນ ຊື້ 1 ແຖມ 1 ສຸດຄຸ້ມ',
-    claimCouponBtn: 'ເກັບໂຄ້ດເລີຍ',
+    promoSlide1Badge: 'ສຳລັບສະມາຊິກໃໝ່ · ຫຼຸດ 15%',
+    promoSlide1Title: 'ເກັບໂຄ້ດຫຼຸດ 15% ໃຊ້ໄດ້ເລີຍ',
+    promoSlide2BadgePrefix: 'ຫຼຸດລາຄາ',
+    promoSlide3Badge: 'ຊື້ 1 ແຖມ 1',
+    claimCouponBtn: 'ເກັບໂຄ້ດຫຼຸດ 15%',
     couponClaimedBtn: 'ເກັບໂຄ້ດແລ້ວ · WELCOME15',
-    couponUsedBtn: 'ໃຊ້ຄູປອງ WELCOME15 ແລ້ວ',
-    viewPromoBtn: 'ເບິ່ງໂປຣໂມຊັນ',
+    couponUsedBtn: 'ໃຊ້ໂຄ້ດ WELCOME15 ແລ້ວ',
+    viewPromoBtn: 'ເບິ່ງສິນຄ້າຫຼຸດລາຄາ',
     addToCartBtn: 'ໃສ່ກະຕ່າ',
-    buyNowBtn: 'ກົດຊຳລະ',
+    buyNowBtn: 'ສັ່ງຊື້ເລີຍ',
     colAll: 'ທັງໝົດ',
     colPromo: 'ໂປຣໂມຊັນ',
-    colBestSeller: 'ສິນຄ້າຍອດຂາຍດີ',
-    colTrending: 'ສິນຄ້າຍອດຮິດ',
-    colNewArrival: 'ສິນຄ້າມາໃໝ່',
-    homeCatalogTitle: 'ສິນຄ້າແນະນຳທັງໝົດ (ເຄື່ອງໃຊ້ & ເສື້ອຜ້າ)',
-    homeCatalogSubtitle: 'ລາຍການສິນຄ້າຫຼາກຫຼາຍປະສົມປະສານ ກົດເລືອກສີ ແລະ ຂະໜາດໄດ້ທຸກລາຍການ',
-    seeAllBtn: 'ກັ່ນຕອງໝວດໝູ່',
-    catalogKicker: 'ໜ້າຕ່າງຊັອບປິ້ງ Mini Shop',
-    catalogHeading: 'ເລືອກຊື້ສິນຄ້າຫຼາກຫຼາຍລາຍການ',
+    colBestSeller: 'ຂາຍດີ',
+    colTrending: 'ກຳລັງມາແຮງ',
+    colNewArrival: 'ມາໃໝ່',
+    homeCatalogTitle: 'ສິນຄ້າໜ້າຮ້ານ',
+    homeCatalogSubtitle: 'ເລືອກສີ ແລະ ຂະໜາດທີ່ຕ້ອງການກ່ອນກົດສັ່ງໄດ້ທຸກລາຍການ',
+    seeAllBtn: 'ເລືອກຕາມໝວດໝູ່',
+    catalogKicker: 'ຮ້ານຄ້າ Mini Shop',
+    catalogHeading: 'ສິນຄ້າທັງໝົດໃນຮ້ານ',
     foundItemsPrefix: 'ພົບ',
     showingItemsPrefix: 'ສະແດງ',
     itemsUnit: 'ລາຍການ',
-    loadMoreBtn: 'ໂຫຼດສິນຄ້າເພີ່ມເຕີມ',
-    noCatalogResultsTitle: 'ບໍ່ພົບສິນຄ້າທີ່ກົງກັບຄຳຄົ້ນຫາ',
-    noCatalogResultsSubtitle: 'ລອງປ່ຽນຄຳຄົ້ນຫາ ຫຼື ເລືອກໝວດໝູ່ທັງໝົດ',
-    showAllProductsBtn: 'ສະແດງສິນຄ້າທັງໝົດ',
-    outOfStock: 'ສິນຄ້າໝົດ',
-    inStockPrefix: 'ຄົງເຫຼືອ',
+    loadMoreBtn: 'ເບິ່ງສິນຄ້າເພີ່ມ',
+    noCatalogResultsTitle: 'ຍັງບໍ່ພົບສິນຄ້າທີ່ຄົ້ນຫາ',
+    noCatalogResultsSubtitle: 'ລອງພິມຄຳອື່ນ ຫຼື ກັບໄປເບິ່ງທຸກໝວດໝູ່',
+    showAllProductsBtn: 'ເບິ່ງສິນຄ້າທັງໝົດ',
+    outOfStock: 'ໝົດສະຕັອກ',
+    inStockPrefix: 'ເຫຼືອ',
     colorsUnit: 'ສີ',
     sizesUnit: 'ຂະໜາດ',
     bogoBadge: '1 ແຖມ 1',
-    bogoPromoLabel: 'ໂປຣໂມຊັນພິເສດ ຊື້ 1 ແຖມ 1 (ໄດ້ສິນຄ້າ 2 ຊິ້ນ)',
-    chooseColor: 'ເລືອກສີສິນຄ້າ',
+    bogoPromoLabel: 'ໂປຣ ຊື້ 1 ແຖມ 1 (ຮັບສິນຄ້າ 2 ຊິ້ນ)',
+    chooseColor: 'ເລືອກສີ',
     chooseSize: 'ເລືອກຂະໜາດ',
     sizeMainPrice: 'ລາຄາຫຼັກ',
     quantityLabel: 'ຈຳນວນ',
-    tapPreviewHint: 'ແຕະເລືອກສີ ຫຼື ຂະໜາດ ເພື່ອເບິ່ງສິນຄ້າປ່ຽນສີ ແລະ ຂະໜາດຈິງທັນທີ',
+    tapPreviewHint: 'ແຕະເລືອກສີ ຫຼື ຂະໜາດ ເພື່ອເບິ່ງຮູບຕົວຈິງກ່ອນສັ່ງ',
     promoLabel: 'ໂປຣໂມຊັນ',
     sizeVisualLabel: 'ຂະໜາດ',
     myCartTitle: 'ກະຕ່າຂອງຂ້ອຍ',
     shippingPaymentTitle: 'ທີ່ຢູ່ຈັດສົ່ງ ແລະ ຊຳລະເງິນ',
-    scanQrTitle: 'ສະແກນ QR ຊຳລະເງິນ',
-    emptyCartTitle: 'ຍັງບໍ່ມີສິນຄ້າໃນກະຕ່າ',
-    emptyCartSubtitle: 'ເລືອກຊົມສິນຄ້າເຄື່ອງໃຊ້ ແລະ ເສື້ອຜ້າທີ່ພວກເຮົາຄັດສັນມາໄດ້ເລີຍ',
-    browseProductsBtn: 'ໄປເລືອກສິນຄ້າ',
-    choosePaymentChannel: 'ເລືອກຊ່ອງທາງຊຳລະເງິນ (ທະນາຄານ)',
-    shippingToPrefix: 'ຈັດສົ່ງ',
-    editAddressBtn: 'ແກ້ໄຂທີ່ຢູ່',
-    subtotalLabel: 'ຍອດລວມສິນຄ້າ',
+    scanQrTitle: 'ສະແກນ QR ໂອນເງິນ',
+    emptyCartTitle: 'ກະຕ່າຍັງວ່າງຢູ່',
+    emptyCartSubtitle: 'ລອງໄປເລືອກເບິ່ງສິນຄ້າໜ້າຫຼັກ ແລ້ວກົດໃສ່ກະຕ່າໄວ້ກ່ອນໄດ້ເລີຍ',
+    browseProductsBtn: 'ກັບໄປເບິ່ງສິນຄ້າ',
+    choosePaymentChannel: 'ເລືອກທະນາຄານທີ່ຈະໂອນ',
+    shippingToPrefix: 'ຈັດສົ່ງໄປ',
+    editAddressBtn: 'ປ່ຽນທີ່ຢູ່',
+    subtotalLabel: 'ຄ່າສິນຄ້າ',
     discount15Label: 'ສ່ວນຫຼຸດສະມາຊິກໃໝ່ 15% (WELCOME15)',
-    shippingFeeLabel: 'ຄ່າຈັດສົ່ງ',
+    shippingFeeLabel: 'ຄ່າຂົນສົ່ງ',
     freeLabel: 'ຟຣີ',
-    netTotalLabel: 'ຍອດສຸດທິ',
-    payCreateQrBtn: 'ຊຳລະເງິນ (ສ້າງ QR)',
-    payEnterAddressBtn: 'ຊຳລະເງິນ · ໃສ່ທີ່ຢູ່ຈັດສົ່ງ',
+    netTotalLabel: 'ຍອດທີ່ຕ້ອງໂອນ',
+    payCreateQrBtn: 'ສ້າງ QR ຊຳລະເງິນ',
+    payEnterAddressBtn: 'ໃສ່ທີ່ຢູ່ຈັດສົ່ງກ່ອນຊຳລະ',
     createQrBtn: 'ສ້າງ QR ຊຳລະເງິນ',
-    waitingBankNotice: 'ລໍຖ້າທະນາຄານກວດສອບຍອດເງິນອັດຕະໂນມັດ',
-    paidRedirectNotice: 'ທະນາຄານໄດ້ຮັບຍອດເງິນແລ້ວ · ກຳລັງພາໄປໜ້າຕິດຕາມອໍເດີ້...',
-    testCallbackBtn: 'ທົດສອບທະນາຄານໄດ້ຮັບຍອດເງິນແລ້ວ (Test Callback)',
-    notificationsHeaderKicker: 'ການແຈ້ງເຕືອນ ແລະ ຂໍ້ສະເໜີພິເສດ',
+    waitingBankNotice: 'ລໍຖ້າຮ້ານກວດສອບຍອດໂອນ',
+    paidRedirectNotice: 'ຢືນຢັນຍອດແລ້ວ · ກຳລັງພາໄປໜ້າຕິດຕາມອໍເດີ້...',
+    testCallbackBtn: 'ທົດສອບຢືນຢັນຍອດໂອນ',
+    notificationsHeaderKicker: 'ຂ່າວສານ ແລະ ອໍເດີ້ຂອງທ່ານ',
     notificationsHeaderTitle: 'ແຈ້ງເຕືອນຂອງຂ້ອຍ',
-    ordersTrackingKicker: 'ຕິດຕາມສະຖານະສິນຄ້າແບບ Real-Time',
+    ordersTrackingKicker: 'ອັບເດດສະຖານະພັດສະດຸລ່າສຸດ',
     ordersTrackingTitle: 'ຕິດຕາມຄຳສັ່ງຊື້ ແລະ ການຈັດສົ່ງ',
-    noOrdersYet: 'ຍັງບໍ່ມີເລກອໍເດີ້ສຳລັບຕິດຕາມ ຫຼັງຈາກສັ່ງຊື້ ແລະ ຊຳລະເງິນສຳເລັດຈະສະແດງທີ່ນີ້',
-    orderNumberLabel: 'ເລກອໍເດີ້ຂອງທ່ານ',
-    totalPaidLabel: 'ຍອດຊຳລະທັງໝົດ',
-    orderDetailsTitle: 'ລາຍລະອຽດສິນຄ້າ ແລະ ທີ່ຢູ່ຈັດສົ່ງ',
+    noOrdersYet: 'ຍັງບໍ່ມີຄຳສັ່ງຊື້ ຫຼັງຈາກສັ່ງ ແລະ ໂອນເງິນແລ້ວຈະຂຶ້ນຢູ່ໜ້ານີ້',
+    orderNumberLabel: 'ເລກອໍເດີ້',
+    totalPaidLabel: 'ຍອດໂອນທັງໝົດ',
+    orderDetailsTitle: 'ລາຍການສິນຄ້າ ແລະ ທີ່ຢູ່ຈັດສົ່ງ',
     recipientLabel: 'ຜູ້ຮັບ',
     addressLabel: 'ທີ່ຢູ່',
     branchLabel: 'ສາຂາຂົນສົ່ງ',
-    profileKicker: 'ບັນຊີ ແລະ ສະຖານທີ່ຈັດສົ່ງ',
-    profileTitle: 'ຂໍ້ມູນສະມາຊິກ ແລະ ທີ່ຢູ່ຈັດສົ່ງ',
-    addAddressBtn: 'ເພີ່ມທີ່ຕັ້ງໃໝ່',
+    profileKicker: 'ບັນຊີ ແລະ ທີ່ຢູ່ຮັບເຄື່ອງ',
+    profileTitle: 'ຂໍ້ມູນສ່ວນຕົວ ແລະ ທີ່ຢູ່ຈັດສົ່ງ',
+    addAddressBtn: 'ເພີ່ມທີ່ຢູ່ໃໝ່',
     logoutBtn: 'ອອກຈາກລະບົບ',
-    noAddressesSaved: 'ຍັງບໍ່ມີທີ່ຢູ່ຈັດສົ່ງທີ່ບັນທຶກໄວ້',
-    adminConsoleTitle: 'ລະບົບຫຼັງບ້ານຮ້ານຄ້າ (Admin & Google Sheets)',
-    adminConsoleSubtitle: 'ຈັດການບັນຊີທະນາຄານ ກວດສອບຍອດເງິນ ສາງສິນຄ້າ ແລະ ຊິ້ງ Google Sheets / Gmail',
-    supportKicker: 'ສູນຊ່ວຍເຫຼືອລູກຄ້າ Mini Shop',
+    noAddressesSaved: 'ຍັງບໍ່ໄດ້ບັນທຶກທີ່ຢູ່ຈັດສົ່ງ',
+    adminConsoleTitle: 'ລະບົບຈັດການຮ້ານຄ້າ',
+    adminConsoleSubtitle: 'ຈັດການອໍເດີ້, ຮ້ານຄ້າ, ສິນຄ້າ, ບັນຊີຮັບເງິນ ແລະ ການເຊື່ອມຕໍ່ Google Sheets',
+    supportKicker: 'ທີມງານ Mini Shop',
     supportTitle: 'ຕິດຕໍ່ສູນບໍລິການ',
-    supportDesc: 'ຕິດຕໍ່ສອບຖາມສະຖານະຄຳສັ່ງຊື້ ຫຼື ຂໍຄວາມຊ່ວຍເຫຼືອຈາກທີມງານໄດ້ໂດຍກົງຜ່ານຊ່ອງທາງດ້ານລຸ່ມ',
-    contactChannelsTitle: 'ຊ່ອງທາງການຕິດຕໍ່ເພີ່ມເຕີມ',
-    contactChannelsDesc: 'ສາມາດຕິດຕໍ່ທີມງານຜ່ານ WhatsApp ຫຼື Facebook ໄດ້ເລີຍ',
+    supportDesc: 'ມີບັນຫາເລື່ອງອໍເດີ້ ຫຼື ການໂອນເງິນ ສາມາດແຊັດຖາມທີມງານໄດ້ໂດຍກົງ',
+    contactChannelsTitle: 'ຊ່ອງທາງຕິດຕໍ່ອື່ນໆ',
+    contactChannelsDesc: 'ທັກຫາທີມງານຜ່ານ WhatsApp ຫຼື Facebook ໄດ້ເລີຍ',
     chatWhatsapp: 'ແຊັດ WhatsApp',
     openFacebook: 'ເປີດ Facebook',
-    termsKicker: 'ຂໍ້ກຳນົດ ແລະ ນະໂຍບາຍຮ້ານຄ້າ',
+    termsKicker: 'ຂໍ້ຕົກລົງຂອງຮ້ານ',
     termsTitle: 'ເງື່ອນໄຂການໃຫ້ບໍລິການ',
-    termsPlaceholderTitle: 'ໜ້າເງື່ອນໄຂການໃຫ້ບໍລິການ (ກຳລັງຈັດກຽມເນື້ອຫາ)',
-    termsPlaceholderDesc: 'ພາກສ່ວນນີ້ຈັດກຽມໄວ້ສຳລັບເງື່ອນໄຂການໃຫ້ບໍລິການ ນະໂຍບາຍການສົ່ງຄືນສິນຄ້າ ແລະ ຄວາມເປັນສ່ວນຕົວຂອງ Mini Shop ທີ່ຈະອັບເດດເພີ່ມເຕີມໃນພາຍຫຼັງ.',
-    scanModalTitle: 'ສະແກນຮູບຄົ້ນຫາສິນຄ້າທີ່ໃກ້ຄຽງ',
-    scanModalSubtitle: 'ອັບໂຫຼດຮູບ ຫຼື ຖ່າຍຮູບສິນຄ້າ ເພື່ອຄົ້ນຫາສິນຄ້າທີ່ຄ້າຍຄືກັນໃນຮ້ານ',
-    takePhotoBtn: 'ຖ່າຍຮູບດ້ວຍກ້ອງ',
-    chooseGalleryBtn: 'ເລືອກຮູບພາບຈາກເຄື່ອງ',
-    analyzingImage: 'ກຳລັງວິເຄາະຮູບ ແລະ ຊອກຫາສິນຄ້າທີ່ໃກ້ຄຽງ...',
+    termsPlaceholderTitle: 'ເງື່ອນໄຂການໃຫ້ບໍລິການ',
+    termsPlaceholderDesc: 'ຂໍ້ກຳນົດການສັ່ງຊື້, ການຊຳລະເງິນ ແລະ ການດູແລຂໍ້ມູນລູກຄ້າຂອງ Mini Shop.',
+    scanModalTitle: 'ຄົ້ນຫາສິນຄ້າຈາກຮູບ',
+    scanModalSubtitle: 'ຖ່າຍຮູບ ຫຼື ເລືອກຮູບຈາກເຄື່ອງ ເພື່ອຊອກຫາສິນຄ້າທີ່ຄ້າຍຄືກັນ',
+    takePhotoBtn: 'ຖ່າຍຮູບ',
+    chooseGalleryBtn: 'ເລືອກຮູບຈາກເຄື່ອງ',
+    analyzingImage: 'ກຳລັງຊອກຫາສິນຄ້າທີ່ໃກ້ຄຽງ...',
     matchedProductsTitle: 'ສິນຄ້າທີ່ໃກ້ຄຽງໃນຮ້ານ',
     similarityLabel: 'ໃກ້ຄຽງ',
-    noScanMatch: 'ບໍ່ພົບສິນຄ້າທີ່ໃກ້ຄຽງກັບຮູບນີ້ໃນຮ້ານ ລອງຖ່າຍ ຫຼື ເລືອກຮູບໃໝ່ອີກຄັ້ງ',
+    noScanMatch: 'ຍັງບໍ່ພົບສິນຄ້າທີ່ຄ້າຍຄືຮູບນີ້ ລອງຖ່າຍໃໝ່ ຫຼື ເລືອກຮູບທີ່ແຈ້ງຂຶ້ນ',
     changeAvatarBtn: 'ປ່ຽນຮູບໂປຣໄຟລ໌',
-    uploadAvatarBtn: 'ອັບໂຫຼດຮູບໂປຣໄຟລ໌',
+    uploadAvatarBtn: 'ອັບໂຫຼດຮູບ',
     changeFrameBtn: 'ປ່ຽນກອບຮູບ',
-    framePickerTitle: 'ເລືອກສີກອບຮູບໂປຣໄຟລ໌',
-    framePickerSubtitle: 'ເລືອກສີມາດຕະຖານສາກົນທີ່ຕ້ອງການ ແລ້ວກົດຢືນຢັນ',
-    confirmFrameBtn: 'ຢືນຢັນກອບຮູບ',
-    viewLargeAvatarHint: 'ແຕະທີ່ຮູບເພື່ອເບິ່ງຂະໜາດໃຫຍ່ ຫຼື ປ່ຽນຮູບ/ກອບຮູບ',
+    framePickerTitle: 'ເລືອກສີກອບໂປຣໄຟລ໌',
+    framePickerSubtitle: 'ເລືອກສີທີ່ມັກແລ້ວກົດຢືນຢັນ',
+    confirmFrameBtn: 'ບັນທຶກກອບຮູບ',
+    viewLargeAvatarHint: 'ແຕະທີ່ຮູບເພື່ອຂະຫຍາຍ ຫຼື ປ່ຽນຮູບ/ກອບ',
     largeAvatarTitle: 'ຮູບໂປຣໄຟລ໌ ແລະ ກອບຮູບ',
-    editNameBtn: 'ແກ້ໄຂຊື່ ແລະ ນາມສະກຸນ',
+    editNameBtn: 'ແກ້ໄຂຊື່-ນາມສະກຸນ',
     firstNameLabel: 'ຊື່ແທ້',
     lastNameLabel: 'ນາມສະກຸນ',
     saveNameBtn: 'ບັນທຶກຊື່ໃໝ່',
     changePhoneBtn: 'ປ່ຽນເບີໂທ',
     changePhoneTitle: 'ປ່ຽນເບີໂທລະສັບໃໝ່',
-    currentPhoneLabel: 'ເບີໂທລະສັບເກົ່າທີ່ລົງທະບຽນ',
-    confirmPasswordLabel: 'ຢືນຢັນລະຫັດຜ່ານບັນຊີ *',
-    confirmPasswordPlaceholder: 'ປ້ອນລະຫັດຜ່ານທີ່ໃຊ້ເຂົ້າສູ່ລະບົບ',
+    currentPhoneLabel: 'ເບີໂທເກົ່າທີ່ໃຊ້ຢູ່',
+    confirmPasswordLabel: 'ລະຫັດຜ່ານປັດຈຸບັນ *',
+    confirmPasswordPlaceholder: 'ປ້ອນລະຫັດຜ່ານທີ່ໃຊ້ເຂົ້າລະບົບ',
     sendOtpToOldPhoneBtn: 'ຢືນຢັນລະຫັດຜ່ານ',
-    otpSentToOldPhonePrefix: 'ສົ່ງລະຫັດ OTP ເຂົ້າເບີໂທເກົ່າ',
-    testOtpCodeLabel: 'ລະຫັດ OTP ທົດສອບ',
+    otpSentToOldPhonePrefix: 'ສົ່ງ OTP ໄປທີ່ເບີເກົ່າແລ້ວ',
+    testOtpCodeLabel: 'ລະຫັດ OTP',
     enterOtpLabel: 'ປ້ອນລະຫັດ OTP 6 ຫຼັກ *',
-    verifyOtpBtn: 'ຢືນຢັນລະຫັດ OTP',
-    newPhoneLabel: 'ເບີໂທລະສັບໃໝ່ *',
+    verifyOtpBtn: 'ຢືນຢັນ OTP',
+    newPhoneLabel: 'ເບີໂທໃໝ່ *',
     newPhonePlaceholder: '020xxxxxxxx',
     saveNewPhoneBtn: 'ບັນທຶກເບີໂທໃໝ່',
-    wrongPasswordError: 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ ກະລຸນາລອງໃໝ່',
-    wrongOtpError: 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ ກະລຸນາກວດສອບອີກຄັ້ງ',
-    invalidPhoneError: 'ກະລຸນາປ້ອນເບີໂທໃໝ່ໃຫ້ຖືກຕ້ອງ (ຢ່າງໜ້ອຍ 8 ຕົວເລກ)',
-    samePhoneError: 'ເບີໂທໃໝ່ຕ້ອງບໍ່ຊ້ຳກັບເບີໂທເກົ່າ',
-    duplicatePhoneError: 'ເບີໂທນີ້ຖືກໃຊ້ລົງທະບຽນກັບບັນຊີອື່ນແລ້ວ',
-    resendOtpInPrefix: 'ສົ່ງ OTP ໃໝ່ໄດ້ໃນ',
+    wrongPasswordError: 'ລະຫັດຜ່ານບໍ່ຖືກ ລອງພິມໃໝ່ອີກຄັ້ງ',
+    wrongOtpError: 'ລະຫັດ OTP ບໍ່ຖືກ ກວດເບິ່ງຂໍ້ຄວາມ SMS ອີກຄັ້ງ',
+    invalidPhoneError: 'ໃສ່ເບີໂທໃໝ່ໃຫ້ຄົບຢ່າງໜ້ອຍ 8 ຕົວເລກ',
+    samePhoneError: 'ເບີໂທໃໝ່ຕ້ອງຕ່າງຈາກເບີເກົ່າ',
+    duplicatePhoneError: 'ເບີໂທນີ້ມີບັນຊີອື່ນໃຊ້ແລ້ວ',
+    resendOtpInPrefix: 'ຂໍ OTP ໃໝ່ໄດ້ໃນ',
     secondsUnit: 'ວິ',
-    resendOtpBtn: 'ສົ່ງລະຫັດ OTP ໃໝ່',
-    provinceLabel: 'ເລືອກແຂວງ *',
-    shippingBranchLabel: 'ເລືອກຂົນສົ່ງ *',
-    saveLocationBtn: 'ບັນທຶກສະຖານທີ່ຈັດສົ່ງ',
+    resendOtpBtn: 'ສົ່ງ OTP ອີກຄັ້ງ',
+    provinceLabel: 'ແຂວງ *',
+    shippingBranchLabel: 'ຂົນສົ່ງ *',
+    saveLocationBtn: 'ບັນທຶກທີ່ຢູ່ຈັດສົ່ງ',
     cancelBtn: 'ຍົກເລີກ',
-    addLocationTitle: 'ເລືອກແຂວງ ແລະ ຂົນສົ່ງທີ່ຕ້ອງການຈັດສົ່ງ (1–10 ລາຍການ)',
-    emptyLocationsHint: 'ຍັງບໍ່ມີຂໍ້ມູນຂົນສົ່ງທີ່ບັນທຶກໄວ້ ກົດເພີ່ມເພື່ອເລືອກຂົນສົ່ງ ແຂວງ ເມືອງ ແລະ ສາຂາ',
-    shippingFlowTitle: 'ເລືອກຂົນສົ່ງ ແລະ ສະຖານທີ່ຮັບສິນຄ້າ',
+    addLocationTitle: 'ເພີ່ມທີ່ຢູ່ ແລະ ສາຂາຂົນສົ່ງ (ເກັບໄດ້ສູງສຸດ 10 ແຫ່ງ)',
+    emptyLocationsHint: 'ຍັງບໍ່ມີທີ່ຢູ່ຂົນສົ່ງ ກົດເພີ່ມເພື່ອເລືອກບໍລິສັດຂົນສົ່ງ ແລະ ສາຂາໃກ້ບ້ານ',
+    shippingFlowTitle: 'ເລືອກຂົນສົ່ງ ແລະ ສາຂາຮັບເຄື່ອງ',
     stepSelectCarrier: '1. ເລືອກບໍລິສັດຂົນສົ່ງ *',
     stepSelectProvince: '2. ເລືອກແຂວງ *',
     stepSelectDistrict: '3. ເລືອກເມືອງ *',
-    stepEnterBranch: '4. ຂຽນຊື່ສາຂາທີ່ຈະໃຫ້ຈັດສົ່ງ *',
-    branchPlaceholder: 'ເຊັ່ນ ສາຂາໂພນຕ້ອງ, ສາຂາດົງໂດກ, ສາຂາຕະຫຼາດເຊົ້າ...',
-    confirmShippingBtn: 'ຢືນຢັນຂໍ້ມູນຂົນສົ່ງ',
+    stepEnterBranch: '4. ພິມຊື່ສາຂາທີ່ສະດວກໄປຮັບ *',
+    branchPlaceholder: 'ເຊັ່ນ ສາຂາໂພນຕ້ອງ, ດົງໂດກ, ຕະຫຼາດເຊົ້າ...',
+    confirmShippingBtn: 'ບັນທຶກຂໍ້ມູນຂົນສົ່ງ',
     districtLabel: 'ເມືອງ',
     branchNameLabel: 'ສາຂາ',
     districtsUnit: 'ເມືອງ',
-    walletTitle: 'ກະເປົາເງິນ ແລະ ບັນຊີຊຳລະເງິນ',
-    walletSubtitle: 'ເພີ່ມບັນຊີທະນາຄານຂອງທ່ານ (BCEL One, LDB, JDB, INDOCHINA)',
-    addPaymentMethodBtn: 'ເພີ່ມການຊຳລະເງິນ',
-    selectBankLabel: 'ເລືອກທະນາຄານທີ່ຕ້ອງການເພີ່ມ *',
-    realBankInfoNote: 'ໝາຍເຫດ: ຊື່ບັນຊີ ແລະ ເລກບັນຊີຕ້ອງກົງກັບຂໍ້ມູນແທ້ຂອງບັນຊີທະນາຄານ',
-    bankAccountNameLabel: 'ຊື່ບັນຊີທະນາຄານ (ຕົວໜັງສືເທົ່ານັ້ນ) *',
+    walletTitle: 'ບັນຊີທະນາຄານຂອງຂ້ອຍ',
+    walletSubtitle: 'ຜູກບັນຊີໄວ້ສຳລັບຊຳລະເງິນ (BCEL One, LDB, JDB, INDOCHINA)',
+    addPaymentMethodBtn: 'ເພີ່ມບັນຊີທະນາຄານ',
+    selectBankLabel: 'ເລືອກທະນາຄານ *',
+    realBankInfoNote: 'ໃສ່ຊື່ ແລະ ເລກບັນຊີຕົງຕາມໜ້າບັນຊີແທ້ຂອງທ່ານ',
+    bankAccountNameLabel: 'ຊື່ບັນຊີ (ຕົວໜັງສືເທົ່ານັ້ນ) *',
     bankAccountNamePlaceholder: 'ເຊັ່ນ SOMPHONE KEOMANY',
-    bankAccountNameNumberError: 'ຊື່ບັນຊີຕ້ອງໃສ່ສະເພາະຊື່ເທົ່ານັ້ນ ຫ້າມໃສ່ຕົວເລກ',
-    bankAccountNumberLabel: 'ເລກບັນຊີທະນາຄານ (ຕົວເລກເທົ່ານັ້ນ) *',
+    bankAccountNameNumberError: 'ຊື່ບັນຊີຕ້ອງເປັນຕົວໜັງສືເທົ່ານັ້ນ ບໍ່ໃສ່ຕົວເລກ',
+    bankAccountNumberLabel: 'ເລກບັນຊີ (ຕົວເລກເທົ່ານັ້ນ) *',
     bankAccountNumberPlaceholder: 'ເຊັ່ນ 010120001234567001',
-    bankAccountNumberTextError: 'ເລກບັນຊີຕ້ອງໃສ່ສະເພາະຕົວເລກເທົ່ານັ້ນ ຫ້າມໃສ່ຕົວໜັງສື',
-    bankAccountNumberLengthError: 'ກະລຸນາປ້ອນເລກບັນຊີຢ່າງໜ້ອຍ 6 ຕົວເລກ',
-    verifyAccountPasswordLabel: 'ຢືນຢັນລະຫັດຜ່ານບັນຊີທີ່ເຂົ້າສູ່ລະບົບ *',
-    verifyPasswordBtn: 'ຢືນຢັນລະຫັດຜ່ານ',
-    passwordVerifiedOk: 'ຢືນຢັນລະຫັດຜ່ານສຳເລັດຖືກຕ້ອງ ກົດຢືນຢັນບັນທຶກໄດ້ເລີຍ',
-    confirmSaveBankBtn: 'ຢືນຢັນບັນທຶກ',
-    emptyWalletHint: 'ຍັງບໍ່ມີບັນຊີທະນາຄານທີ່ເພີ່ມໄວ້ ກົດເພີ່ມການຊຳລະເງິນເພື່ອຜູກບັນຊີ',
+    bankAccountNumberTextError: 'ເລກບັນຊີຕ້ອງເປັນຕົວເລກເທົ່ານັ້ນ',
+    bankAccountNumberLengthError: 'ໃສ່ເລກບັນຊີຢ່າງໜ້ອຍ 6 ຕົວເລກ',
+    verifyAccountPasswordLabel: 'ໃສ່ລະຫັດຜ່ານເພື່ອຢືນຢັນ *',
+    verifyPasswordBtn: 'ກວດສອບລະຫັດຜ່ານ',
+    passwordVerifiedOk: 'ລະຫັດຜ່ານຖືກຕ້ອງ ກົດບັນທຶກໄດ້ເລີຍ',
+    confirmSaveBankBtn: 'ບັນທຶກບັນຊີ',
+    emptyWalletHint: 'ຍັງບໍ່ໄດ້ຜູກບັນຊີທະນາຄານ ກົດປຸ່ມດ້ານເທິງເພື່ອເພີ່ມບັນຊີ',
     selectAllItems: 'ເລືອກທັງໝົດ',
-    selectedItemsLabel: 'ເລືອກຊຳລະແລ້ວ',
-    selectItemToPayHint: 'ກະລຸນາຕິ๊กເລືອກສິນຄ້າທີ່ຕ້ອງການຊຳລະຢ່າງໜ້ອຍ 1 ລາຍການ',
-    systemFeeLabel: 'ຄ່າລະບົບ',
+    selectedItemsLabel: 'ເລືອກໄວ້',
+    selectItemToPayHint: 'ກະລຸນາຕິກເລືອກສິນຄ້າຢ່າງໜ້ອຍ 1 ລາຍການກ່ອນຊຳລະ',
+    systemFeeLabel: 'ຄ່າບໍລິການລະບົບ',
     systemFeeRateHint: '₭1,000 / ຊິ້ນ',
-    shippingSizeFeeLabel: 'ຄ່າຈັດສົ່ງ (ຄິດໄລ່ຕາມຂະໜາດອັດຕະໂນມັດ)',
+    shippingSizeFeeLabel: 'ຄ່າຂົນສົ່ງ (ຄິດຕາມຂະໜາດພັດສະດຸ)',
     shippingSizeRateHint: 'S ₭7,000 · M ₭10,000 · L+ ₭15,000',
     grandTotalLabel: 'ຍອດລວມທັງໝົດ',
-    paySelectedBtn: 'ຊຳລະເງິນ',
-    confirmAddressStepTitle: 'ເລືອກ ແລະ ຢືນຢັນສະຖານທີ່ຈັດສົ່ງ',
-    confirmAddressNextBtn: 'ຢືນຢັນສະຖານທີ່ຈັດສົ່ງ',
-    selectBankStepTitle: 'ເລືອກທະນາຄານສຳລັບຊຳລະເງິນ',
-    selectBankStepSubtitle: 'ເລືອກ 1 ໃນ 4 ທະນາຄານເພື່ອສ້າງ QR Code ຊຳລະເງິນ',
-    linkedAccountBadge: 'ຜູກບັນຊີແລ້ວ',
-    confirmBankShowQrBtn: 'ຢືນຢັນ ແລະ ສະແດງ QR Code',
-    sampleQrBadge: 'QR Code ຕົວຢ່າງສຳລັບຊຳລະເງິນ',
-    sampleQrNote: 'ນີ້ແມ່ນ QR Code ຈຳລອງຕົວຢ່າງຕາມຍອດລວມຂອງສິນຄ້າທີ່ທ່ານເລືອກ',
+    paySelectedBtn: 'ໄປໜ້າຊຳລະເງິນ',
+    confirmAddressStepTitle: 'ກວດສອບທີ່ຢູ່ຈັດສົ່ງ',
+    confirmAddressNextBtn: 'ໃຊ້ທີ່ຢູ່ນີ້ · ໄປເລືອກທະນາຄານ',
+    selectBankStepTitle: 'ເລືອກທະນາຄານທີ່ຈະໂອນ',
+    selectBankStepSubtitle: 'ເລືອກທະນາຄານທີ່ສະດວກ ເພື່ອສະແດງ QR ໂອນເງິນ',
+    linkedAccountBadge: 'ຜູກໄວ້ແລ້ວ',
+    confirmBankShowQrBtn: 'ສະແດງ QR ໂອນເງິນ',
+    sampleQrBadge: 'QR Code ສຳລັບໂອນເງິນ',
+    sampleQrNote: 'ສະແກນ QR ນີ້ຕາມຍອດທີ່ລະບຸ ແລ້ວແນບສະລິບໃນແຖບຖັດໄປ',
     sizeLabel: 'ຂະໜາດ',
     qtyLabel: 'ຈຳນວນ',
     soldCountPrefix: 'ຂາຍແລ້ວ',
-    reviewsSectionTitle: 'ຣີວິວ ແລະ ຄຳຄິດເຫັນຈາກລູກຄ້າ',
+    reviewsSectionTitle: 'ຣີວິວຈາກຜູ້ຊື້',
     reviewsUnit: 'ຣີວິວ',
-    verifiedBuyerBadge: 'ຢືນຢັນການສັ່ງຊື້',
+    verifiedBuyerBadge: 'ຊື້ຈິງ',
     writeReviewTitle: 'ຂຽນຣີວິວສິນຄ້ານີ້',
-    writeReviewPlaceholder: 'ແບ່ງປັນຄວາມຮູ້ສຶກຫຼັງໃຊ້ງານສິນຄ້ານີ້...',
-    submitReviewBtn: 'ສົ່ງຣີວິວ',
+    writeReviewPlaceholder: 'ເລົ່າປະສົບການຫຼັງໄດ້ຮັບເຄື່ອງເຊັ່ນ ຄຸນນະພາບ, ຂະໜາດ ຫຼື ການຫຸ້ມຫໍ່...',
+    submitReviewBtn: 'ໂພສຣີວິວ',
     storeLabel: 'ຮ້ານຄ້າ',
     deleteItemBtn: 'ລຶບ',
-    qrTabLabel: 'QR ຊຳລະເງິນ',
-    attachProofTabLabel: 'ແນບຫຼັກຖານການໂອນ',
-    oneTimeScanBadge: 'ສະແກນໄດ້ຄັ້ງດຽວ · ຈັບເວລາ 5 ນາທີ',
+    qrTabLabel: 'QR ໂອນເງິນ',
+    attachProofTabLabel: 'ແນບສະລິບໂອນ',
+    oneTimeScanBadge: 'ໃຊ້ໄດ້ຄັ້ງດຽວ · ພາຍໃນ 5 ນາທີ',
     qrTimeRemainingLabel: 'ເຫຼືອເວລາ',
-    qrExpiredTitle: 'QR Code ໝົດອາຍຸແລ້ວ (ຄົບ 5 ນາທີ)',
-    qrExpiredDesc: 'ເພື່ອຄວາມປອດໄພ QR Code ນີ້ໃຊ້ສະແກນໄດ້ຄັ້ງດຽວ ແລະ ໝົດເວລາແລ້ວ ກະລຸນາກົດຊຳລະເງິນໃໝ່ອີກຄັ້ງ',
-    retryPaymentBtn: 'ກົດຊຳລະເງິນໃໝ່ອີກຄັ້ງ',
-    uploadSlipTitle: 'ແນບຮູບສະລິບຫຼັກຖານການໂອນເງິນ',
-    uploadSlipHint: 'ກົດເພື່ອເລືອກຮູບສະລິບຈາກເຄື່ອງຂອງທ່ານ',
-    slipNoteLabel: 'ໝາຍເຫດ / ເລກອ້າງອີງການໂອນ (ຖ້າມີ)',
-    submitSlipBtn: 'ຢືນຢັນ ແລະ ສົ່ງຫຼັກຖານການຊຳລະ',
-    slipRequiredError: 'ກະລຸນາແນບຮູບຫຼັກຖານການໂອນເງິນກ່ອນກົດຢືນຢັນ',
-    attachedProofLabel: 'ຫຼັກຖານການໂອນທີ່ແນບ',
-    cancelPaymentBtn: 'ຍົກເລີກການຊຳລະເງິນ',
-    storeReceiptTitle: 'ໃບບິນຮັບເງິນທາງການ · Mini Shop',
-    viewReceiptBtn: 'ເບິ່ງໃບບິນຮ້ານຄ້າ',
+    qrExpiredTitle: 'QR ນີ້ໝົດເວລາແລ້ວ (ຄົບ 5 ນາທີ)',
+    qrExpiredDesc: 'QR ແຕ່ລະຄັ້ງໃຊ້ໄດ້ 5 ນາທີເພື່ອຄວາມປອດໄພ — ກົດສ້າງ QR ໃໝ່ເພື່ອຊຳລະຕໍ່ໄດ້ເລີຍ',
+    retryPaymentBtn: 'ສ້າງ QR ຊຳລະໃໝ່',
+    uploadSlipTitle: 'ແນບຮູບສະລິບໂອນເງິນ',
+    uploadSlipHint: 'ແຕະເພື່ອເລືອກຮູບສະລິບຈາກເຄື່ອງ',
+    slipNoteLabel: 'ໝາຍເຫດ / ເລກອ້າງອີງ (ຖ້າມີ)',
+    submitSlipBtn: 'ສົ່ງສະລິບໃຫ້ຮ້ານກວດສອບ',
+    slipRequiredError: 'ກະລຸນາແນບຮູບສະລິບໂອນເງິນກ່ອນກົດສົ່ງ',
+    attachedProofLabel: 'ສະລິບທີ່ແນບໄວ້',
+    cancelPaymentBtn: 'ຍົກເລີກລາຍການນີ້',
+    storeReceiptTitle: 'ໃບບິນຮັບເງິນ · Mini Shop',
+    viewReceiptBtn: 'ເບິ່ງໃບບິນ',
     printReceiptBtn: 'ພິມ / ບັນທຶກໃບບິນ',
-    paidAtLabel: 'ເວລາຊຳລະເງິນສຳເລັດ',
-    billNumberLabel: 'ເລກທີບິນສິນຄ້າ (ປ້ອງກັນການປອມແປງ)',
+    paidAtLabel: 'ເວລາໂອນສຳເລັດ',
+    billNumberLabel: 'ເລກທີບິນ',
     shippingCarrierLabel: 'ບໍລິສັດຂົນສົ່ງ',
-    customerPhoneLabel: 'ລູກຄ້າ / ເບີຕິດຕໍ່',
-    receiptVerifiedNote: 'ໃບບິນນີ້ອອກໂດຍລະບົບ Mini Shop ອັດຕະໂນມັດ ບໍ່ສາມາດປອມແປງ ຫຼື ຊ້ຳກັນໄດ້',
-    goToTrackingBtn: 'ຕິດຕາມສະຖານະສິນຄ້າ',
-    backToTopLabel: 'ຂຶ້ນດ້ານເທິງ',
+    customerPhoneLabel: 'ລູກຄ້າ / ເບີໂທ',
+    receiptVerifiedNote: 'ໃບບິນອອກໂດຍລະບົບ Mini Shop ໃຊ້ເປັນຫຼັກຖານອ້າງອີງການສັ່ງຊື້ໄດ້ທັນທີ',
+    goToTrackingBtn: 'ເບິ່ງສະຖານະອໍເດີ້',
+    backToTopLabel: 'ຂຶ້ນເທິງສຸດ',
     tabCart: 'ກະຕ່າ',
     tabPayment: 'ການຊຳລະເງິນ',
     tabPacking: 'ການແພັກຂອງ',
@@ -1441,18 +1441,184 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
   },
 };
 
+export function getLocalizedText(
+  values: Partial<Record<AppLanguage, string | undefined | null>>,
+  lang: AppLanguage,
+  fallback = ''
+): string {
+  const direct = values[lang];
+  if (typeof direct === 'string' && direct.trim()) {
+    return direct.trim();
+  }
+  // Fallback chain: Default Language (Lao 'lo') -> Thai -> English -> Chinese -> explicit fallback
+  const order: AppLanguage[] = ['lo', 'th', 'en', 'zh'];
+  for (const code of order) {
+    const candidate = values[code];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return fallback;
+}
+
 export function getLocalizedProductName(product: Product, lang: AppLanguage): string {
-  if (lang === 'th' && product.nameTh) return product.nameTh;
-  if (lang === 'en' && product.nameEn) return product.nameEn;
-  if (lang === 'zh' && product.nameZh) return product.nameZh;
-  return product.name;
+  return getLocalizedText(
+    {
+      lo: product.nameI18n?.lo || product.name,
+      th: product.nameI18n?.th || product.nameTh,
+      en: product.nameI18n?.en || product.nameEn,
+      zh: product.nameI18n?.zh || product.nameZh,
+    },
+    lang,
+    product.name || product.nameEn || ''
+  );
+}
+
+export function getLocalizedProductDescription(
+  product: Product,
+  lang: AppLanguage
+): string {
+  const explicit =
+    lang === 'th'
+      ? product.descriptionI18n?.th || product.descriptionTh
+      : lang === 'en'
+      ? product.descriptionI18n?.en || product.descriptionEn
+      : lang === 'zh'
+      ? product.descriptionI18n?.zh || product.descriptionZh
+      : product.descriptionI18n?.lo || product.description;
+
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return explicit.trim();
+  }
+
+  // Auto-localize standard store-generated descriptions if no custom translation was entered
+  const baseDesc = (product.description || '').trim();
+  if (baseDesc) {
+    const storeDescMatch = baseDesc.match(/^ສິນຄ້າຄຸນນະພາບຈາກຮ້ານ\s+(.+)$/);
+    if (storeDescMatch) {
+      const storeName = storeDescMatch[1].trim();
+      if (lang === 'th') return `สินค้าคุณภาพจากร้าน ${storeName}`;
+      if (lang === 'en') return `Quality product from ${storeName}`;
+      if (lang === 'zh') return `来自 ${storeName} 的精选好物`;
+      return baseDesc;
+    }
+  }
+
+  return getLocalizedText(
+    {
+      lo: product.descriptionI18n?.lo || product.description,
+      th: product.descriptionI18n?.th || product.descriptionTh,
+      en: product.descriptionI18n?.en || product.descriptionEn,
+      zh: product.descriptionI18n?.zh || product.descriptionZh,
+    },
+    lang,
+    baseDesc
+  );
+}
+
+export function getLocalizedProductSpecs(
+  product: Product,
+  lang: AppLanguage
+): string {
+  const explicit =
+    lang === 'th'
+      ? product.specsTh
+      : lang === 'en'
+      ? product.specsEn
+      : lang === 'zh'
+      ? product.specsZh
+      : product.specs;
+
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return explicit.trim();
+  }
+
+  const baseSpecs = (product.specs || '').trim();
+  if (
+    baseSpecs === 'ພ້ອມຈັດສົ່ງ' ||
+    baseSpecs === 'สินค้าพร้อมส่ง' ||
+    baseSpecs === 'พร้อมจัดส่ง' ||
+    baseSpecs === 'Ready to ship'
+  ) {
+    if (lang === 'th') return 'พร้อมจัดส่ง';
+    if (lang === 'en') return 'Ready to ship';
+    if (lang === 'zh') return '现货速发';
+    return 'ພ້ອມຈັດສົ່ງ';
+  }
+
+  return getLocalizedText(
+    {
+      lo: product.specs,
+      th: product.specsTh,
+      en: product.specsEn,
+      zh: product.specsZh,
+    },
+    lang,
+    baseSpecs
+  );
+}
+
+export function getLocalizedProductPromotion(
+  product: Product,
+  lang: AppLanguage
+): string {
+  const explicit =
+    lang === 'th'
+      ? product.promotionTh
+      : lang === 'en'
+      ? product.promotionEn
+      : lang === 'zh'
+      ? product.promotionZh
+      : product.promotion;
+
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return explicit.trim();
+  }
+
+  const basePromo = (product.promotion || '').trim();
+  if (basePromo) {
+    const pctMatch = basePromo.match(/(?:ຫຼຸດ|ลด|ສ່ວນຫຼຸດ|ส่วนลด)\s*(\d+)\s*%/i);
+    if (pctMatch) {
+      const pct = pctMatch[1];
+      if (lang === 'th') return `ลดพิเศษ ${pct}%`;
+      if (lang === 'en') return `${pct}% Off Special Deal`;
+      if (lang === 'zh') return `限时特惠 ${pct}% OFF`;
+    }
+    if (basePromo.includes('1 ແຖມ 1') || basePromo.includes('1 แถม 1')) {
+      return TRANSLATIONS[lang].bogoPromoLabel;
+    }
+    if (basePromo === 'ສິນຄ້າໃໝ່' || basePromo === 'สินค้าใหม่') {
+      if (lang === 'th') return 'สินค้ามาใหม่';
+      if (lang === 'en') return 'New Arrival';
+      if (lang === 'zh') return '新品上市';
+    }
+  }
+
+  return getLocalizedText(
+    {
+      lo: product.promotion,
+      th: product.promotionTh,
+      en: product.promotionEn,
+      zh: product.promotionZh,
+    },
+    lang,
+    basePromo
+  );
 }
 
 export function getLocalizedCategoryLabel(
   category: ProductCategory,
-  lang: AppLanguage
+  lang: AppLanguage,
+  fallbackLabel?: string
 ): string {
-  return TRANSLATIONS[lang].categories[category] || category;
+  const presetMap = TRANSLATIONS[lang].categories as Record<string, string>;
+  if (presetMap[category]) {
+    return presetMap[category];
+  }
+  if (fallbackLabel && fallbackLabel.trim()) {
+    return fallbackLabel.trim();
+  }
+  return category;
 }
 
 export function getLocalizedCollectionLabel(

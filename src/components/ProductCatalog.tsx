@@ -1,20 +1,36 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, ShoppingCart, CreditCard, Package, Store, Star } from 'lucide-react';
+import {
+  Search,
+  ShoppingCart,
+  Package,
+  Store,
+  Star,
+  Share2,
+  X,
+  MessageSquare,
+  CheckCircle2,
+  Trash2,
+} from 'lucide-react';
+import { CreditCardCheckIcon } from './ChatAndPayIcons';
 import { CATEGORIES, FEATURED_COLLECTIONS } from '../data/products';
-import { getProductStoreMeta } from '../data/storeReviews';
+import { getProductStoreMeta, getStoreIdForProduct } from '../data/storeReviews';
+import { computeFuzzyMatchScore } from './TopSearchBar';
 import {
   AppLanguage,
   CollectionFilter,
+  OrderRecord,
   Product,
   ProductCategory,
   ProductSize,
   ProductVariant,
+  StoreProfile,
 } from '../types/shop';
 import {
   TRANSLATIONS,
   getLocalizedCategoryLabel,
   getLocalizedCollectionLabel,
   getLocalizedProductName,
+  getLocalizedProductPromotion,
 } from '../i18n/translations';
 import {
   PromoCollectionLogo,
@@ -24,13 +40,30 @@ import {
 } from './CollectionLogos';
 import { RedDiscountBadge } from './RedDiscountBadge';
 import { ProductMediaBox } from './ProductMediaBox';
-import { BackReturnButton } from './BackReturnButton';
+import { PageNavBar } from './PageNavBar';
+import { StoreLogoAvatar } from './StoreLogoAvatar';
 import { useCurrency } from '../context/CurrencyContext';
+import {
+  getRealStoreReviewSummary,
+  REAL_REVIEWS_UPDATED_EVENT,
+} from '../utils/realShopMetrics';
 
 interface ProductCatalogProps {
   products: Product[];
+  stores?: StoreProfile[];
+  orders?: OrderRecord[];
+  isAdmin?: boolean;
+  onAdminDeleteReview?: (params: {
+    reviewId: string;
+    productId?: string;
+    orderId?: string;
+  }) => void;
+  selectedStore?: StoreProfile | null;
+  onClearStore?: () => void;
+  onShareStore?: (store: StoreProfile) => void;
   language: AppLanguage;
   onBack: () => void;
+  onGoHome?: () => void;
   selectedCategory?: ProductCategory;
   onSelectCategory?: (category: ProductCategory) => void;
   selectedCollection?: CollectionFilter;
@@ -49,14 +82,23 @@ interface ProductCatalogProps {
     variant: ProductVariant,
     selectedSize?: ProductSize
   ) => void;
+  cartQuantityByProductId?: Record<string, number>;
 }
 
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 20;
 
 export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   products,
+  stores,
+  orders = [],
+  isAdmin = false,
+  onAdminDeleteReview,
+  selectedStore,
+  onClearStore,
+  onShareStore,
   language,
   onBack,
+  onGoHome,
   selectedCategory: controlledCategory,
   onSelectCategory,
   selectedCollection: controlledCollection,
@@ -66,6 +108,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   onSelectProduct,
   onQuickAdd,
   onBuyNow,
+  cartQuantityByProductId = {},
 }) => {
   const { formatPrice } = useCurrency();
   const [internalCategory, setInternalCategory] = useState<ProductCategory>('all');
@@ -90,17 +133,87 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   };
 
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [showShopReviewsModal, setShowShopReviewsModal] = useState<boolean>(false);
+  const [reviewsTick, setReviewsTick] = useState<number>(0);
   const t = TRANSLATIONS[language];
 
   useEffect(() => {
+    const onUpdated = () => setReviewsTick((v) => v + 1);
+    window.addEventListener(REAL_REVIEWS_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(REAL_REVIEWS_UPDATED_EVENT, onUpdated);
+  }, []);
+
+  useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [selectedCategory, selectedCollection, searchQuery]);
+    setShowShopReviewsModal(false);
+  }, [selectedCategory, selectedCollection, searchQuery, selectedStore]);
+
+  const storeReviewSummary = useMemo(() => {
+    void reviewsTick;
+    if (!selectedStore) return null;
+    return getRealStoreReviewSummary(selectedStore.id, {
+      products,
+      stores,
+      orders,
+      resolveStoreIdForProduct: getStoreIdForProduct,
+    });
+  }, [selectedStore, products, stores, orders, reviewsTick]);
+
+  const dynamicCategories = useMemo(() => {
+    const list: Array<{ id: ProductCategory; label: string }> = [...CATEGORIES];
+    const seen = new Set<string>(
+      CATEGORIES.flatMap((c) => [
+        c.id.toLowerCase(),
+        c.label.toLowerCase(),
+        getLocalizedCategoryLabel(c.id, language).toLowerCase(),
+      ])
+    );
+    products.forEach((p) => {
+      const displayLabel = getLocalizedCategoryLabel(
+        p.category,
+        language,
+        p.categoryLabel
+      ).trim();
+      if (!displayLabel) return;
+      const key = displayLabel.toLowerCase();
+      if (!seen.has(key) && !seen.has(p.category.toLowerCase())) {
+        seen.add(key);
+        seen.add(p.category.toLowerCase());
+        list.push({ id: p.category, label: displayLabel });
+      }
+    });
+    return list;
+  }, [products, language]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return products.filter((product) => {
+    const gameTopUpStoreIds = new Set(
+      (stores || [])
+        .filter((s) => s.shopType === 'game_topup')
+        .map((s) => s.id)
+    );
+    const matchedWithScore: Array<{ product: Product; score: number }> = [];
+
+    for (const product of products) {
+      const storeMeta = getProductStoreMeta(product, language, stores);
+      if (
+        storeMeta.store.shopType === 'game_topup' ||
+        gameTopUpStoreIds.has(storeMeta.store.id)
+      ) {
+        continue;
+      }
+
+      const localizedCat = getLocalizedCategoryLabel(
+        product.category,
+        language,
+        product.categoryLabel
+      );
+
       const matchesCategory =
-        selectedCategory === 'all' || product.category === selectedCategory;
+        selectedCategory === 'all' ||
+        product.category === selectedCategory ||
+        product.categoryLabel === selectedCategory ||
+        localizedCat === selectedCategory;
 
       const matchesCollection =
         selectedCollection === 'all' ||
@@ -108,21 +221,64 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
         (selectedCollection === 'promotion' &&
           ((product.discountPercent || 0) > 0 || product.isBuyOneGetOne));
 
-      const storeMeta = getProductStoreMeta(product, language);
-      const matchesSearch =
-        !q ||
+      const matchesStore =
+        !selectedStore || storeMeta.store.id === selectedStore.id;
+
+      if (!matchesStore || !matchesCategory || !matchesCollection) {
+        continue;
+      }
+
+      if (!q) {
+        matchedWithScore.push({ product, score: 0 });
+        continue;
+      }
+
+      const localizedName = getLocalizedProductName(product, language);
+      const relevanceScore = Math.max(
+        computeFuzzyMatchScore(q, localizedName),
+        computeFuzzyMatchScore(q, product.name),
+        computeFuzzyMatchScore(q, product.nameEn || ''),
+        computeFuzzyMatchScore(q, product.nameTh || ''),
+        computeFuzzyMatchScore(q, product.nameZh || ''),
+        computeFuzzyMatchScore(q, product.categoryLabel || '') * 0.98,
+        computeFuzzyMatchScore(q, localizedCat) * 0.98,
+        computeFuzzyMatchScore(q, product.category || '') * 0.92,
+        computeFuzzyMatchScore(q, storeMeta.storeName) * 0.96,
+        computeFuzzyMatchScore(q, product.sku || '') * 0.9
+      );
+
+      const directSubstringMatch =
         product.name.toLowerCase().includes(q) ||
         product.nameEn.toLowerCase().includes(q) ||
         (product.nameTh && product.nameTh.toLowerCase().includes(q)) ||
         (product.nameZh && product.nameZh.toLowerCase().includes(q)) ||
         storeMeta.storeName.toLowerCase().includes(q) ||
+        product.category.toLowerCase().includes(q) ||
         product.categoryLabel.toLowerCase().includes(q) ||
+        localizedCat.toLowerCase().includes(q) ||
         product.promotion.toLowerCase().includes(q) ||
-        product.description.toLowerCase().includes(q);
+        (product.promotionTh && product.promotionTh.toLowerCase().includes(q)) ||
+        (product.promotionEn && product.promotionEn.toLowerCase().includes(q)) ||
+        (product.promotionZh && product.promotionZh.toLowerCase().includes(q)) ||
+        product.description.toLowerCase().includes(q) ||
+        (product.descriptionTh && product.descriptionTh.toLowerCase().includes(q)) ||
+        (product.descriptionEn && product.descriptionEn.toLowerCase().includes(q)) ||
+        (product.descriptionZh && product.descriptionZh.toLowerCase().includes(q));
 
-      return matchesCategory && matchesCollection && matchesSearch;
-    });
-  }, [products, selectedCategory, selectedCollection, searchQuery, language]);
+      if (relevanceScore >= 35 || directSubstringMatch) {
+        matchedWithScore.push({
+          product,
+          score: directSubstringMatch ? Math.max(relevanceScore, 60) : relevanceScore,
+        });
+      }
+    }
+
+    if (q) {
+      matchedWithScore.sort((a, b) => b.score - a.score);
+    }
+
+    return matchedWithScore.map((entry) => entry.product);
+  }, [products, stores, selectedStore, selectedCategory, selectedCollection, searchQuery, language]);
 
   const displayedProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;
@@ -143,40 +299,124 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   };
 
   return (
-    <section id="catalog" className="py-8 sm:py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Header with Top-Right Back Return Button */}
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <p className="text-xs font-medium text-sky-700 mb-1">
-              {t.catalogKicker} · {products.length} {t.itemsUnit}
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-sky-950 tracking-tight">
-              {t.catalogHeading}
-            </h2>
+    <section id="catalog" className="w-full py-6 sm:py-10">
+      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10">
+        {/* Top Header + Horizontal Search Bar on Desktop */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+          <div className="space-y-3">
+            <PageNavBar
+              language={language}
+              onBack={onBack}
+              onGoHome={onGoHome || onBack}
+            />
+            <div>
+              <p className="text-xs font-bold text-[#0369A1] mb-1">
+                {t.catalogKicker} · {products.length} {t.itemsUnit}
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0A2540] tracking-tight">
+                {t.catalogHeading}
+              </h2>
+            </div>
           </div>
 
-          <BackReturnButton onClick={onBack} label={t.backBtn} />
-        </div>
-
-        {/* Search bar */}
-        <div className="mb-5">
-          <div className="w-full md:w-96 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="w-full lg:w-[420px] xl:w-[480px] relative shrink-0">
+            <Search className="w-4 h-4 text-[#0284C7] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
               aria-label={t.searchBtn}
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-sky-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 text-sm bg-white/80 backdrop-blur-md border border-white/90 rounded-2xl text-[#0A2540] placeholder:text-slate-400 shadow-[0_6px_20px_-8px_rgba(7,37,79,0.2)] focus:outline-none focus:bg-white focus:border-sky-400 focus:ring-2 focus:ring-sky-200/70 transition-all"
             />
           </div>
         </div>
 
+        {/* Dedicated Storefront Header Banner when viewing all products of a specific store */}
+        {selectedStore && storeReviewSummary && (
+          <div className="glass-panel rounded-3xl p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-4 border-sky-200">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <StoreLogoAvatar store={selectedStore} size="lg" />
+              <div className="min-w-0 space-y-1">
+                <p className="text-[11px] font-bold text-[#0369A1]">
+                  ໂປຣໄຟລ໌ຮ້ານຄ້າ · ສິນຄ້າທັງໝົດໃນຮ້ານ
+                </p>
+                <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#0A2540] truncate">
+                  {selectedStore.name}
+                </h3>
+                <p className="text-xs text-[#3C5675] font-medium flex flex-wrap items-center gap-2">
+                  <span>{selectedStore.city[language] || selectedStore.city.lo}</span>
+                  <span>·</span>
+                  <span className="font-mono-tabular font-bold text-[#0369A1]">
+                    {filteredProducts.length} {t.itemsUnit}
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span>{storeReviewSummary.rating.toFixed(1)}</span>
+                    <span className="text-slate-500 font-medium">
+                      ({storeReviewSummary.reviewCount} {t.reviewsUnit})
+                    </span>
+                  </span>
+                  <span>·</span>
+                  <span className="font-mono-tabular font-semibold text-slate-600">
+                    {t.soldCountPrefix}{' '}
+                    {storeReviewSummary.totalSoldCount.toLocaleString('en-US')}
+                  </span>
+                  {selectedStore.promotion?.title && (
+                    <>
+                      <span>·</span>
+                      <span className="text-rose-600 font-semibold">
+                        {selectedStore.promotion.title}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowShopReviewsModal(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span>
+                  {language === 'th'
+                    ? `ดูรีวิวร้าน (${storeReviewSummary.reviewCount})`
+                    : language === 'en'
+                    ? `Shop Reviews (${storeReviewSummary.reviewCount})`
+                    : `ເບິ່ງຣີວິວຮ້ານ (${storeReviewSummary.reviewCount})`}
+                </span>
+              </button>
+              {onShareStore && (
+                <button
+                  type="button"
+                  onClick={() => onShareStore(selectedStore)}
+                  className="btn-3d-blue inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>ແຊຣ໌ຮ້ານຄ້າ</span>
+                </button>
+              )}
+              {onClearStore && (
+                <button
+                  type="button"
+                  onClick={onClearStore}
+                  className="glass-capsule inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-[#0B3B68] hover:text-rose-600 whitespace-nowrap cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>ປິດ / ເບິ່ງຮ້ານອື່ນ</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 4 Featured Collection Tabs */}
         <div
-          className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4"
           role="tablist"
           aria-label={t.colPromo}
         >
@@ -189,10 +429,10 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedCollection(col.id)}
-                className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border transition-all whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs sm:text-sm font-bold rounded-2xl transition-all whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
-                    : 'bg-white text-slate-700 border-sky-100 hover:border-sky-300 hover:bg-sky-50/50'
+                    ? 'btn-3d-blue text-white'
+                    : 'glass-capsule text-[#0B3B68] hover:text-[#0284C7]'
                 }`}
               >
                 {renderCollectionIcon(col.id)}
@@ -205,11 +445,11 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
         {/* Category Filter Tabs */}
         <div className="flex items-center justify-between gap-4 mb-8 flex-wrap">
           <div
-            className="flex items-center gap-1.5 p-1.5 bg-[#EAF5FC] border border-sky-100 rounded-xl overflow-x-auto"
+            className="flex items-center gap-1.5 p-1.5 glass-panel rounded-2xl overflow-x-auto"
             role="tablist"
             aria-label={t.categories.all}
           >
-            {CATEGORIES.map((category) => {
+            {dynamicCategories.map((category) => {
               const isActive = selectedCategory === category.id;
               return (
                 <button
@@ -218,31 +458,31 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedCategory(category.id)}
-                  className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'bg-white text-sky-900 shadow-xs'
-                      : 'text-slate-600 hover:text-sky-900 hover:bg-white/50'
+                      ? 'btn-3d-blue text-white'
+                      : 'text-[#0B3B68] hover:text-[#0284C7] hover:bg-white/60'
                   }`}
                 >
-                  {getLocalizedCategoryLabel(category.id, language)}
+                  {getLocalizedCategoryLabel(category.id, language, category.label)}
                 </button>
               );
             })}
           </div>
 
-          <p className="text-xs font-medium text-slate-500 font-mono-tabular">
+          <p className="text-xs font-semibold text-[#3C5675] font-mono-tabular">
             {t.foundItemsPrefix} {filteredProducts.length} {t.itemsUnit} ({t.showingItemsPrefix} {displayedProducts.length})
           </p>
         </div>
 
         {/* Product Grid */}
         {filteredProducts.length === 0 ? (
-          <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center">
-            <Package className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-            <p className="text-base font-semibold text-slate-900">
+          <div className="glass-panel rounded-3xl p-12 text-center">
+            <Package className="w-10 h-10 text-sky-400 mx-auto mb-3" />
+            <p className="text-base font-bold text-[#0A2540]">
               {t.noCatalogResultsTitle}
             </p>
-            <p className="text-sm text-slate-500 mt-1 mb-4">
+            <p className="text-sm text-[#3C5675] mt-1 mb-4">
               {t.noCatalogResultsSubtitle}
             </p>
             <button
@@ -252,36 +492,43 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                 setSelectedCollection('all');
                 setSearchQuery('');
               }}
-              className="px-4 py-2 text-sm font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition-colors"
+              className="px-5 py-2.5 text-sm font-bold text-white btn-3d-blue rounded-full cursor-pointer"
             >
               {t.showAllProductsBtn}
             </button>
           </div>
         ) : (
           <div className="space-y-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5">
               {displayedProducts.map((product) => {
                 const isOutOfStock = product.stock <= 0;
                 const defaultSize = product.sizes?.[1] || product.sizes?.[0];
                 const localizedName = getLocalizedProductName(product, language);
-                const storeMeta = getProductStoreMeta(product, language);
+                const storeMeta = getProductStoreMeta(product, language, stores, orders);
 
                 return (
                   <article
                     key={product.id}
-                    className="group bg-white border border-sky-100 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-sky-200"
+                    className="product-card-opt group glass-card rounded-3xl overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
                   >
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() => onSelectProduct(product)}
-                      className="text-left focus-visible:outline-2 focus-visible:outline-sky-600 w-full"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectProduct(product);
+                        }
+                      }}
+                      className="text-left focus-visible:outline-2 focus-visible:outline-sky-600 w-full cursor-pointer"
                     >
                       <ProductMediaBox
                         product={product}
                         language={language}
-                        className="aspect-[4/3] border-b border-sky-50"
+                        className="aspect-square border-b border-white/75"
                       />
-                    </button>
+                    </div>
 
                     <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                       <div className="space-y-2">
@@ -353,7 +600,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                           </p>
                         ) : (
                           <p className="text-xs font-medium text-sky-700 line-clamp-1">
-                            {product.promotion}
+                            {getLocalizedProductPromotion(product, language)}
                           </p>
                         )}
 
@@ -367,26 +614,68 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                             </span>
                           )}
                           <RedDiscountBadge discountPercent={product.discountPercent} />
+                          {product.productType === 'grouped' &&
+                            product.groupedItems &&
+                            product.groupedItems.length > 0 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-extrabold">
+                                {language === 'en'
+                                  ? `Bundle · ${product.groupedItems.length} items`
+                                  : language === 'th'
+                                  ? `สินค้าชุด · ${product.groupedItems.length} รายการ`
+                                  : language === 'zh'
+                                  ? `套装 · ${product.groupedItems.length} 项`
+                                  : `ສິນຄ້າກຸ່ມ · ${product.groupedItems.length} ລາຍການ`}
+                              </span>
+                            )}
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-sky-50 grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={isOutOfStock}
-                          onClick={(e) =>
-                            onQuickAdd(
-                              product,
-                              product.variants[0],
-                              defaultSize,
-                              e.currentTarget.getBoundingClientRect()
-                            )
-                          }
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
-                        >
-                          <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t.addToCartBtn}</span>
-                        </button>
+                      <div className="pt-3 border-t border-white/75 grid grid-cols-2 gap-2.5">
+                        {(() => {
+                          const inCartQty = cartQuantityByProductId[product.id] || 0;
+                          const isGrouped =
+                            product.productType === 'grouped' &&
+                            Boolean(product.groupedItems && product.groupedItems.length > 0);
+                          return (
+                            <button
+                              type="button"
+                              data-catalog-add-cart={product.id}
+                              disabled={isOutOfStock}
+                              onClick={(e) => {
+                                if (isGrouped) {
+                                  onSelectProduct(product);
+                                  return;
+                                }
+                                onQuickAdd(
+                                  product,
+                                  product.variants[0],
+                                  defaultSize,
+                                  e.currentTarget.getBoundingClientRect()
+                                );
+                              }}
+                              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-bold disabled:opacity-50 rounded-xl whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
+                                inCartQty > 0
+                                  ? 'bg-slate-950 hover:bg-slate-900 text-white border border-slate-800 shadow-sm'
+                                  : 'text-[#0B3B68] glass-capsule'
+                              }`}
+                            >
+                              <ShoppingCart
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  inCartQty > 0 ? 'text-white' : 'text-[#0284C7]'
+                                }`}
+                              />
+                              <span>
+                                {isGrouped
+                                  ? inCartQty > 0
+                                    ? `ຢູ່ໃນກະຕ່າ (${inCartQty})`
+                                    : 'ເລືອກສິນຄ້າໃນກຸ່ມ'
+                                  : inCartQty > 0
+                                  ? `ຢູ່ໃນກະຕ່າ (${inCartQty})`
+                                  : t.addToCartBtn}
+                              </span>
+                            </button>
+                          );
+                        })()}
 
                         <button
                           type="button"
@@ -394,9 +683,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                           onClick={() =>
                             onBuyNow(product, product.variants[0], defaultSize)
                           }
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-bold text-white btn-3d-blue disabled:opacity-50 rounded-xl whitespace-nowrap cursor-pointer"
                         >
-                          <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                          <CreditCardCheckIcon className="w-4 h-4 shrink-0" />
                           <span>{t.buyNowBtn}</span>
                         </button>
                       </div>
@@ -411,7 +700,7 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                  className="px-6 py-3 text-sm font-semibold text-sky-800 bg-white hover:bg-sky-50 border border-sky-200 rounded-2xl shadow-xs transition-colors"
+                  className="px-6 py-3 text-sm font-bold text-[#0B3B68] glass-capsule rounded-full cursor-pointer"
                 >
                   {t.loadMoreBtn} (+{Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)})
                 </button>
@@ -420,6 +709,210 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
           </div>
         )}
       </div>
+
+      {/* Shop Page Real Reviews Modal */}
+      {showShopReviewsModal && selectedStore && storeReviewSummary && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowShopReviewsModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[88dvh] flex flex-col"
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-[#0284C7] to-[#38BDF8] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <StoreLogoAvatar store={selectedStore} size="md" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-sky-100">
+                    {language === 'th'
+                      ? 'รีวิวจากผู้ใช้งานจริงของร้าน'
+                      : language === 'en'
+                      ? 'Verified Store Reviews'
+                      : 'ຣີວິວຈາກຜູ້ໃຊ້ງານຕົວຈິງຂອງຮ້ານ'}
+                  </p>
+                  <h3 className="font-display text-base sm:text-lg font-extrabold truncate">
+                    {selectedStore.name}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShopReviewsModal(false)}
+                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5">
+              {/* Real Rating Overview + Star Breakdown */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 bg-[#F6FBFF] border border-sky-100 rounded-2xl p-4 items-center">
+                <div className="sm:col-span-5 text-center sm:border-r sm:border-sky-100 sm:pr-4 space-y-1">
+                  <p className="font-mono-tabular text-4xl font-extrabold text-amber-600">
+                    {storeReviewSummary.rating.toFixed(1)}
+                  </p>
+                  <div className="flex items-center justify-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map((starIdx) => (
+                      <Star
+                        key={starIdx}
+                        className={`w-4 h-4 ${
+                          starIdx <= Math.round(storeReviewSummary.rating)
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-slate-200'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-600 font-semibold font-mono-tabular">
+                    {storeReviewSummary.reviewCount} {t.reviewsUnit} ·{' '}
+                    {t.soldCountPrefix}{' '}
+                    {storeReviewSummary.totalSoldCount.toLocaleString('en-US')}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-7 space-y-1.5">
+                  {([5, 4, 3, 2, 1] as const).map((starLevel) => {
+                    const count = storeReviewSummary.starCounts[starLevel] || 0;
+                    const pct =
+                      storeReviewSummary.reviewCount > 0
+                        ? Math.round((count / storeReviewSummary.reviewCount) * 100)
+                        : 0;
+                    return (
+                      <div key={starLevel} className="flex items-center gap-2 text-xs">
+                        <span className="w-8 font-bold text-slate-700 font-mono-tabular shrink-0">
+                          {starLevel} ★
+                        </span>
+                        <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className="h-full bg-amber-400 rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right text-slate-500 font-mono-tabular shrink-0">
+                          {count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Real Reviews List */}
+              {storeReviewSummary.reviews.length === 0 ? (
+                <div className="border border-dashed border-sky-200 rounded-2xl p-8 text-center space-y-1.5">
+                  <MessageSquare className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-slate-700">
+                    {language === 'th'
+                      ? 'ร้านนี้ยังไม่มีรีวิวจากผู้ใช้งานจริง'
+                      : language === 'en'
+                      ? 'This shop has no real customer reviews yet'
+                      : 'ຮ້ານນີ້ຍັງບໍ່ມີຣີວິວຈາກຜູ້ໃຊ້ງານຕົວຈິງ'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {storeReviewSummary.reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="bg-white border border-sky-100 rounded-2xl p-4 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs sm:text-sm font-bold text-slate-900">
+                            {rev.reviewerName}
+                          </span>
+                          {rev.verified && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>{t.verifiedBuyerBadge}</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-slate-400">
+                            {rev.dateLabel}
+                          </span>
+                          {isAdmin && onAdminDeleteReview && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ok = window.confirm(
+                                  language === 'th'
+                                    ? `ยืนยันลบรีวิวของ "${rev.reviewerName}"?`
+                                    : `ຢືນຢັນລຶບຣີວິວຂອງ "${rev.reviewerName}" ບໍ່?`
+                                );
+                                if (!ok) return;
+                                onAdminDeleteReview({
+                                  reviewId: rev.id,
+                                  productId: rev.productId,
+                                  orderId: rev.orderId,
+                                });
+                                setReviewsTick((v) => v + 1);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>{language === 'th' ? 'ลบรีวิว' : 'ລຶບຣີວິວ'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] font-semibold text-sky-800">
+                        {rev.productName}
+                        {rev.variantBought ? (
+                          <span className="text-slate-400 font-normal">
+                            {' '}
+                            · {rev.variantBought}
+                          </span>
+                        ) : null}
+                      </p>
+
+                      {rev.rating > 0 && (
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                s <= rev.rating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-200'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {rev.comment && (
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          {rev.comment}
+                        </p>
+                      )}
+
+                      {rev.photos && rev.photos.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {rev.photos.map((photoUrl, pIdx) => (
+                            <img
+                              key={`${rev.id}-shop-img-${pIdx}`}
+                              src={photoUrl}
+                              alt={rev.productName}
+                              className="w-16 h-16 rounded-xl object-cover border border-sky-100"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
