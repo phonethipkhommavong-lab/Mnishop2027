@@ -9882,7 +9882,18 @@ export function createApiApp(): express.Express {
     '/api/push/presence',
     express.text({ type: 'text/plain', limit: '4kb' }),
     (req, res) => {
-      if (!verifyMutationOrigin(req)) {
+      // navigator.sendBeacon cannot attach custom X-Requested-With headers,
+      // so validate strict same-origin via Sec-Fetch-Site or Origin allowlist.
+      const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+      const originHeader =
+        typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+      const allowedHosts = getAllowedHostnames(req);
+      const originHost = originHeader ? normalizeHostname(originHeader) : '';
+      const isSameOriginAllowed =
+        verifyMutationOrigin(req) ||
+        secFetchSite === 'same-origin' ||
+        (Boolean(originHost) && allowedHosts.has(originHost));
+      if (!isSameOriginAllowed) {
         res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
         return;
       }
