@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minishop-pwa-v17';
+const CACHE_NAME = 'minishop-pwa-v18';
 const ICON_VERSION = '2027b';
 const ADMIN_ICON_VERSION = '2027admin3';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
@@ -39,6 +39,72 @@ function warmAssetsFromHtml(cache, htmlText) {
 }
 
 const recentPushTagTimestamps = new Map();
+const clientReportedVisibility = new Map();
+
+function detectPortalFromUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl, self.location.origin);
+    const host = (u.hostname || '').toLowerCase();
+    const path = (u.pathname || '').toLowerCase();
+    const portalParam = (u.searchParams.get('portal') || '').toLowerCase();
+    if (host.startsWith('admin.') || path === '/admin' || path.startsWith('/admin/') || portalParam === 'admin') {
+      return 'admin';
+    }
+    if (host.startsWith('shop.') || path === '/shop' || path.startsWith('/shop/') || portalParam === 'shop') {
+      return 'shop';
+    }
+    if (host.startsWith('rider.') || path === '/rider' || path.startsWith('/rider/') || portalParam === 'rider') {
+      return 'rider';
+    }
+    return 'customer';
+  } catch {
+    return 'customer';
+  }
+}
+
+function detectTargetPortalFromPayload(payload) {
+  const explicit = payload && payload.data && payload.data.targetPortal;
+  if (explicit === 'customer' || explicit === 'admin' || explicit === 'shop' || explicit === 'rider') {
+    return explicit;
+  }
+  return detectPortalFromUrl((payload && payload.url) || '/');
+}
+
+function isWindowClientVisibleInForeground(client) {
+  if (!client) return false;
+  const reported = clientReportedVisibility.get(client.id);
+  const now = Date.now();
+  // If client explicitly reported hidden/pagehide recently, trust hidden immediately
+  if (reported && reported.visible === false && now - reported.ts < 15000) {
+    return false;
+  }
+  if (client.visibilityState === 'visible' || client.focused === true) {
+    return true;
+  }
+  if (reported && reported.visible === true && now - reported.ts < 20000) {
+    return true;
+  }
+  return false;
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'MINISHOP_CLIENT_VISIBILITY' && event.source && event.source.id) {
+    clientReportedVisibility.set(event.source.id, {
+      visible: data.visible === true,
+      portal: data.portal || detectPortalFromUrl(event.source.url || '/'),
+      ts: Date.now(),
+    });
+    if (clientReportedVisibility.size > 60) {
+      const cutoff = Date.now() - 120000;
+      for (const [id, info] of clientReportedVisibility.entries()) {
+        if (info.ts < cutoff) clientReportedVisibility.delete(id);
+      }
+    }
+  }
+});
+
 function canonicalizeSwPushTag(rawTag) {
   const cleaned = String(rawTag || '').trim();
   if (!cleaned) return '';
@@ -219,9 +285,11 @@ self.addEventListener('push', (event) => {
   }
 
   const canonicalTag = canonicalizeSwPushTag(payload.tag) || `minishop-${Date.now()}`;
+  const isExplicitTestPush = canonicalTag === 'minishop-test-push';
+  const targetPortal = detectTargetPortalFromPayload(payload);
   const now = Date.now();
   const prevTs = recentPushTagTimestamps.get(canonicalTag);
-  if (prevTs && now - prevTs < 90000) {
+  if (!isExplicitTestPush && prevTs && now - prevTs < 90000) {
     // Drop duplicate push for the exact same order/status event within 90s
     return;
   }
@@ -243,25 +311,58 @@ self.addEventListener('push', (event) => {
     vibrate: [180, 80, 180],
     data: {
       url: payload.url || '/',
+      targetPortal,
       ...(payload.data || {}),
     },
   };
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title || 'Mini Shop', options),
-      self.clients
-        .matchAll({ type: 'window', includeUncontrolled: true })
-        .then((clientList) => {
-          for (const client of clientList) {
-            client.postMessage({
-              type: 'MINISHOP_PUSH_RECEIVED',
-              payload: { ...payload, canonicalTag },
-            });
-          }
-        })
-        .catch(() => undefined),
-    ])
+    (async () => {
+      const [clientList, subscription] = await Promise.all([
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []),
+        self.registration.pushManager && self.registration.pushManager.getSubscription
+          ? self.registration.pushManager.getSubscription().catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const visibleMatchingClients = clientList.filter((client) => {
+        const clientPortal = detectPortalFromUrl(client.url || '/');
+        return clientPortal === targetPortal && isWindowClientVisibleInForeground(client);
+      });
+
+      const isApplePushEndpoint = Boolean(
+        subscription &&
+          typeof subscription.endpoint === 'string' &&
+          subscription.endpoint.includes('web.push.apple.com')
+      );
+
+      // CASE 1: User is actively viewing THIS portal in the foreground
+      if (!isExplicitTestPush && visibleMatchingClients.length > 0) {
+        for (const client of visibleMatchingClients) {
+          client.postMessage({
+            type: 'MINISHOP_FOREGROUND_PUSH',
+            payload: { ...payload, canonicalTag, targetPortal },
+          });
+        }
+        // On Chrome / Android / Edge / Firefox: suppress OS phone notification completely!
+        // (On Apple WebKit, Layer 1 server presence already skips sending pushes while foreground;
+        //  if a race push ever slips through on iOS, Apple requires showNotification to avoid subscription revocation.)
+        if (!isApplePushEndpoint) {
+          return;
+        }
+      }
+
+      // CASE 2: App is minimized, switched away, screen locked, or swiped closed -> show real phone OS notification!
+      await self.registration.showNotification(payload.title || 'Mini Shop', options);
+
+      // Inform any background/hidden clients so returning later will not re-fire duplicate in-app popups
+      for (const client of clientList) {
+        client.postMessage({
+          type: 'MINISHOP_BACKGROUND_PUSH_SHOWN',
+          payload: { ...payload, canonicalTag, targetPortal },
+        });
+      }
+    })()
   );
 });
 
@@ -272,20 +373,27 @@ self.addEventListener('notificationclick', (event) => {
       event.notification.data &&
       event.notification.data.url) ||
     '/';
+  const targetPortal =
+    (event.notification &&
+      event.notification.data &&
+      event.notification.data.targetPortal) ||
+    detectPortalFromUrl(targetUrl);
 
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then((clientList) => {
-        for (const client of clientList) {
-          if ('focus' in client) {
-            client.postMessage({
-              type: 'MINISHOP_PUSH_CLICK',
-              url: targetUrl,
-              data: event.notification.data || {},
-            });
-            return client.focus();
-          }
+        // Prefer focusing an existing window belonging to the SAME portal
+        const matchingClient = clientList.find(
+          (c) => detectPortalFromUrl(c.url || '/') === targetPortal && 'focus' in c
+        );
+        if (matchingClient) {
+          matchingClient.postMessage({
+            type: 'MINISHOP_PUSH_CLICK',
+            url: targetUrl,
+            data: event.notification.data || {},
+          });
+          return matchingClient.focus();
         }
         if (self.clients.openWindow) {
           return self.clients.openWindow(targetUrl);

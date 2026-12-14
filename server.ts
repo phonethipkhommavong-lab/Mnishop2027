@@ -590,6 +590,8 @@ interface WebPushSubscriptionRecord {
   };
 }
 
+type PushPortalScope = 'customer' | 'admin' | 'shop' | 'rider';
+
 interface StoredPushDevice {
   endpoint: string;
   keys: {
@@ -602,6 +604,9 @@ interface StoredPushDevice {
   storeId?: string;
   riderId?: string;
   userAgent?: string;
+  isForeground?: boolean;
+  foregroundPortal?: PushPortalScope;
+  lastPresenceAt?: number;
   updatedAt: number;
 }
 
@@ -1201,17 +1206,100 @@ function getPushSubscriptionsMap(): Record<string, StoredPushDevice> {
   return persistentDb.pushSubscriptions;
 }
 
+// Real-time foreground/background device presence cache (supplements persisted device record)
+const FOREGROUND_PRESENCE_TTL_MS = 28_000;
+const pushEndpointPresence = new Map<
+  string,
+  { visible: boolean; portal: PushPortalScope; updatedAt: number }
+>();
+
+function normalizePushPortalScope(raw: unknown): PushPortalScope | null {
+  if (raw === 'customer' || raw === 'admin' || raw === 'shop' || raw === 'rider') {
+    return raw;
+  }
+  if (raw === 'shop_owner') return 'shop';
+  return null;
+}
+
+function recordPushDevicePresence(
+  endpoint: string,
+  portal: PushPortalScope,
+  visible: boolean
+): void {
+  if (!endpoint) return;
+  const now = Date.now();
+  pushEndpointPresence.set(endpoint, { visible, portal, updatedAt: now });
+  if (pushEndpointPresence.size > 5000) {
+    for (const [ep, rec] of pushEndpointPresence.entries()) {
+      if (now - rec.updatedAt > 5 * 60 * 1000) {
+        pushEndpointPresence.delete(ep);
+      }
+    }
+  }
+  const subMap = getPushSubscriptionsMap();
+  const existing = subMap[endpoint];
+  if (existing) {
+    const stateChanged =
+      existing.isForeground !== visible || existing.foregroundPortal !== portal;
+    existing.isForeground = visible;
+    existing.foregroundPortal = portal;
+    existing.lastPresenceAt = now;
+    if (stateChanged) {
+      savePersistentDb();
+    }
+  }
+}
+
+function isDeviceActivelyInForeground(
+  device: StoredPushDevice,
+  targetPortal: PushPortalScope
+): boolean {
+  const now = Date.now();
+  const mem = pushEndpointPresence.get(device.endpoint);
+  const storedTs = typeof device.lastPresenceAt === 'number' ? device.lastPresenceAt : 0;
+
+  // Pick whichever presence signal (in-memory or persisted) is most recent
+  let visible = false;
+  let portal: PushPortalScope | undefined;
+  let updatedAt = 0;
+
+  if (mem && mem.updatedAt >= storedTs) {
+    visible = mem.visible;
+    portal = mem.portal;
+    updatedAt = mem.updatedAt;
+  } else if (storedTs > 0) {
+    visible = Boolean(device.isForeground);
+    portal = device.foregroundPortal;
+    updatedAt = storedTs;
+  }
+
+  if (!visible || !updatedAt) return false;
+  if (now - updatedAt > FOREGROUND_PRESENCE_TTL_MS) return false;
+  // Only suppress OS push if the user is actively viewing THIS exact portal
+  if (portal && portal !== targetPortal) return false;
+  return true;
+}
+
 async function dispatchWebPushToDevices(
   devices: StoredPushDevice[],
-  payload: WebPushPayload
+  payload: WebPushPayload,
+  targetPortal?: PushPortalScope
 ): Promise<number> {
   if (devices.length === 0) return 0;
+  // Smart Foreground/Background split:
+  // Skip sending OS phone push to devices actively viewing this portal in the foreground
+  // (they receive the sleek in-app notification box instead, and iOS never gets silent-push strikes).
+  const backgroundDevices = targetPortal
+    ? devices.filter((dev) => !isDeviceActivelyInForeground(dev, targetPortal))
+    : devices;
+  if (backgroundDevices.length === 0) return 0;
+
   const subMap = getPushSubscriptionsMap();
   let delivered = 0;
   let dirty = false;
 
   await Promise.all(
-    devices.map(async (device) => {
+    backgroundDevices.map(async (device) => {
       const res = await sendWebPushNotification(
         {
           endpoint: device.endpoint,
@@ -1224,6 +1312,7 @@ async function dispatchWebPushToDevices(
         delivered += 1;
       } else if (res.gone) {
         delete subMap[device.endpoint];
+        pushEndpointPresence.delete(device.endpoint);
         dirty = true;
       }
     })
@@ -1261,13 +1350,17 @@ async function sendPushToCustomerDevices(params: {
     return false;
   });
 
-  return dispatchWebPushToDevices(matched, {
-    title: params.title,
-    body: params.body,
-    url: params.url || '/',
-    tag: params.tag,
-    data: params.data,
-  });
+  return dispatchWebPushToDevices(
+    matched,
+    {
+      title: params.title,
+      body: params.body,
+      url: params.url || '/',
+      tag: params.tag,
+      data: { ...(params.data || {}), targetPortal: 'customer' },
+    },
+    'customer'
+  );
 }
 
 async function sendPushToAdminDevices(params: {
@@ -1279,15 +1372,19 @@ async function sendPushToAdminDevices(params: {
 }): Promise<number> {
   const allDevices = Object.values(getPushSubscriptionsMap());
   const adminDevices = allDevices.filter((dev) => dev.role === 'admin');
-  return dispatchWebPushToDevices(adminDevices, {
-    title: params.title,
-    body: params.body,
-    url: params.url || '/admin',
-    tag: params.tag,
-    icon: '/icons/admin-icon-192x192.png?v=2027admin2',
-    badge: '/icons/admin-icon-192x192.png?v=2027admin2',
-    data: params.data,
-  });
+  return dispatchWebPushToDevices(
+    adminDevices,
+    {
+      title: params.title,
+      body: params.body,
+      url: params.url || '/admin',
+      tag: params.tag,
+      icon: '/icons/admin-icon-192x192.png?v=2027admin2',
+      badge: '/icons/admin-icon-192x192.png?v=2027admin2',
+      data: { ...(params.data || {}), targetPortal: 'admin' },
+    },
+    'admin'
+  );
 }
 
 async function sendPushToShopOwnerDevices(params: {
@@ -1305,13 +1402,17 @@ async function sendPushToShopOwnerDevices(params: {
     (dev) => dev.role === 'shop_owner' && dev.storeId === cleanStoreId
   );
   if (shopDevices.length === 0) return 0;
-  return dispatchWebPushToDevices(shopDevices, {
-    title: params.title,
-    body: params.body,
-    url: params.url || '/shop',
-    tag: params.tag,
-    data: params.data,
-  });
+  return dispatchWebPushToDevices(
+    shopDevices,
+    {
+      title: params.title,
+      body: params.body,
+      url: params.url || '/shop',
+      tag: params.tag,
+      data: { ...(params.data || {}), targetPortal: 'shop' },
+    },
+    'shop'
+  );
 }
 
 async function sendPushToRiderDevices(params: {
@@ -1330,13 +1431,17 @@ async function sendPushToRiderDevices(params: {
     return true;
   });
   if (riderDevices.length === 0) return 0;
-  return dispatchWebPushToDevices(riderDevices, {
-    title: params.title,
-    body: params.body,
-    url: params.url || '/rider',
-    tag: params.tag,
-    data: params.data,
-  });
+  return dispatchWebPushToDevices(
+    riderDevices,
+    {
+      title: params.title,
+      body: params.body,
+      url: params.url || '/rider',
+      tag: params.tag,
+      data: { ...(params.data || {}), targetPortal: 'rider' },
+    },
+    'rider'
+  );
 }
 
 let claimedAdminRecord: ClaimedAdminRecord | null = null;
@@ -9712,6 +9817,16 @@ export function createApiApp(): express.Express {
     const userAgent = sanitizeShortString(req.headers['user-agent'], 180) || undefined;
 
     const subMap = getPushSubscriptionsMap();
+    const prevDev = subMap[endpoint];
+    const portalFromRole: PushPortalScope =
+      role === 'admin'
+        ? 'admin'
+        : role === 'shop_owner'
+        ? 'shop'
+        : role === 'rider'
+        ? 'rider'
+        : 'customer';
+    const now = Date.now();
     subMap[endpoint] = {
       endpoint,
       keys: { p256dh, auth: authKey },
@@ -9721,7 +9836,10 @@ export function createApiApp(): express.Express {
       storeId,
       riderId,
       userAgent,
-      updatedAt: Date.now(),
+      isForeground: typeof prevDev?.isForeground === 'boolean' ? prevDev.isForeground : true,
+      foregroundPortal: prevDev?.foregroundPortal || portalFromRole,
+      lastPresenceAt: prevDev?.lastPresenceAt || now,
+      updatedAt: now,
     };
 
     // Cap stored push devices to prevent unbounded growth
@@ -9732,6 +9850,7 @@ export function createApiApp(): express.Express {
         .slice(0, entries.length - 5000)
         .forEach(([ep]) => {
           delete subMap[ep];
+          pushEndpointPresence.delete(ep);
         });
     }
 
@@ -9748,6 +9867,7 @@ export function createApiApp(): express.Express {
     const endpoint = sanitizeShortString(body.endpoint, 1000);
     if (endpoint) {
       const subMap = getPushSubscriptionsMap();
+      pushEndpointPresence.delete(endpoint);
       if (subMap[endpoint]) {
         delete subMap[endpoint];
         savePersistentDb();
@@ -9755,6 +9875,41 @@ export function createApiApp(): express.Express {
     }
     res.json({ ok: true });
   });
+
+  // Lightweight foreground/background presence heartbeat across all 4 portals
+  // (customer / admin / shop / rider) — supports fetch() and navigator.sendBeacon()
+  app.post(
+    '/api/push/presence',
+    express.text({ type: 'text/plain', limit: '4kb' }),
+    (req, res) => {
+      if (!verifyMutationOrigin(req)) {
+        res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+        return;
+      }
+      let rawBody: Record<string, unknown> = {};
+      if (typeof req.body === 'string') {
+        try {
+          const parsed = JSON.parse(req.body);
+          if (parsed && typeof parsed === 'object') {
+            rawBody = parsed as Record<string, unknown>;
+          }
+        } catch {
+          rawBody = {};
+        }
+      } else if (req.body && typeof req.body === 'object') {
+        rawBody = req.body as Record<string, unknown>;
+      }
+
+      const endpoint = sanitizeShortString(rawBody.endpoint, 1000);
+      const portal = normalizePushPortalScope(rawBody.portal) || 'customer';
+      const visible = rawBody.visible === true;
+
+      if (endpoint && endpoint.startsWith('https://')) {
+        recordPushDevicePresence(endpoint, portal, visible);
+      }
+      res.json({ ok: true, visible, portal });
+    }
+  );
 
   app.post('/api/push/test', mutationFormLimiter, async (req, res) => {
     if (!verifyMutationOrigin(req)) {

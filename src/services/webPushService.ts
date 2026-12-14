@@ -417,24 +417,215 @@ export async function pushToCustomerPhone(params: {
   }
 }
 
+export type PushPortalScope = 'customer' | 'admin' | 'shop' | 'rider';
+
 /**
- * Shows an immediate native OS notification via Service Worker (using canonical tag to prevent OS duplicates).
+ * Returns true when the user is actively viewing this app/website in the foreground.
+ * Used across all 4 portals (Customer, Admin, Shop, Rider) so foreground alerts ONLY appear
+ * as sleek in-app notification boxes while OS phone notifications fire only when minimized/closed.
+ */
+export function isAppCurrentlyVisibleInForeground(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.visibilityState === 'visible';
+}
+
+function postVisibilityToServiceWorker(portal: PushPortalScope, visible: boolean): void {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.controller?.postMessage({
+      type: 'MINISHOP_CLIENT_VISIBILITY',
+      portal,
+      visible,
+    });
+  } catch {
+    // ignore SW messaging errors
+  }
+}
+
+function sendPresencePayloadToServer(
+  endpoint: string,
+  portal: PushPortalScope,
+  visible: boolean,
+  preferBeacon: boolean
+): void {
+  if (!endpoint || !endpoint.startsWith('https://')) return;
+  const bodyStr = JSON.stringify({ endpoint, portal, visible });
+  if (preferBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    try {
+      const blob = new Blob([bodyStr], { type: 'application/json' });
+      if (navigator.sendBeacon('/api/push/presence', blob)) {
+        return;
+      }
+    } catch {
+      // fall through to fetch keepalive
+    }
+  }
+  try {
+    void fetch('/api/push/presence', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      credentials: 'include',
+      keepalive: true,
+      body: bodyStr,
+    }).catch(() => undefined);
+  } catch {
+    // ignore network errors
+  }
+}
+
+/**
+ * Continuously reports whether THIS device & portal is currently visible in the foreground
+ * or minimized / swiped closed so both server Web Push and Service Worker route alerts accurately:
+ * - Visible in foreground  -> sleek in-app notification box ONLY (no OS phone banner)
+ * - Minimized / Closed     -> real OS phone push notification on lock screen / notification shade
+ */
+export function startPushPresenceSync(portal: PushPortalScope): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => undefined;
+  }
+
+  let activeEndpoint = '';
+  try {
+    activeEndpoint = localStorage.getItem(PUSH_ENDPOINT_KEY) || '';
+  } catch {
+    activeEndpoint = '';
+  }
+
+  let disposed = false;
+
+  const resolveEndpoint = async (): Promise<string> => {
+    if (activeEndpoint) return activeEndpoint;
+    try {
+      const cached = localStorage.getItem(PUSH_ENDPOINT_KEY) || '';
+      if (cached) {
+        activeEndpoint = cached;
+        return cached;
+      }
+    } catch {
+      // ignore
+    }
+    if (!isWebPushSupported()) return '';
+    try {
+      const reg = await getReadyServiceWorkerRegistration();
+      const sub = await reg?.pushManager?.getSubscription();
+      if (sub?.endpoint) {
+        activeEndpoint = sub.endpoint;
+        try {
+          localStorage.setItem(PUSH_ENDPOINT_KEY, sub.endpoint);
+        } catch {
+          // ignore
+        }
+        return sub.endpoint;
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  };
+
+  const reportNow = (visible: boolean, preferBeacon = false) => {
+    if (disposed) return;
+    postVisibilityToServiceWorker(portal, visible);
+    if (activeEndpoint) {
+      sendPresencePayloadToServer(activeEndpoint, portal, visible, preferBeacon);
+      return;
+    }
+    void resolveEndpoint().then((ep) => {
+      if (!disposed && ep) {
+        sendPresencePayloadToServer(ep, portal, visible, preferBeacon);
+      }
+    });
+  };
+
+  // Report initial foreground state right away
+  reportNow(document.visibilityState === 'visible', false);
+
+  const onVisibilityChange = () => {
+    const isVisible = document.visibilityState === 'visible';
+    reportNow(isVisible, !isVisible);
+  };
+  const onFocus = () => {
+    if (document.visibilityState === 'visible') {
+      reportNow(true, false);
+    }
+  };
+  const onPageShow = () => {
+    reportNow(document.visibilityState === 'visible', false);
+  };
+  const onPageHide = () => {
+    reportNow(false, true);
+  };
+
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('pageshow', onPageShow);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('beforeunload', onPageHide);
+
+  // Refresh foreground heartbeat every 15s while visible (expires on server in 28s if app is force-killed)
+  const heartbeatTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      reportNow(true, false);
+    }
+  }, 15_000);
+
+  return () => {
+    disposed = true;
+    window.clearInterval(heartbeatTimer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('pageshow', onPageShow);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('beforeunload', onPageHide);
+    if (activeEndpoint) {
+      sendPresencePayloadToServer(activeEndpoint, portal, false, true);
+    }
+  };
+}
+
+/**
+ * Shows a native OS notification via Service Worker ONLY when the app is hidden/backgrounded
+ * (NEVER pops an OS phone notification while the user is actively looking at the webpage).
  */
 export async function showLocalDeviceNotification(params: {
   title: string;
   body: string;
   url?: string;
   tag?: string;
+  forceEvenInForeground?: boolean;
 }): Promise<void> {
+  // Smart Foreground/Background split:
+  // When the user is actively inside the webpage, show ONLY the in-app notification box.
+  if (!params.forceEvenInForeground && isAppCurrentlyVisibleInForeground()) {
+    return;
+  }
   if (!isWebPushSupported()) return;
   if (Notification.permission !== 'granted') return;
   const reg = await getReadyServiceWorkerRegistration();
   if (!reg) return;
-  const isAdminOrigin =
-    typeof window !== 'undefined' &&
-    ((window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ === 'admin' ||
-      window.location.pathname === '/admin' ||
-      window.location.pathname.startsWith('/admin/'));
+  const portalHint =
+    typeof window !== 'undefined'
+      ? (window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ ||
+        (window.location.pathname.startsWith('/admin')
+          ? 'admin'
+          : window.location.pathname.startsWith('/shop')
+          ? 'shop'
+          : window.location.pathname.startsWith('/rider')
+          ? 'rider'
+          : 'customer')
+      : 'customer';
+  const isAdminOrigin = portalHint === 'admin';
+  const defaultPortalUrl =
+    portalHint === 'admin'
+      ? '/admin'
+      : portalHint === 'shop'
+      ? '/shop'
+      : portalHint === 'rider'
+      ? '/rider'
+      : '/';
   const iconUrl = isAdminOrigin
     ? '/icons/admin-icon-192x192.png?v=2027admin2'
     : '/icons/icon-192x192.png?v=2027b';
@@ -447,7 +638,7 @@ export async function showLocalDeviceNotification(params: {
       icon: iconUrl,
       badge: iconUrl,
       tag: cleanTag,
-      data: { url: params.url || (isAdminOrigin ? '/admin' : '/') },
+      data: { url: params.url || defaultPortalUrl, targetPortal: portalHint },
     });
   } catch {
     // ignore

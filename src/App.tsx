@@ -260,8 +260,11 @@ import {
 } from './utils/realShopMetrics';
 import { PushNotificationPrompt } from './components/PushNotificationPrompt';
 import {
+  isAppCurrentlyVisibleInForeground,
+  PushPortalScope,
   pushToCustomerPhone,
   showLocalDeviceNotification,
+  startPushPresenceSync,
   syncExistingPushSubscription,
 } from './services/webPushService';
 import {
@@ -1716,21 +1719,24 @@ export default function App() {
                 newlyArrived &&
                 claimNotificationEventOnce(newlyArrived.groupKey || newlyArrived.id)
               ) {
-                playIphoneNotificationSound();
-                setBannerNotification(newlyArrived);
-                const lang = languageRef.current;
-                void showLocalDeviceNotification({
-                  title:
-                    newlyArrived.title[lang] ||
-                    newlyArrived.title.lo ||
-                    newlyArrived.title.th,
-                  body:
-                    newlyArrived.body[lang] ||
-                    newlyArrived.body.lo ||
-                    newlyArrived.body.th,
-                  url: '/',
-                  tag: canonicalizeNotificationKey(newlyArrived.groupKey || newlyArrived.id),
-                });
+                if (isAppCurrentlyVisibleInForeground()) {
+                  playIphoneNotificationSound();
+                  setBannerNotification(newlyArrived);
+                } else {
+                  const lang = languageRef.current;
+                  void showLocalDeviceNotification({
+                    title:
+                      newlyArrived.title[lang] ||
+                      newlyArrived.title.lo ||
+                      newlyArrived.title.th,
+                    body:
+                      newlyArrived.body[lang] ||
+                      newlyArrived.body.lo ||
+                      newlyArrived.body.th,
+                    url: '/',
+                    tag: canonicalizeNotificationKey(newlyArrived.groupKey || newlyArrived.id),
+                  });
+                }
               }
             }
             return sorted;
@@ -1839,14 +1845,17 @@ export default function App() {
           if (changedOrderAlert) {
             const alert = changedOrderAlert as { title: string; body: string; tag: string };
             if (claimNotificationEventOnce(alert.tag)) {
-              playIphoneNotificationSound();
-              setToastMessage(`${alert.title}: ${alert.body}`);
-              void showLocalDeviceNotification({
-                title: alert.title,
-                body: alert.body,
-                url: '/',
-                tag: canonicalizeNotificationKey(alert.tag),
-              });
+              if (isAppCurrentlyVisibleInForeground()) {
+                playIphoneNotificationSound();
+                setToastMessage(`${alert.title}: ${alert.body}`);
+              } else {
+                void showLocalDeviceNotification({
+                  title: alert.title,
+                  body: alert.body,
+                  url: '/',
+                  tag: canonicalizeNotificationKey(alert.tag),
+                });
+              }
             }
           }
           const merged = Array.from(byId.values()).sort(
@@ -2874,21 +2883,24 @@ export default function App() {
                       activeViewRef.current !== 'admin' &&
                       claimNotificationEventOnce(newestIncoming.groupKey || newestIncoming.id)
                     ) {
-                      playIphoneNotificationSound();
-                      setBannerNotification(newestIncoming);
-                      const lang = languageRef.current;
-                      void showLocalDeviceNotification({
-                        title:
-                          newestIncoming.title[lang] ||
-                          newestIncoming.title.lo ||
-                          newestIncoming.title.th,
-                        body:
-                          newestIncoming.body[lang] ||
-                          newestIncoming.body.lo ||
-                          newestIncoming.body.th,
-                        url: '/',
-                        tag: canonicalizeNotificationKey(newestIncoming.groupKey || newestIncoming.id),
-                      });
+                      if (isAppCurrentlyVisibleInForeground()) {
+                        playIphoneNotificationSound();
+                        setBannerNotification(newestIncoming);
+                      } else {
+                        const lang = languageRef.current;
+                        void showLocalDeviceNotification({
+                          title:
+                            newestIncoming.title[lang] ||
+                            newestIncoming.title.lo ||
+                            newestIncoming.title.th,
+                          body:
+                            newestIncoming.body[lang] ||
+                            newestIncoming.body.lo ||
+                            newestIncoming.body.th,
+                          url: '/',
+                          tag: canonicalizeNotificationKey(newestIncoming.groupKey || newestIncoming.id),
+                        });
+                      }
                     }
                     const byId = new Map<string, AppNotification>();
                     prevNotifs.forEach((n) => byId.set(n.id, n));
@@ -2918,21 +2930,24 @@ export default function App() {
                   activeViewRef.current !== 'admin' &&
                   claimNotificationEventOnce(newestIncoming.groupKey || newestIncoming.id)
                 ) {
-                  playIphoneNotificationSound();
-                  setBannerNotification(newestIncoming);
-                  const lang = languageRef.current;
-                  void showLocalDeviceNotification({
-                    title:
-                      newestIncoming.title[lang] ||
-                      newestIncoming.title.lo ||
-                      newestIncoming.title.th,
-                    body:
-                      newestIncoming.body[lang] ||
-                      newestIncoming.body.lo ||
-                      newestIncoming.body.th,
-                    url: '/',
-                    tag: canonicalizeNotificationKey(newestIncoming.groupKey || newestIncoming.id),
-                  });
+                  if (isAppCurrentlyVisibleInForeground()) {
+                    playIphoneNotificationSound();
+                    setBannerNotification(newestIncoming);
+                  } else {
+                    const lang = languageRef.current;
+                    void showLocalDeviceNotification({
+                      title:
+                        newestIncoming.title[lang] ||
+                        newestIncoming.title.lo ||
+                        newestIncoming.title.th,
+                      body:
+                        newestIncoming.body[lang] ||
+                        newestIncoming.body.lo ||
+                        newestIncoming.body.th,
+                      url: '/',
+                      tag: canonicalizeNotificationKey(newestIncoming.groupKey || newestIncoming.id),
+                    });
+                  }
                 }
                 return ws.notifications;
               });
@@ -2970,14 +2985,17 @@ export default function App() {
                           languageRef.current === 'th'
                             ? `ออเดอร์ #${nextOrder.orderId} ได้รับการอนุมัติการชำระเงินแล้ว!`
                             : `ອໍເດີ້ #${nextOrder.orderId} ໄດ້ຮັບການອະນຸມັດການຊຳລະເງິນແລ້ວ!`;
-                        playIphoneNotificationSound();
-                        setToastMessage(body);
-                        void showLocalDeviceNotification({
-                          title,
-                          body,
-                          url: '/',
-                          tag: canonicalizeNotificationKey(dedupTag),
-                        });
+                        if (isAppCurrentlyVisibleInForeground()) {
+                          playIphoneNotificationSound();
+                          setToastMessage(body);
+                        } else {
+                          void showLocalDeviceNotification({
+                            title,
+                            body,
+                            url: '/',
+                            tag: canonicalizeNotificationKey(dedupTag),
+                          });
+                        }
                       }
                       break;
                     }
@@ -2997,14 +3015,17 @@ export default function App() {
                           languageRef.current === 'th'
                             ? `ออเดอร์ #${nextOrder.orderId} ต้องตรวจสอบการชำระเงินใหม่`
                             : `ອໍເດີ້ #${nextOrder.orderId} ຕ້ອງກວດສອບການຊຳລະເງິນໃໝ່`;
-                        playIphoneNotificationSound();
-                        setToastMessage(body);
-                        void showLocalDeviceNotification({
-                          title,
-                          body,
-                          url: '/',
-                          tag: canonicalizeNotificationKey(dedupTag),
-                        });
+                        if (isAppCurrentlyVisibleInForeground()) {
+                          playIphoneNotificationSound();
+                          setToastMessage(body);
+                        } else {
+                          void showLocalDeviceNotification({
+                            title,
+                            body,
+                            url: '/',
+                            tag: canonicalizeNotificationKey(dedupTag),
+                          });
+                        }
                       }
                       break;
                     }
@@ -3025,7 +3046,6 @@ export default function App() {
                       ) {
                         const dedupTag = `order-stage-${nextOrder.orderId}-${stageKey}`;
                         if (claimNotificationEventOnce(dedupTag)) {
-                          playIphoneNotificationSound();
                           const stageNameTh: Record<string, string> = {
                             paid: 'ชำระเงินสำเร็จ',
                             shipping: 'อยู่ระหว่างการจัดส่ง',
@@ -3054,13 +3074,17 @@ export default function App() {
                             languageRef.current === 'th'
                               ? `${stageNameTh[stageKey] || nextOrder.trackingStatus}${refundNote}`
                               : `${stageNameLo[stageKey] || nextOrder.trackingStatus}${refundNote}`;
-                          setToastMessage(`${title}: ${body}`);
-                          void showLocalDeviceNotification({
-                            title,
-                            body,
-                            url: '/',
-                            tag: canonicalizeNotificationKey(dedupTag),
-                          });
+                          if (isAppCurrentlyVisibleInForeground()) {
+                            playIphoneNotificationSound();
+                            setToastMessage(`${title}: ${body}`);
+                          } else {
+                            void showLocalDeviceNotification({
+                              title,
+                              body,
+                              url: '/',
+                              tag: canonicalizeNotificationKey(dedupTag),
+                            });
+                          }
                         }
                       }
                       break;
@@ -3079,14 +3103,18 @@ export default function App() {
                           languageRef.current === 'th'
                             ? `💳 ลูกค้าเปิด QR รอชำระเงิน #${nextOrder.orderId} · ₭${(nextOrder.total || 0).toLocaleString('en-US')}`
                             : `💳 ລູກຄ້າເປີດ QR ລໍຖ້າຊຳລະ #${nextOrder.orderId} · ₭${(nextOrder.total || 0).toLocaleString('en-US')}`;
-                        playIphoneNotificationSound();
-                        setToastMessage(title);
-                        void showLocalDeviceNotification({
-                          title,
-                          body: nextOrder.itemsSummary || nextOrder.customerName,
-                          url: '/admin',
-                          tag: adminQrTag,
-                        });
+                        const body = nextOrder.itemsSummary || nextOrder.customerName;
+                        if (isAppCurrentlyVisibleInForeground()) {
+                          playIphoneNotificationSound();
+                          setToastMessage(title);
+                        } else {
+                          void showLocalDeviceNotification({
+                            title,
+                            body,
+                            url: '/admin',
+                            tag: adminQrTag,
+                          });
+                        }
                       }
                       break;
                     }
@@ -3442,27 +3470,37 @@ export default function App() {
       });
 
       if (!params.silent && claimNotificationEventOnce(params.groupKey)) {
-        playIphoneNotificationSound();
-        void showLocalDeviceNotification({
-          title:
-            params.title[languageRef.current] ||
-            params.title.lo ||
-            params.title.th ||
-            params.title.en,
-          body:
-            params.body[languageRef.current] ||
-            params.body.lo ||
-            params.body.th ||
-            params.body.en,
-          url: '/',
-          tag: canonicalizeNotificationKey(params.groupKey),
-        });
-        if (activeViewRef.current !== 'notifications') {
-          setBannerNotification(nextEntry);
+        if (isAppCurrentlyVisibleInForeground()) {
+          playIphoneNotificationSound();
+          if (activeViewRef.current !== 'notifications') {
+            setBannerNotification(nextEntry);
+          }
+        } else {
+          const portalUrl = isAdminPortal
+            ? '/admin'
+            : isShopPortal
+            ? '/shop'
+            : isRiderPortal
+            ? '/rider'
+            : '/';
+          void showLocalDeviceNotification({
+            title:
+              params.title[languageRef.current] ||
+              params.title.lo ||
+              params.title.th ||
+              params.title.en,
+            body:
+              params.body[languageRef.current] ||
+              params.body.lo ||
+              params.body.th ||
+              params.body.en,
+            url: portalUrl,
+            tag: canonicalizeNotificationKey(params.groupKey),
+          });
         }
       }
     },
-    []
+    [isAdminPortal, isRiderPortal, isShopPortal]
   );
 
   // Listen for receiving bank & expense updates across tabs (Orders sync exclusively via Firestore onSnapshot)
@@ -8490,21 +8528,68 @@ export default function App() {
     riderSession,
   ]);
 
+  const activePortalScope: PushPortalScope = isAdminPortal
+    ? 'admin'
+    : isShopPortal
+    ? 'shop'
+    : isRiderPortal
+    ? 'rider'
+    : 'customer';
+
+  // Report live foreground/background visibility to Server + Service Worker across ALL 4 portals:
+  // - Actively viewing webpage -> in-app notification box ONLY (no OS phone banner)
+  // - Minimized / swiped closed -> OS phone push notification on lock screen / notification bar
+  useEffect(() => {
+    return startPushPresenceSync(activePortalScope);
+  }, [activePortalScope]);
+
   // Handle tapping or receiving a phone push notification
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const onSwMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'MINISHOP_PUSH_RECEIVED') {
+      const msgType = event.data && event.data.type;
+      if (msgType === 'MINISHOP_BACKGROUND_PUSH_SHOWN') {
+        // OS phone notification was already delivered while app was backgrounded/closed ->
+        // claim dedup key silently so returning to the app won't re-pop duplicate in-app banners.
         const pushPayload = event.data.payload || {};
         const rawTag = String(
           pushPayload.canonicalTag || pushPayload.tag || pushPayload.title || ''
         );
-        if (!rawTag || claimNotificationEventOnce(rawTag)) {
-          playIphoneNotificationSound();
+        if (rawTag) {
+          claimNotificationEventOnce(rawTag);
         }
         return;
       }
-      if (event.data && event.data.type === 'MINISHOP_PUSH_CLICK') {
+      if (msgType === 'MINISHOP_FOREGROUND_PUSH' || msgType === 'MINISHOP_PUSH_RECEIVED') {
+        const pushPayload = event.data.payload || {};
+        const rawTag = String(
+          pushPayload.canonicalTag || pushPayload.tag || pushPayload.title || ''
+        );
+        if (!isAppCurrentlyVisibleInForeground()) return;
+        if (!rawTag || claimNotificationEventOnce(rawTag)) {
+          playIphoneNotificationSound();
+          const titleText = String(pushPayload.title || 'Mini Shop');
+          const bodyText = String(pushPayload.body || '');
+          const now = Date.now();
+          const timeLabel = formatNowTimeLabel();
+          setBannerNotification({
+            id: `fg-push-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            groupKey: rawTag || `fg-push-${now}`,
+            type: 'order_status',
+            title: { th: titleText, lo: titleText, en: titleText, zh: titleText },
+            body: { th: bodyText, lo: bodyText, en: bodyText, zh: bodyText },
+            count: 1,
+            unreadCount: 1,
+            createdAt: now,
+            updatedAt: now,
+            timeLabel,
+            read: false,
+            target: { kind: 'cart_tab', tab: 'history' },
+          });
+        }
+        return;
+      }
+      if (msgType === 'MINISHOP_PUSH_CLICK') {
         const pushData = event.data.data || {};
         if (pushData.tab && (isPlatformAdmin || isShopOwnerSession)) {
           setActiveView('admin');
@@ -8517,7 +8602,7 @@ export default function App() {
     return () => {
       navigator.serviceWorker.removeEventListener('message', onSwMessage);
     };
-  }, [isPlatformAdmin, isShopOwnerSession]);
+  }, [isAdminPortal, isPlatformAdmin, isShopOwnerSession, isShopPortal]);
 
   // Real-time Customer Incoming Chat Phone Notification Watcher
   // Pops up phone notification + TikTok Tri-tone sound for EVERY incoming message
@@ -9432,6 +9517,57 @@ export default function App() {
     />
   ) : null;
 
+  // Shared in-app top notification box across ALL 4 portals (Customer, Admin, Shop, Rider)
+  // Shown ONLY when user is actively inside the webpage in foreground (no phone OS popup)
+  const topNotificationBannerNode = bannerNotification ? (
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-1.5rem)] max-w-md animate-cart-pop">
+      <SwipeableToast
+        onDismiss={() => setBannerNotification(null)}
+        showCloseButton={true}
+        className="px-3 py-2 rounded-2xl bg-slate-900/95 text-white backdrop-blur-md shadow-2xl border border-white/15"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (isAdminPortal || isShopPortal || isRiderPortal) {
+              setBannerNotification(null);
+            } else {
+              handleOpenNotification(bannerNotification);
+            }
+          }}
+          className="w-full text-left flex items-center gap-3 hover:opacity-95 transition-opacity cursor-pointer"
+        >
+          <div className="relative w-9 h-9 rounded-xl shrink-0 shadow-sm">
+            <img
+              src="/assets/notification_envelope_icon.png"
+              alt="Notification"
+              className="w-full h-full rounded-xl object-cover select-none"
+              draggable={false}
+            />
+            {bannerNotification.count > 1 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center border border-slate-900">
+                {bannerNotification.count}
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-white truncate">
+                {bannerNotification.title[language]}
+              </p>
+              <span className="text-[10px] text-slate-400 font-mono-tabular shrink-0">
+                {bannerNotification.timeLabel}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">
+              {bannerNotification.body[language]}
+            </p>
+          </div>
+        </button>
+      </SwipeableToast>
+    </div>
+  ) : null;
+
   // =========================================================================
   // DEDICATED ADMIN PORTAL (admin.minishoplaos.net / /admin / ?portal=admin)
   // Isolated from Customer storefront — strictly super_admin & admin only
@@ -9846,6 +9982,7 @@ export default function App() {
           />
         )}
 
+        {topNotificationBannerNode}
         {toastMessage && (
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
@@ -10247,6 +10384,7 @@ export default function App() {
           />
         )}
 
+        {topNotificationBannerNode}
         {toastMessage && (
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
@@ -10493,6 +10631,15 @@ export default function App() {
           </SafeSection>
         </main>
 
+        <PushNotificationPrompt
+          language={language}
+          customerId={riderSession.riderId}
+          phone={riderSession.phone}
+          role="rider"
+          onEnabled={(msg) => showToast(msg)}
+        />
+
+        {topNotificationBannerNode}
         {toastMessage && (
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
@@ -10777,48 +10924,7 @@ export default function App() {
       <ProductColorFiltersSvg />
 
       {/* iPhone-style Top Notification Banner (Swipe Up / Left / Right to Dismiss Visually Without Deleting) */}
-      {bannerNotification && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[90] w-[calc(100%-1.5rem)] max-w-md animate-cart-pop">
-          <SwipeableToast
-            onDismiss={() => setBannerNotification(null)}
-            showCloseButton={true}
-            className="px-3 py-2 rounded-2xl bg-slate-900/95 text-white backdrop-blur-md shadow-2xl border border-white/15"
-          >
-            <button
-              type="button"
-              onClick={() => handleOpenNotification(bannerNotification)}
-              className="w-full text-left flex items-center gap-3 hover:opacity-95 transition-opacity cursor-pointer"
-            >
-              <div className="relative w-9 h-9 rounded-xl shrink-0 shadow-sm">
-                <img
-                  src="/assets/notification_envelope_icon.png"
-                  alt="Notification"
-                  className="w-full h-full rounded-xl object-cover select-none"
-                  draggable={false}
-                />
-                {bannerNotification.count > 1 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center border border-slate-900">
-                    {bannerNotification.count}
-                  </span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-white truncate">
-                    {bannerNotification.title[language]}
-                  </p>
-                  <span className="text-[10px] text-slate-400 font-mono-tabular shrink-0">
-                    {bannerNotification.timeLabel}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">
-                  {bannerNotification.body[language]}
-                </p>
-              </div>
-            </button>
-          </SwipeableToast>
-        </div>
-      )}
+      {topNotificationBannerNode}
 
       <Navbar
         cartCount={cartCount}
