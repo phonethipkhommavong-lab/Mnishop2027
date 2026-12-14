@@ -159,6 +159,19 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
         setError(copy.wrongRoleRejected);
         return;
       }
+      // Silently connect Firebase Auth in background so Firestore onSnapshot listeners
+      // (orders, QR payments, KYC, riders) stream live in <300ms without manual refresh
+      void Promise.all([
+        import('firebase/auth'),
+        import('../services/firebaseAuth'),
+      ])
+        .then(async ([{ signInWithEmailAndPassword }, { auth, phoneToAuthEmail }]) => {
+          const synthEmail = phoneToAuthEmail(phone.trim());
+          if (synthEmail && !auth.currentUser) {
+            await signInWithEmailAndPassword(auth, synthEmail, password.trim()).catch(() => {});
+          }
+        })
+        .catch(() => {});
       setPhone('');
       setAdminId('');
       setPassword('');

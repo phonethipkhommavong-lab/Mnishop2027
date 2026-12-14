@@ -1717,3 +1717,60 @@ export function subscribeCloudRealtime(
     unsubs.forEach((fn) => fn());
   };
 }
+
+/**
+ * Real-time Firestore `onSnapshot` listener for Admin to receive Rider applications & status updates immediately
+ * without refreshing the page.
+ */
+export function subscribeAdminRidersRealtime(
+  user: User | null | undefined,
+  onRiders: (riders: import('../types/shop').RiderAccountProfile[]) => void
+): () => void {
+  if (!user || !isAppAdminUser(user)) {
+    return () => {};
+  }
+  return onSnapshot(
+    collection(db, 'riders'),
+    (snap) => {
+      const list: import('../types/shop').RiderAccountProfile[] = snap.docs.map(
+        (docSnap) => {
+          const d = docSnap.data();
+          return {
+            id: typeof d.id === 'string' ? d.id : docSnap.id,
+            firebaseUid: typeof d.firebaseUid === 'string' ? d.firebaseUid : docSnap.id,
+            riderId: typeof d.riderId === 'string' ? d.riderId : docSnap.id,
+            displayName: typeof d.displayName === 'string' ? d.displayName : 'Rider',
+            phone: typeof d.phone === 'string' ? d.phone : '-',
+            vehicleType:
+              d.vehicleType === 'car' || d.vehicleType === 'pickup'
+                ? d.vehicleType
+                : 'motorcycle',
+            plateNumber: typeof d.plateNumber === 'string' ? d.plateNumber : undefined,
+            serviceProvince:
+              typeof d.serviceProvince === 'string' ? d.serviceProvince : undefined,
+            docType: d.docType,
+            docNumber: typeof d.docNumber === 'string' ? d.docNumber : undefined,
+            docFrontImageUrl:
+              typeof d.docFrontImageUrl === 'string' ? d.docFrontImageUrl : undefined,
+            riderFaceImageUrl:
+              typeof d.riderFaceImageUrl === 'string' ? d.riderFaceImageUrl : undefined,
+            vehiclePhotoUrl:
+              typeof d.vehiclePhotoUrl === 'string' ? d.vehiclePhotoUrl : undefined,
+            isOnline: typeof d.isOnline === 'boolean' ? d.isOnline : true,
+            status:
+              d.status === 'active' || d.status === 'suspended'
+                ? d.status
+                : 'pending_approval',
+            createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
+            updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : Date.now(),
+          };
+        }
+      );
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      onRiders(list);
+    },
+    (error) => {
+      handleFirestoreSnapshotError(error, OperationType.LIST, 'riders');
+    }
+  );
+}

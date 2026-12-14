@@ -12,6 +12,8 @@ export interface GmailWebhookPayload {
   subject: string;
   message: string;
   eventType?: string;
+  recipientRole?: 'customer' | 'admin' | 'shop_owner';
+  recipientEmail?: string;
   orderId?: string;
   applicationId?: string;
   sessionId?: string;
@@ -34,8 +36,9 @@ export interface GmailWebhookPayload {
 }
 
 /**
- * Sends a fire-and-forget notification via the server-side Gmail Webhook relay.
- * Prevents browser-side 403/CORS console errors when Apps Script rejects direct client requests.
+ * Sends a fire-and-forget notification via the server-side relay.
+ * Policy: NEVER emails Admin Gmail (Admin receives in-app real-time alerts & Web Push only).
+ * Customer approval emails (recipientRole: 'customer') are delivered to the customer's Gmail.
  */
 export async function sendGmailWebhookNotification(
   subject: string,
@@ -69,34 +72,69 @@ export async function sendGmailWebhookNotification(
   }
 }
 
-export function notifySupportContactWebhook(params: {
+/**
+ * Sends an official Gmail approval result email strictly to the CUSTOMER/APPLICANT
+ * (Rider / Shop / Game Top-Up / Customer KYC approval). Never sent to Admin Gmail.
+ */
+export function notifyCustomerApprovalEmail(params: {
+  recipientEmail: string;
+  applicantType: 'rider' | 'shop' | 'game_topup' | 'kyc';
+  customerName: string;
+  customerId?: string;
+  customerPhone?: string;
+  accountCode?: string;
+  storeName?: string;
+  portalUrl?: string;
+  extraNote?: string;
+}): Promise<boolean> {
+  const cleanEmail = (params.recipientEmail || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+    return Promise.resolve(false);
+  }
+  const timeStr = new Date().toLocaleString('lo-LA');
+  const labelMap: Record<typeof params.applicantType, string> = {
+    rider: 'ໄຣເດີ້ (Rider)',
+    shop: 'ຮ້ານຄ້າທົ່ວໄປ',
+    game_topup: 'ຮ້ານເຕີມເກມ',
+    kyc: 'ຢືນຢັນຕົວຕົນບັນຊີລູກຄ້າ (KYC)',
+  };
+  const typeLabel = labelMap[params.applicantType];
+  const subject = `✅ [Mini Shop] ອະນຸມັດຄຳຂໍ${typeLabel}ສຳເລັດແລ້ວ`;
+  const lines = [
+    `ຍິນດີດ້ວຍ ${params.customerName}!`,
+    `ຄຳຂໍ${typeLabel}ຂອງທ່ານໄດ້ຮັບການອະນຸມັດຈາກແອັດມິນ Mini Shop ຮຽບຮ້ອຍແລ້ວ`,
+    ...(params.storeName ? [`ຊື່ຮ້ານ: ${params.storeName}`] : []),
+    ...(params.accountCode ? [`ລະຫັດເຂົ້າລະບົບ: ${params.accountCode}`] : []),
+    ...(params.customerPhone ? [`ເບີໂທລະສັບ: ${params.customerPhone}`] : []),
+    ...(params.extraNote ? [`ລາຍລະອຽດເພີ່ມເຕີມ: ${params.extraNote}`] : []),
+    ...(params.portalUrl ? [`ລິ້ງເຂົ້າໃຊ້ງານ: ${params.portalUrl}`] : []),
+    `ເວລາອະນຸມັດ: ${timeStr}`,
+  ];
+  return sendGmailWebhookNotification(subject, lines.join('\n'), {
+    eventType: 'customer_approval_email',
+    recipientRole: 'customer',
+    recipientEmail: cleanEmail,
+    customerId: params.customerId,
+    customerName: params.customerName,
+    customerPhone: params.customerPhone,
+    storeName: params.storeName,
+    shopCode: params.accountCode,
+    timestamp: timeStr,
+  });
+}
+
+// Disabled: Admin Gmail alerts are permanently turned off (in-app real-time only)
+export function notifySupportContactWebhook(_params: {
   customerName?: string;
   customerId?: string;
   phone?: string;
   topic?: string;
 }): Promise<boolean> {
-  const timeStr = new Date().toLocaleString('lo-LA');
-  const lines = [
-    `🔔 ລູກຄ້າຕິດຕໍ່ສູນບໍລິການ: ${params.customerName || 'ລູກຄ້າທົ່ວໄປ'} (${params.phone || '-'})`,
-    `ລະຫັດສະມາຊິກ: ${params.customerId || '-'}`,
-    `ຫົວຂໍ້: ${params.topic || 'ເປີດໜ້າຕິດຕໍ່ສູນບໍລິການ'}`,
-    `ເວລາ: ${timeStr}`,
-    `ເປີດເວັບ: https://www.minishoplaos.net`,
-  ];
-  return sendGmailWebhookNotification(
-    `🔔 [Mini Shop] ລູກຄ້າຕິດຕໍ່ສູນບໍລິການ — ${params.customerName || 'ລູກຄ້າ'}`,
-    lines.join('\n'),
-    {
-      eventType: 'support_contact',
-      customerId: params.customerId,
-      customerName: params.customerName,
-      customerPhone: params.phone,
-      timestamp: timeStr,
-    }
-  );
+  return Promise.resolve(false);
 }
 
-export function notifyStoreChatWebhook(params: {
+// Disabled: Admin & Shop Owner chat emails are turned off (chat works via in-app real-time only)
+export function notifyStoreChatWebhook(_params: {
   storeId: string;
   storeName: string;
   storeOwnerEmail?: string;
@@ -109,38 +147,13 @@ export function notifyStoreChatWebhook(params: {
   messageText?: string;
   productName?: string;
 }): Promise<boolean> {
-  const timeStr = new Date().toLocaleString('lo-LA');
-  const shopTypeLabel =
-    params.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານຄ້າ';
-  const lines = [
-    `💬 ລູກຄ້າເປີດແຊັດຕິດຕໍ່${shopTypeLabel}: ${params.storeName}`,
-    `ລູກຄ້າ: ${params.customerName} (${params.customerId || '-'}) · ໂທ ${params.customerPhone}`,
-    ...(params.productName ? [`ສິນຄ້າທີ່ສົນໃຈ: ${params.productName}`] : []),
-    `ຂໍ້ຄວາມ: ${params.messageText || 'ລູກຄ້າເປີດຫ້ອງແຊັດເພື່ອສອບຖາມຮ້ານຂອງທ່ານ'}`,
-    `ເວລາ: ${timeStr}`,
-    `ເປີດເວັບ: https://www.minishoplaos.net`,
-  ];
-  return sendGmailWebhookNotification(
-    `💬 [${params.storeName}] ລູກຄ້າແຊັດຫາຮ້ານຂອງທ່ານ — ${params.customerName}`,
-    lines.join('\n'),
-    {
-      eventType: 'store_chat_opened',
-      sessionId: params.sessionId,
-      orderId: params.sessionId,
-      storeId: params.storeId,
-      storeName: params.storeName,
-      storeOwnerEmail: params.storeOwnerEmail,
-      shopCode: params.shopCode,
-      shopType: params.shopType,
-      customerId: params.customerId,
-      customerName: params.customerName,
-      customerPhone: params.customerPhone,
-      itemsSummary: params.messageText || params.productName || 'ເປີດແຊັດສອບຖາມຮ້ານຄ້າ',
-      timestamp: timeStr,
-    }
-  );
+  return Promise.resolve(false);
 }
 
+/**
+ * Triggers instant real-time Admin in-app alert + Admin Web Push when a customer opens QR payment.
+ * Server never emails Admin Gmail.
+ */
 export function notifyQrPaymentOpenedWebhook(params: {
   orderId: string;
   itemsSummary: string;
@@ -165,15 +178,13 @@ export function notifyQrPaymentOpenedWebhook(params: {
   const formattedTotal = `₭${Math.round(params.total || 0).toLocaleString('en-US')}`;
   const lines = [
     `💳 ລູກຄ້າເປີດໜ້າ QR ຊຳລະເງິນ (${modeLabel}) — ${formattedTotal}`,
-    `1. ຂໍ້ມູນລູກຄ້າ: ${params.customerName} (${params.customerId || '-'}) · ໂທ ${params.customerPhone}`,
-    `2. ລາຍການອໍເດີ້ #${params.orderId}${params.storeName ? ` (${params.storeName})` : ''}: ${params.itemsSummary}`,
-    `3. ຍອດເງິນ & ຊ່ອງທາງ: ${formattedTotal} · ${params.paymentMethodLabel || 'QR ໂອນເງິນ'}${params.paymentAccountUsed ? ` (${params.paymentAccountUsed})` : ''}`,
-    `4. ການຈັດສົ່ງ & ເວລາ: ${params.shippingBranch || (isGame ? 'ເຕີມເກມອອນລາຍ' : '-')} · ${timeStr}`,
+    `ລູກຄ້າ: ${params.customerName} (${params.customerPhone}) · #${params.orderId}`,
+    `ລາຍການ: ${params.itemsSummary}`,
   ];
   return sendGmailWebhookNotification(
     isGame
-      ? `💳 [Mini Shop] ລູກຄ້າເປີດ QR ເຕີມເກມ ${formattedTotal} (${params.customerName})`
-      : `💳 [Mini Shop] ລູກຄ້າເປີດ QR ຊຳລະເງິນ ${formattedTotal} #${params.orderId}`,
+      ? `💳 ລູກຄ້າເປີດ QR ເຕີມເກມ ${formattedTotal} #${params.orderId}`
+      : `💳 ລູກຄ້າເປີດ QR ຊຳລະເງິນ ${formattedTotal} #${params.orderId}`,
     lines.join('\n'),
     {
       eventType: isGame ? 'qr_payment_game_topup' : 'qr_payment_opened',
@@ -198,6 +209,10 @@ export function notifyQrPaymentOpenedWebhook(params: {
   );
 }
 
+/**
+ * Triggers instant real-time Admin in-app alert + Admin Web Push when a Shop / Game Top-Up application is submitted.
+ * Server never emails Admin Gmail.
+ */
 export function notifyShopApplicationWebhook(params: {
   applicationId?: string;
   storeName: string;
@@ -215,22 +230,17 @@ export function notifyShopApplicationWebhook(params: {
     params.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານຄ້າທົ່ວໄປ';
   const lines = [
     `🏪 ຄຳຂໍສະໝັກເປີດ${shopTypeLabel}ໃໝ່: ${params.storeName} (${params.ownerFullName})`,
-    ...(params.applicationId ? [`ລະຫັດຄຳຂໍ: ${params.applicationId}`] : []),
-    `ເບີໂທ: ${params.phone}`,
-    `ປະເພດສິນຄ້າ: ${params.productCategoryText || '-'}`,
-    `ອີເມວຮ້ານ: ${params.email || '-'}`,
-    `ທີ່ຕັ້ງຮ້ານ: ບ້ານ ${params.village}, ${params.district}, ${params.province}`,
-    `ເວລາ: ${timeStr}`,
-    `ເປີດເວັບ: https://www.minishoplaos.net`,
+    `ເບີໂທ: ${params.phone} · ${params.district}, ${params.province}`,
   ];
   return sendGmailWebhookNotification(
-    `🏪 [Mini Shop] ຄຳຂໍສະໝັກເປີດ${shopTypeLabel}ໃໝ່ — ${params.storeName}`,
+    `🏪 ຄຳຂໍສະໝັກເປີດ${shopTypeLabel}ໃໝ່ — ${params.storeName}`,
     lines.join('\n'),
     {
       eventType: 'shop_application',
       applicationId: params.applicationId,
       orderId: params.applicationId,
       storeName: params.storeName,
+      shopType: params.shopType || 'general',
       customerName: params.ownerFullName,
       customerPhone: params.phone,
       shippingBranch: `${params.village}, ${params.district}, ${params.province}`,
@@ -239,6 +249,10 @@ export function notifyShopApplicationWebhook(params: {
   );
 }
 
+/**
+ * Triggers instant real-time Admin in-app alert + Admin Web Push when a Customer submits KYC verification.
+ * Server never emails Admin Gmail.
+ */
 export function notifyKycSubmittedWebhook(params: {
   customerName: string;
   customerId: string;
@@ -249,12 +263,9 @@ export function notifyKycSubmittedWebhook(params: {
   const lines = [
     `🪪 ຄຳຂໍຢືນຢັນຕົວຕົນ KYC ໃໝ່: ${params.customerName} (${params.customerId})`,
     `ເບີໂທ: ${params.phone}`,
-    ...(params.docType ? [`ປະເພດເອກະສານ: ${params.docType}`] : []),
-    `ເວລາ: ${timeStr}`,
-    `ເປີດເວັບ: https://www.minishoplaos.net`,
   ];
   return sendGmailWebhookNotification(
-    `🪪 [Mini Shop] ຄຳຂໍຢືນຢັນຕົວຕົນ KYC ໃໝ່ — ${params.customerName} (${params.customerId})`,
+    `🪪 ຄຳຂໍຢືນຢັນຕົວຕົນ KYC ໃໝ່ — ${params.customerName}`,
     lines.join('\n'),
     {
       eventType: 'kyc_submitted',
@@ -266,7 +277,8 @@ export function notifyKycSubmittedWebhook(params: {
   );
 }
 
-export function notifyOrderStatusChangedWebhook(params: {
+// Disabled: Admin status updates must NOT trigger Admin Gmail or Admin re-notifications
+export function notifyOrderStatusChangedWebhook(_params: {
   eventType:
     | 'payment_approved'
     | 'payment_rejected'
@@ -283,75 +295,16 @@ export function notifyOrderStatusChangedWebhook(params: {
   paymentMethodLabel?: string;
   note?: string;
 }): Promise<boolean> {
-  const timeStr = new Date().toLocaleString('lo-LA');
-  const formattedTotal = `₭${Math.round(params.total || 0).toLocaleString('en-US')}`;
-  const icon =
-    params.eventType === 'payment_approved' || params.eventType === 'order_received'
-      ? '✅'
-      : params.eventType === 'payment_rejected'
-      ? '❌'
-      : '📦';
-  const subjectPrefix =
-    params.eventType === 'payment_approved'
-      ? `${icon} [Mini Shop] ອະນຸມັດການຊຳລະເງິນແລ້ວ #${params.orderId}`
-      : params.eventType === 'payment_rejected'
-      ? `${icon} [Mini Shop] ປະຕິເສດການຊຳລະເງິນ #${params.orderId}`
-      : params.eventType === 'order_received'
-      ? `${icon} [Mini Shop] ລູກຄ້າຢືນຢັນໄດ້ຮັບສິນຄ້າແລ້ວ #${params.orderId}`
-      : `${icon} [Mini Shop] ອັບເດດສະຖານະອໍເດີ້ #${params.orderId} — ${params.statusLabelLao}`;
-
-  const lines = [
-    `${subjectPrefix}`,
-    `ສະຖານະໃໝ່: ${params.statusLabelLao}`,
-    `ລູກຄ້າ: ${params.customerName} (${params.customerId || '-'}) · ໂທ ${params.customerPhone}`,
-    `ລາຍການສິນຄ້າ: ${params.itemsSummary}`,
-    `ຍອດເງິນ: ${formattedTotal}${params.paymentMethodLabel ? ` · ${params.paymentMethodLabel}` : ''}`,
-    ...(params.shippingBranch ? [`ການຈັດສົ່ງ: ${params.shippingBranch}`] : []),
-    ...(params.note ? [`ໝາຍເຫດ: ${params.note}`] : []),
-    `ເວລາ: ${timeStr}`,
-  ];
-
-  return sendGmailWebhookNotification(subjectPrefix, lines.join('\n'), {
-    eventType: params.eventType,
-    orderId: params.orderId,
-    customerId: params.customerId,
-    customerName: params.customerName,
-    customerPhone: params.customerPhone,
-    itemsSummary: params.itemsSummary,
-    shippingBranch: params.shippingBranch,
-    paymentMethodLabel: params.paymentMethodLabel,
-    total: params.total,
-    paymentStatus: params.statusLabelLao,
-    timestamp: timeStr,
-  });
+  return Promise.resolve(false);
 }
 
-export function notifyKycStatusChangedWebhook(params: {
+// Disabled for Admin Gmail (customer approval email uses notifyCustomerApprovalEmail)
+export function notifyKycStatusChangedWebhook(_params: {
   status: 'approved' | 'rejected';
   customerId: string;
   customerName: string;
   phone: string;
   reason?: string;
 }): Promise<boolean> {
-  const timeStr = new Date().toLocaleString('lo-LA');
-  const isApproved = params.status === 'approved';
-  const subject = isApproved
-    ? `✅ [Mini Shop] ອະນຸມັດເອກະສານ KYC ສຳເລັດ — ${params.customerName} (${params.customerId})`
-    : `❌ [Mini Shop] ປະຕິເສດເອກະສານ KYC — ${params.customerName} (${params.customerId})`;
-  const lines = [
-    subject,
-    `ລູກຄ້າ: ${params.customerName} (${params.customerId})`,
-    `ເບີໂທ: ${params.phone}`,
-    `ສະຖານະໃໝ່: ${isApproved ? 'ຢືນຢັນຕົວຕົນສຳເລັດແລ້ວ' : 'ປະຕິເສດ — ໃຫ້ລູກຄ້າແກ້ໄຂໃໝ່'}`,
-    ...(params.reason ? [`ເຫດຜົນ: ${params.reason}`] : []),
-    `ເວລາ: ${timeStr}`,
-  ];
-  return sendGmailWebhookNotification(subject, lines.join('\n'), {
-    eventType: isApproved ? 'kyc_approved' : 'kyc_rejected',
-    customerId: params.customerId,
-    customerName: params.customerName,
-    customerPhone: params.phone,
-    paymentStatus: isApproved ? 'ຢືນຢັນສຳເລັດ' : 'ຖືກປະຕິເສດ',
-    timestamp: timeStr,
-  });
+  return Promise.resolve(false);
 }

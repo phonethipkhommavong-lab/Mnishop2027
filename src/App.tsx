@@ -33,6 +33,7 @@ import {
   ProductSize,
   ProductVariant,
   PromoAdRecord,
+  RiderAccountProfile,
   RiderSessionState,
   SavedAddress,
   SavedBankAccount,
@@ -109,6 +110,7 @@ import {
   saveUserProfileToCloud,
   saveUserWorkspaceToCloud,
   saveVoucherToCloud,
+  subscribeAdminRidersRealtime,
   subscribeCloudRealtime,
 } from './services/firebaseDb';
 import {
@@ -158,10 +160,9 @@ import {
   type CustomerShippingNotifyResult,
 } from './services/accountSyncService';
 import {
-  notifyKycStatusChangedWebhook,
+  notifyCustomerApprovalEmail,
   notifyKycSubmittedWebhook,
   notifyOrderStatusChangedWebhook,
-  notifyShopApplicationWebhook,
 } from './services/gmailWebhookService';
 import {
   createMiniShopSpreadsheet,
@@ -172,7 +173,6 @@ import {
   fetchCustomersFromSheet,
   fetchProductsFromSheet,
   parseSpreadsheetId,
-  sendOrderGmailAlert,
   updateOrderTrackingInSheet,
   writeProductsToSheet,
 } from './services/googleWorkspace';
@@ -180,6 +180,7 @@ import { GoogleSheetsExportPayload } from './components/admin/FinanceReportFulls
 import {
   AdminSessionState,
   fetchAdminSession,
+  getAdminAuthHeaders,
   getEffectiveSessionRole,
   isValidWhitelistedAdminSession,
   logoutAdminAccount,
@@ -1078,7 +1079,47 @@ export default function App() {
       };
     });
   }, [stores, shopApplications]);
+  const [adminRiders, setAdminRiders] = useState<RiderAccountProfile[]>([]);
   const knownPendingShopAppIdsRef = useRef<Set<string> | null>(null);
+  const knownPendingQrOrderIdsRef = useRef<Set<string> | null>(null);
+  const knownPendingKycIdsRef = useRef<Set<string> | null>(null);
+  const knownPendingRiderIdsRef = useRef<Set<string> | null>(null);
+
+  const handleApprovePendingRider = useCallback(async (riderId: string) => {
+    const target = adminRiders.find((r) => r.id === riderId || r.riderId === riderId);
+    try {
+      await fetch(`/api/admin/riders/${encodeURIComponent(riderId)}/approve`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAdminAuthHeaders(true),
+        body: JSON.stringify({}),
+      });
+    } catch {
+      // non-fatal if Firestore approval succeeds
+    }
+    if (target?.firebaseUid && isAppAdminUser(firebaseUserRef.current)) {
+      try {
+        const [{ doc, updateDoc }, { db }] = await Promise.all([
+          import('firebase/firestore'),
+          import('./services/firebaseDb'),
+        ]);
+        await updateDoc(doc(db, 'riders', target.firebaseUid), {
+          status: 'active',
+          approvedAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      } catch {
+        // ignore
+      }
+    }
+    setAdminRiders((prev) =>
+      prev.map((r) =>
+        r.id === riderId || r.riderId === riderId
+          ? { ...r, status: 'active', updatedAt: Date.now() }
+          : r
+      )
+    );
+  }, [adminRiders]);
 
   // Orders & Active Payment / Tracking State (Synced from Cloud Firestore — Zero Local Storage)
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -1714,40 +1755,50 @@ export default function App() {
                     ? 'rejected'
                     : remoteOrder.fulfillmentStage ||
                       (remoteOrder.paymentStatus === 'ຈ່າຍແລ້ວ' ? 'paid' : 'pending_payment');
-                const labelsTh: Record<string, string> = {
-                  paid: 'อนุมัติชำระเงินสำเร็จ',
-                  packing: 'กำลังแพ็กสินค้า',
-                  shipping: 'กำลังจัดส่งสินค้า',
-                  delivered: 'จัดส่งสำเร็จแล้ว',
-                  cancelled: 'คำสั่งซื้อถูกยกเลิก',
-                  rejected: 'กรุณาตรวจสอบการชำระเงินใหม่',
-                };
-                const labelsLo: Record<string, string> = {
-                  paid: 'ອະນຸມັດການຊຳລະເງິນສຳເລັດ',
-                  packing: 'ກຳລັງແພັກສິນຄ້າ',
-                  shipping: 'ກຳລັງຈັດສົ່ງສິນຄ້າ',
-                  delivered: 'ຈັດສົ່ງສຳເລັດແລ້ວ',
-                  cancelled: 'ຄຳສັ່ງຊື້ຖືກຍົກເລີກ',
-                  rejected: 'ກະລຸນາກວດສອບການຊຳລະເງິນໃໝ່',
-                };
-                const label =
-                  lang === 'th'
-                    ? labelsTh[stageKey] || remoteOrder.trackingStatus
-                    : labelsLo[stageKey] || remoteOrder.trackingStatus;
-                const refundExtra =
-                  stageKey === 'cancelled' && remoteOrder.cancelRefundedToCredit && (remoteOrder.cancelRefundAmount || 0) > 0
-                    ? lang === 'th'
-                      ? ` · คืนเงิน ₭${(remoteOrder.cancelRefundAmount || 0).toLocaleString('en-US')} เข้ายอดสะสมแล้ว`
-                      : ` · ຄືນເງິນ ₭${(remoteOrder.cancelRefundAmount || 0).toLocaleString('en-US')} ເຂົ້າຍອດສະສົມແລ້ວ`
-                    : '';
-                changedOrderAlert = {
-                  title:
+                // Customer alerts ONLY when Admin changes status to paid, shipping, delivered, cancelled, or rejected
+                if (
+                  !isAdminPortal &&
+                  !isShopPortal &&
+                  !isRiderPortal &&
+                  (stageKey === 'paid' ||
+                    stageKey === 'shipping' ||
+                    stageKey === 'delivered' ||
+                    stageKey === 'cancelled' ||
+                    stageKey === 'rejected')
+                ) {
+                  const labelsTh: Record<string, string> = {
+                    paid: 'อนุมัติชำระเงินสำเร็จ',
+                    shipping: 'กำลังจัดส่งสินค้า',
+                    delivered: 'จัดส่งสำเร็จแล้ว',
+                    cancelled: 'คำสั่งซื้อถูกยกเลิก',
+                    rejected: 'กรุณาตรวจสอบการชำระเงินใหม่',
+                  };
+                  const labelsLo: Record<string, string> = {
+                    paid: 'ອະນຸມັດການຊຳລະເງິນສຳເລັດ',
+                    shipping: 'ກຳລັງຈັດສົ່ງສິນຄ້າ',
+                    delivered: 'ຈັດສົ່ງສຳເລັດແລ້ວ',
+                    cancelled: 'ຄຳສັ່ງຊື້ຖືກຍົກເລີກ',
+                    rejected: 'ກະລຸນາກວດສອບການຊຳລະເງິນໃໝ່',
+                  };
+                  const label =
                     lang === 'th'
-                      ? `อัปเดตออเดอร์ #${remoteOrder.orderId}`
-                      : `ອັບເດດອໍເດີ້ #${remoteOrder.orderId}`,
-                  body: `${label}${refundExtra}`,
-                  tag: `order-stage-${remoteOrder.orderId}-${stageKey}`,
-                };
+                      ? labelsTh[stageKey] || remoteOrder.trackingStatus
+                      : labelsLo[stageKey] || remoteOrder.trackingStatus;
+                  const refundExtra =
+                    stageKey === 'cancelled' && remoteOrder.cancelRefundedToCredit && (remoteOrder.cancelRefundAmount || 0) > 0
+                      ? lang === 'th'
+                        ? ` · คืนเงิน ₭${(remoteOrder.cancelRefundAmount || 0).toLocaleString('en-US')} เข้ายอดสะสมแล้ว`
+                        : ` · ຄືນເງິນ ₭${(remoteOrder.cancelRefundAmount || 0).toLocaleString('en-US')} ເຂົ້າຍອດສະສົມແລ້ວ`
+                      : '';
+                  changedOrderAlert = {
+                    title:
+                      lang === 'th'
+                        ? `อัปเดตออเดอร์ #${remoteOrder.orderId}`
+                        : `ອັບເດດອໍເດີ້ #${remoteOrder.orderId}`,
+                    body: `${label}${refundExtra}`,
+                    tag: `order-stage-${remoteOrder.orderId}-${stageKey}`,
+                  };
+                }
               }
             }
           });
@@ -1795,7 +1846,7 @@ export default function App() {
         isHydratingRemoteRef.current = false;
       }, 60);
     },
-    [applySharedStorefrontSnapshot]
+    [applySharedStorefrontSnapshot, isAdminPortal, isRiderPortal, isShopPortal]
   );
 
   const hydrateAdminFullSnapshot = useCallback(async () => {
@@ -1803,6 +1854,23 @@ export default function App() {
     if (!snap) return;
     applySharedStorefrontSnapshot(snap.shared);
     if (Array.isArray(snap.customers)) {
+      if (isAdminPortal) {
+        const pendingKycList = snap.customers.filter((c) => c.kyc?.status === 'pending');
+        if (knownPendingKycIdsRef.current !== null) {
+          const newKyc = pendingKycList.find(
+            (c) => !knownPendingKycIdsRef.current!.has(c.customerId)
+          );
+          if (newKyc && claimNotificationEventOnce(`admin-kyc-${newKyc.customerId}`)) {
+            playIphoneNotificationSound();
+            setToastMessage(
+              languageRef.current === 'th'
+                ? `🪪 มีคำขอยืนยันตัวตน (KYC) ใหม่: ${newKyc.kyc?.fullName || newKyc.fullName}`
+                : `🪪 ມີຄຳຂໍຢືນຢັນຕົວຕົນ (KYC) ໃໝ່: ${newKyc.kyc?.fullName || newKyc.fullName}`
+            );
+          }
+        }
+        knownPendingKycIdsRef.current = new Set(pendingKycList.map((c) => c.customerId));
+      }
       setRegisteredCustomers((prev) => {
         const merged = deduplicateCustomerProfiles(
           [...prev, ...snap.customers],
@@ -1818,6 +1886,25 @@ export default function App() {
     }
     if (Array.isArray(snap.orders)) {
       const cleanSnapOrders = snap.orders.filter(isOrderAfterPurgeCutoff);
+      if (isAdminPortal) {
+        const pendingQrOrders = cleanSnapOrders.filter(
+          (o) => o.paymentStatus === 'ລໍຖ້າຊຳລະ' && o.paymentApprovalState !== 'rejected'
+        );
+        if (knownPendingQrOrderIdsRef.current !== null) {
+          const newQr = pendingQrOrders.find(
+            (o) => !knownPendingQrOrderIdsRef.current!.has(o.orderId)
+          );
+          if (newQr && claimNotificationEventOnce(`admin-qr-${newQr.orderId}`)) {
+            playIphoneNotificationSound();
+            setToastMessage(
+              languageRef.current === 'th'
+                ? `💳 ลูกค้าเปิด QR รอชำระเงิน #${newQr.orderId} · ₭${(newQr.total || 0).toLocaleString('en-US')}`
+                : `💳 ລູກຄ້າເປີດ QR ລໍຖ້າຊຳລະ #${newQr.orderId} · ₭${(newQr.total || 0).toLocaleString('en-US')}`
+            );
+          }
+        }
+        knownPendingQrOrderIdsRef.current = new Set(pendingQrOrders.map((o) => o.orderId));
+      }
       setOrders((prev) => {
         const byId = new Map<string, OrderRecord>();
         prev.filter(isOrderAfterPurgeCutoff).forEach((o) => byId.set(o.orderId, o));
@@ -1853,14 +1940,16 @@ export default function App() {
     const remoteShopApps = snap.shopApplications;
     if (Array.isArray(remoteShopApps)) {
       const pendingApps = remoteShopApps.filter((a) => a.status === 'pending');
-      if (knownPendingShopAppIdsRef.current !== null) {
+      if (isAdminPortal && knownPendingShopAppIdsRef.current !== null) {
         const newlyArrived = pendingApps.find(
           (a) => !knownPendingShopAppIdsRef.current!.has(a.id)
         );
-        if (newlyArrived) {
+        if (newlyArrived && claimNotificationEventOnce(`admin-shop-app-${newlyArrived.id}`)) {
           playIphoneNotificationSound();
+          const typeLabel =
+            newlyArrived.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານຄ້າ';
           setToastMessage(
-            `ມີຄຳຂໍສະໝັກເປີດຮ້ານຄ້າໃໝ່: ${newlyArrived.storeName} (${newlyArrived.ownerFullName})`
+            `🏪 ມີຄຳຂໍສະໝັກເປີດ${typeLabel}ໃໝ່: ${newlyArrived.storeName} (${newlyArrived.ownerFullName})`
           );
         }
       }
@@ -1882,7 +1971,60 @@ export default function App() {
         });
       }
     }
-  }, [applySharedStorefrontSnapshot, deduplicateCustomerProfiles]);
+    // Also refresh Rider applications from Express API in real time for Admin Portal
+    if (isAdminPortal) {
+      try {
+        const riderRes = await fetch('/api/admin/riders', {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: getAdminAuthHeaders(false),
+        });
+        if (riderRes.ok) {
+          const riderData = (await riderRes.json().catch(() => null)) as {
+            riders?: RiderAccountProfile[];
+          } | null;
+          if (Array.isArray(riderData?.riders)) {
+            const pendingRidersList = riderData.riders.filter(
+              (r) => r.status === 'pending_approval'
+            );
+            if (knownPendingRiderIdsRef.current !== null) {
+              const newlyArrivedRider = pendingRidersList.find(
+                (r) => !knownPendingRiderIdsRef.current!.has(r.id)
+              );
+              if (
+                newlyArrivedRider &&
+                claimNotificationEventOnce(`admin-rider-${newlyArrivedRider.id}`)
+              ) {
+                playIphoneNotificationSound();
+                setToastMessage(
+                  languageRef.current === 'th'
+                    ? `🛵 มีคำขอสมัครไรเดอร์ใหม่: ${newlyArrivedRider.displayName} (${newlyArrivedRider.phone})`
+                    : `🛵 ມີຄຳຂໍສະໝັກໄຣເດີ້ໃໝ່: ${newlyArrivedRider.displayName} (${newlyArrivedRider.phone})`
+                );
+              }
+            }
+            knownPendingRiderIdsRef.current = new Set(pendingRidersList.map((r) => r.id));
+            setAdminRiders((prev) => {
+              const byId = new Map<string, RiderAccountProfile>();
+              prev.forEach((r) => byId.set(r.id, r));
+              riderData.riders!.forEach((r) => byId.set(r.id, r));
+              const merged = Array.from(byId.values()).sort(
+                (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+              );
+              try {
+                if (JSON.stringify(merged) === JSON.stringify(prev)) return prev;
+              } catch {
+                // fall through
+              }
+              return merged;
+            });
+          }
+        }
+      } catch {
+        // ignore transient rider fetch error
+      }
+    }
+  }, [applySharedStorefrontSnapshot, deduplicateCustomerProfiles, isAdminPortal]);
 
   const broadcastLiveUpdate = useCallback(
     (payload: {
@@ -2093,7 +2235,11 @@ export default function App() {
 
     void pullFromServer(true);
     const pollDelayMs =
-      adminSession.authenticated || Boolean(pendingPaymentOrderId) ? 3500 : 4500;
+      isAdminPortal && adminSession.authenticated
+        ? 2000
+        : adminSession.authenticated || Boolean(pendingPaymentOrderId)
+        ? 2500
+        : 4500;
     const pollInterval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       void pullFromServer(false);
@@ -2114,6 +2260,7 @@ export default function App() {
     };
   }, [
     adminSession.authenticated,
+    isAdminPortal,
     pendingPaymentOrderId,
     hydrateAdminFullSnapshot,
     hydrateCustomerSessionSnapshot,
@@ -2171,7 +2318,7 @@ export default function App() {
     stores,
   ]);
 
-  // Immediately pull all customers, orders & expenses from server when Admin Mode authenticates
+  // Immediately pull all customers, orders, riders & expenses from server when Admin Mode authenticates
   useEffect(() => {
     if (adminSession.authenticated) {
       void hydrateAdminFullSnapshot();
@@ -2179,18 +2326,58 @@ export default function App() {
     }
   }, [adminSession.authenticated, hydrateAdminFullSnapshot]);
 
+  // Real-Time Cloud Firestore onSnapshot listener for Admin to receive new Rider applications in <300ms
+  useEffect(() => {
+    if (!isAdminPortal || !adminSession.authenticated || !firebaseUser) return;
+    return subscribeAdminRidersRealtime(firebaseUser, (cloudRiders) => {
+      const pendingList = cloudRiders.filter((r) => r.status === 'pending_approval');
+      if (knownPendingRiderIdsRef.current !== null) {
+        const newlyArrived = pendingList.find(
+          (r) => !knownPendingRiderIdsRef.current!.has(r.id)
+        );
+        if (
+          newlyArrived &&
+          claimNotificationEventOnce(`admin-rider-${newlyArrived.id}`)
+        ) {
+          playIphoneNotificationSound();
+          setToastMessage(
+            languageRef.current === 'th'
+              ? `🛵 มีคำขอสมัครไรเดอร์ใหม่: ${newlyArrived.displayName} (${newlyArrived.phone})`
+              : `🛵 ມີຄຳຂໍສະໝັກໄຣເດີ້ໃໝ່: ${newlyArrived.displayName} (${newlyArrived.phone})`
+          );
+        }
+      }
+      knownPendingRiderIdsRef.current = new Set(pendingList.map((r) => r.id));
+      setAdminRiders((prev) => {
+        const byId = new Map<string, RiderAccountProfile>();
+        prev.forEach((r) => byId.set(r.id, r));
+        cloudRiders.forEach((r) => byId.set(r.id, r));
+        return Array.from(byId.values()).sort(
+          (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+        );
+      });
+    });
+  }, [adminSession.authenticated, firebaseUser, isAdminPortal]);
+
   // Real-Time Server-Sent Events (SSE) Sync Across All Devices & Tabs Without Page Refresh
   useEffect(() => {
     let debounceTimer: number | null = null;
     const unsubscribe = subscribeRealtimeEvents((evt) => {
-      if (evt.type === 'shop_application_created' && adminAuthenticatedRef.current) {
-        playIphoneNotificationSound();
-        const typeLabel = evt.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານຄ້າທົ່ວໄປ';
-        setToastMessage(
-          evt.storeName
-            ? `ມີຄຳຂໍສະໝັກ${typeLabel}ໃໝ່: ${evt.storeName}`
-            : `ມີຄຳຂໍສະໝັກເປີດ${typeLabel}ໃໝ່ລໍຖ້າອະນຸມັດ!`
-        );
+      if (
+        evt.type === 'shop_application_created' &&
+        adminAuthenticatedRef.current &&
+        isAdminPortal
+      ) {
+        const dedupKey = `admin-shop-app-${evt.applicationId || evt.storeName || Date.now()}`;
+        if (claimNotificationEventOnce(dedupKey)) {
+          playIphoneNotificationSound();
+          const typeLabel = evt.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານຄ້າທົ່ວໄປ';
+          setToastMessage(
+            evt.storeName
+              ? `🏪 ມີຄຳຂໍສະໝັກ${typeLabel}ໃໝ່: ${evt.storeName}`
+              : `🏪 ມີຄຳຂໍສະໝັກເປີດ${typeLabel}ໃໝ່ລໍຖ້າອະນຸມັດ!`
+          );
+        }
       }
 
       if (evt.type === 'chat_updated') {
@@ -2286,6 +2473,7 @@ export default function App() {
     forceLogoutBlockedCustomer,
     hydrateAdminFullSnapshot,
     hydrateCustomerSessionSnapshot,
+    isAdminPortal,
   ]);
 
   // Initial load of Promo Ads
@@ -2727,12 +2915,14 @@ export default function App() {
                 if (hasReceivedInitialOrders) {
                   const prevMap = new Map(prev.map((o) => [o.orderId, o]));
                   const isOnAdminView = activeViewRef.current === 'admin';
-                  // Notify customer instantly if Admin/Shop updated payment or ANY fulfillment stage on another device
+                  // Notify customer instantly if Admin/Shop updated payment or delivery status on another device
+                  const isCustomerSurface =
+                    !isOnAdminView && !isAdminPortal && !isShopPortal && !isRiderPortal;
                   for (const nextOrder of sortedCloud) {
                     const oldOrder = prevMap.get(nextOrder.orderId);
                     if (
                       oldOrder &&
-                      !isOnAdminView &&
+                      isCustomerSurface &&
                       oldOrder.paymentStatus === 'ລໍຖ້າຊຳລະ' &&
                       nextOrder.paymentStatus === 'ຈ່າຍແລ້ວ'
                     ) {
@@ -2759,7 +2949,7 @@ export default function App() {
                     }
                     if (
                       oldOrder &&
-                      !isOnAdminView &&
+                      isCustomerSurface &&
                       oldOrder.paymentApprovalState !== 'rejected' &&
                       nextOrder.paymentApprovalState === 'rejected'
                     ) {
@@ -2786,68 +2976,84 @@ export default function App() {
                     }
                     if (
                       oldOrder &&
-                      !isOnAdminView &&
+                      isCustomerSurface &&
                       (oldOrder.fulfillmentStage !== nextOrder.fulfillmentStage ||
                         oldOrder.trackingStatus !== nextOrder.trackingStatus ||
                         oldOrder.paymentStatus !== nextOrder.paymentStatus)
                     ) {
                       const stageKey = nextOrder.fulfillmentStage || 'paid';
-                      const dedupTag = `order-stage-${nextOrder.orderId}-${stageKey}`;
-                      if (claimNotificationEventOnce(dedupTag)) {
-                        playIphoneNotificationSound();
-                        const stageNameTh: Record<string, string> = {
-                          paid: 'ชำระเงินสำเร็จ',
-                          packing: 'กำลังแพ็กสินค้า',
-                          shipping: 'อยู่ระหว่างการจัดส่ง',
-                          delivered: 'จัดส่งสำเร็จแล้ว',
-                          cancelled: 'ยกเลิกคำสั่งซื้อแล้ว',
-                        };
-                        const stageNameLo: Record<string, string> = {
-                          paid: 'ຊຳລະເງິນສຳເລັດ',
-                          packing: 'ກຳລັງແພັກສິນຄ້າ',
-                          shipping: 'ຢູ່ລະຫວ່າງການຈັດສົ່ງ',
-                          delivered: 'ຈັດສົ່ງສຳເລັດແລ້ວ',
-                          cancelled: 'ຍົກເລີກຄຳສັ່ງຊື້ແລ້ວ',
-                        };
-                        const refundNote =
-                          stageKey === 'cancelled' &&
-                          nextOrder.cancelRefundedToCredit &&
-                          (nextOrder.cancelRefundAmount || 0) > 0
-                            ? languageRef.current === 'th'
-                              ? ` · คืนเงิน ₭${(nextOrder.cancelRefundAmount || 0).toLocaleString('en-US')} เข้ายอดสะสมแล้ว`
-                              : ` · ຄືນເງິນ ₭${(nextOrder.cancelRefundAmount || 0).toLocaleString('en-US')} ເຂົ້າຍອດສະສົມແລ້ວ`
-                            : '';
-                        const title =
-                          languageRef.current === 'th'
-                            ? `อัปเดตสถานะออเดอร์ #${nextOrder.orderId}`
-                            : `ອັບເດດສະຖານະອໍເດີ້ #${nextOrder.orderId}`;
-                        const body =
-                          languageRef.current === 'th'
-                            ? `${stageNameTh[stageKey] || nextOrder.trackingStatus}${refundNote}`
-                            : `${stageNameLo[stageKey] || nextOrder.trackingStatus}${refundNote}`;
-                        setToastMessage(`${title}: ${body}`);
-                        void showLocalDeviceNotification({
-                          title,
-                          body,
-                          url: '/',
-                          tag: canonicalizeNotificationKey(dedupTag),
-                        });
+                      // Notify Customer ONLY on Admin-confirmed payment, shipping, delivered, or cancelled (skip intermediate packing)
+                      if (
+                        stageKey === 'paid' ||
+                        stageKey === 'shipping' ||
+                        stageKey === 'delivered' ||
+                        stageKey === 'cancelled'
+                      ) {
+                        const dedupTag = `order-stage-${nextOrder.orderId}-${stageKey}`;
+                        if (claimNotificationEventOnce(dedupTag)) {
+                          playIphoneNotificationSound();
+                          const stageNameTh: Record<string, string> = {
+                            paid: 'ชำระเงินสำเร็จ',
+                            shipping: 'อยู่ระหว่างการจัดส่ง',
+                            delivered: 'จัดส่งสำเร็จแล้ว',
+                            cancelled: 'ยกเลิกคำสั่งซื้อแล้ว',
+                          };
+                          const stageNameLo: Record<string, string> = {
+                            paid: 'ຊຳລະເງິນສຳເລັດ',
+                            shipping: 'ຢູ່ລະຫວ່າງການຈັດສົ່ງ',
+                            delivered: 'ຈັດສົ່ງສຳເລັດແລ້ວ',
+                            cancelled: 'ຍົກເລີກຄຳສັ່ງຊື້ແລ້ວ',
+                          };
+                          const refundNote =
+                            stageKey === 'cancelled' &&
+                            nextOrder.cancelRefundedToCredit &&
+                            (nextOrder.cancelRefundAmount || 0) > 0
+                              ? languageRef.current === 'th'
+                                ? ` · คืนเงิน ₭${(nextOrder.cancelRefundAmount || 0).toLocaleString('en-US')} เข้ายอดสะสมแล้ว`
+                                : ` · ຄືນເງິນ ₭${(nextOrder.cancelRefundAmount || 0).toLocaleString('en-US')} ເຂົ້າຍອດສະສົມແລ້ວ`
+                              : '';
+                          const title =
+                            languageRef.current === 'th'
+                              ? `อัปเดตสถานะออเดอร์ #${nextOrder.orderId}`
+                              : `ອັບເດດສະຖານະອໍເດີ້ #${nextOrder.orderId}`;
+                          const body =
+                            languageRef.current === 'th'
+                              ? `${stageNameTh[stageKey] || nextOrder.trackingStatus}${refundNote}`
+                              : `${stageNameLo[stageKey] || nextOrder.trackingStatus}${refundNote}`;
+                          setToastMessage(`${title}: ${body}`);
+                          void showLocalDeviceNotification({
+                            title,
+                            body,
+                            url: '/',
+                            tag: canonicalizeNotificationKey(dedupTag),
+                          });
+                        }
                       }
                       break;
                     }
-                    if (isUserAdmin && !oldOrder) {
-                      const title =
-                        languageRef.current === 'th'
-                          ? `มีออเดอร์ใหม่เข้ามา #${nextOrder.orderId}`
-                          : `ມີອໍເດີ້ໃໝ່ເຂົ້າມາ #${nextOrder.orderId}`;
-                      playIphoneNotificationSound();
-                      setToastMessage(title);
-                      void showLocalDeviceNotification({
-                        title,
-                        body: nextOrder.itemsSummary || nextOrder.customerName,
-                        url: '/',
-                        tag: `new-order-${nextOrder.orderId}`,
-                      });
+                    // Admin real-time alert: ONLY when customer opens a NEW QR Code waiting for payment (single-fire dedup)
+                    if (
+                      isUserAdmin &&
+                      (isAdminPortal || isOnAdminView) &&
+                      !oldOrder &&
+                      nextOrder.paymentStatus === 'ລໍຖ້າຊຳລະ' &&
+                      nextOrder.paymentApprovalState !== 'rejected'
+                    ) {
+                      const adminQrTag = `admin-qr-${nextOrder.orderId}`;
+                      if (claimNotificationEventOnce(adminQrTag)) {
+                        const title =
+                          languageRef.current === 'th'
+                            ? `💳 ลูกค้าเปิด QR รอชำระเงิน #${nextOrder.orderId} · ₭${(nextOrder.total || 0).toLocaleString('en-US')}`
+                            : `💳 ລູກຄ້າເປີດ QR ລໍຖ້າຊຳລະ #${nextOrder.orderId} · ₭${(nextOrder.total || 0).toLocaleString('en-US')}`;
+                        playIphoneNotificationSound();
+                        setToastMessage(title);
+                        void showLocalDeviceNotification({
+                          title,
+                          body: nextOrder.itemsSummary || nextOrder.customerName,
+                          url: '/admin',
+                          tag: adminQrTag,
+                        });
+                      }
                       break;
                     }
                   }
@@ -2868,7 +3074,7 @@ export default function App() {
             onAllCustomers: (cloudCustomers) => {
               if (!isUserAdmin) return;
               setRegisteredCustomers((prev) => {
-                if (prev.length > 0) {
+                if (prev.length > 0 && (isAdminPortal || activeViewRef.current === 'admin')) {
                   const prevMap = new Map(prev.map((c) => [c.customerId, c]));
                   const newPendingKyc = cloudCustomers.find((c) => {
                     const old = prevMap.get(c.customerId);
@@ -2877,12 +3083,12 @@ export default function App() {
                       old?.kyc?.status !== 'pending'
                     );
                   });
-                  if (newPendingKyc) {
+                  if (newPendingKyc && claimNotificationEventOnce(`admin-kyc-${newPendingKyc.customerId}`)) {
                     playIphoneNotificationSound();
                     setToastMessage(
                       languageRef.current === 'th'
-                        ? `มีคำขอยืนยันตัวตน (KYC) ใหม่จาก ${newPendingKyc.kyc?.fullName || newPendingKyc.fullName}`
-                        : `ມີຄຳຂໍຢືນຢັນຕົວຕົນ (KYC) ໃໝ່ຈາກ ${newPendingKyc.kyc?.fullName || newPendingKyc.fullName}`
+                        ? `🪪 มีคำขอยืนยันตัวตน (KYC) ใหม่จาก ${newPendingKyc.kyc?.fullName || newPendingKyc.fullName}`
+                        : `🪪 ມີຄຳຂໍຢືນຢັນຕົວຕົນ (KYC) ໃໝ່ຈາກ ${newPendingKyc.kyc?.fullName || newPendingKyc.fullName}`
                     );
                   }
                 }
@@ -3406,57 +3612,19 @@ export default function App() {
       return;
     }
 
+    // Never fire Customer-facing order notifications on Admin / Shop / Rider portals
+    if (isAdminPortal || isShopPortal || isRiderPortal) {
+      prevOrderMetaRef.current = nextMap;
+      return;
+    }
+
     orders.forEach((order) => {
       const prev = prevOrderMetaRef.current[order.orderId];
       const curr = nextMap[order.orderId];
 
-      // New pending payment synced from another tab -> alert Admin immediately
+      // Customer opening QR Code (new pending_payment order) MUST NOT show any popup or notification on Customer screen
       if (!prev) {
-        if (curr.stage === 'pending_payment' && curr.approvalState === 'waiting') {
-          pushNotification({
-            groupKey: `checkout-pending-${order.orderId}`,
-            type: 'order_status',
-            title: {
-              th: `กำลังรอการอนุมัติชำระเงินจากคุณ #${order.orderId}`,
-              lo: `ກຳລັງລໍຖ້າການອະນຸມັດຊຳລະເງິນຈາກທ່ານ #${order.orderId}`,
-              en: `Awaiting Your Payment Approval #${order.orderId}`,
-              zh: `等待您的付款审批 #${order.orderId}`,
-            },
-            body: {
-              th: `${order.customerName} (${order.customerPhone}) ยอดโอน ₭${order.total.toLocaleString('en-US')} — กดอนุมัติหรือปฏิเสธในโหมดแอดมิน`,
-              lo: `${order.customerName} (${order.customerPhone}) ຍອດໂອນ ₭${order.total.toLocaleString('en-US')} — ກົດອະນຸມັດ ຫຼື ປະຕິເສດໃນໂໝດແອັດມິນ`,
-              en: `${order.customerName} (${order.customerPhone}) · ₭${order.total.toLocaleString('en-US')} — approve or reject in Admin Mode.`,
-              zh: `${order.customerName}（${order.customerPhone}）应付 ₭${order.total.toLocaleString('en-US')} — 请在后台批准或拒绝。`,
-            },
-            target: { kind: 'cart_tab', tab: 'payment', orderId: order.orderId },
-          });
-        }
         return;
-      }
-
-      // Customer re-requested verification or re-uploaded slip after rejection -> alert Admin again
-      if (
-        prev.approvalState === 'rejected' &&
-        curr.approvalState === 'waiting' &&
-        curr.stage === 'pending_payment'
-      ) {
-        pushNotification({
-          groupKey: `checkout-pending-${order.orderId}`,
-          type: 'order_status',
-          title: {
-            th: `กำลังรอการอนุมัติชำระเงินจากคุณอีกครั้ง #${order.orderId}`,
-            lo: `ກຳລັງລໍຖ້າການອະນຸມັດຊຳລະເງິນຈາກທ່ານອີກຄັ້ງ #${order.orderId}`,
-            en: `Payment Approval Re-Requested #${order.orderId}`,
-            zh: `客户已重新提交付款待您审批 #${order.orderId}`,
-          },
-          body: {
-            th: `${order.customerName} (${order.customerPhone}) ยอดโอน ₭${order.total.toLocaleString('en-US')} — กดอนุมัติหรือปฏิเสธในโหมดแอดมิน`,
-            lo: `${order.customerName} (${order.customerPhone}) ຍອດໂອນ ₭${order.total.toLocaleString('en-US')} — ກົດອະນຸມັດ ຫຼື ປະຕິເສດໃນໂໝດແອັດມິນ`,
-            en: `${order.customerName} (${order.customerPhone}) · ₭${order.total.toLocaleString('en-US')} — approve or reject in Admin Mode.`,
-            zh: `${order.customerName}（${order.customerPhone}）应付 ₭${order.total.toLocaleString('en-US')} — 请在后台批准或拒绝。`,
-          },
-          target: { kind: 'cart_tab', tab: 'payment', orderId: order.orderId },
-        });
       }
 
       // Admin clicked Reject -> immediately notify customer "Payment Not Received Yet"
@@ -3508,24 +3676,6 @@ export default function App() {
               openReceipt: true,
             },
           });
-        } else if (curr.stage === 'packing') {
-          pushNotification({
-            groupKey: `order-packing-${order.orderId}`,
-            type: 'order_status',
-            title: {
-              th: `กำลังแพ็คสินค้า #${order.orderId}`,
-              lo: `ກຳລັງແພັກສິນຄ້າ #${order.orderId}`,
-              en: `Packing Your Order #${order.orderId}`,
-              zh: `商品打包中 #${order.orderId}`,
-            },
-            body: {
-              th: `ร้านค้ากำลังเตรียมและแพ็คสินค้าของคุณ แตะเพื่อติดตามสถานะ`,
-              lo: `ຮ້ານຄ້າກຳລັງກຽມ ແລະ ແພັກສິນຄ້າຂອງທ່ານ ແຕະເພື່ອຕິດຕາມສະຖານະ`,
-              en: `The store is packing your items. Tap to check packing progress.`,
-              zh: `商家正在为您打包商品，点击查看最新状态。`,
-            },
-            target: { kind: 'cart_tab', tab: 'packing', orderId: order.orderId },
-          });
         } else if (curr.stage === 'shipping') {
           pushNotification({
             groupKey: `order-shipping-${order.orderId}`,
@@ -3566,12 +3716,30 @@ export default function App() {
             },
             target: { kind: 'cart_tab', tab: 'history', orderId: order.orderId },
           });
+        } else if (curr.stage === 'cancelled') {
+          pushNotification({
+            groupKey: `order-cancelled-${order.orderId}`,
+            type: 'order_cancelled',
+            title: {
+              th: `ยกเลิกคำสั่งซื้อ #${order.orderId}`,
+              lo: `ຍົກເລີກຄຳສັ່ງຊື້ #${order.orderId}`,
+              en: `Order Cancelled #${order.orderId}`,
+              zh: `订单已取消 #${order.orderId}`,
+            },
+            body: {
+              th: `คำสั่งซื้อของคุณถูกยกเลิกแล้ว แตะเพื่อดูรายละเอียด`,
+              lo: `ຄຳສັ່ງຊື້ຂອງທ່ານຖືກຍົກເລີກແລ້ວ ແຕະເພື່ອເບິ່ງລາຍລະອຽດ`,
+              en: `Your order has been cancelled. Tap to view details.`,
+              zh: `您的订单已取消，点击查看详情。`,
+            },
+            target: { kind: 'cart_tab', tab: 'history', orderId: order.orderId },
+          });
         }
       }
     });
 
     prevOrderMetaRef.current = nextMap;
-  }, [orders, pushNotification]);
+  }, [isAdminPortal, isRiderPortal, isShopPortal, orders, pushNotification]);
 
   // 3) DAILY PROMOTION NOTIFICATION (Once per calendar day when logged in)
   useEffect(() => {
@@ -3783,18 +3951,6 @@ export default function App() {
             approveNotif
           ).catch(() => {});
         }
-        void notifyOrderStatusChangedWebhook({
-          eventType: 'payment_approved',
-          orderId: updatedOrder.orderId,
-          customerName: updatedOrder.customerName,
-          customerId: updatedOrder.customerId,
-          customerPhone: updatedOrder.customerPhone,
-          itemsSummary: updatedOrder.itemsSummary,
-          total: updatedOrder.total,
-          statusLabelLao: 'ຊຳລະເງິນສຳເລັດ · ກຳລັງກຽມອໍເດີ້',
-          shippingBranch: updatedOrder.shippingBranch,
-          paymentMethodLabel: updatedOrder.paymentMethodLabel,
-        });
 
         // Ensure approved order using a voucher is recorded in voucher tracking
         if (updatedOrder.voucherCodeUsed) {
@@ -3848,31 +4004,10 @@ export default function App() {
           // ignore sheet sync error
         });
       }
-      const targetEmail =
-        workspaceConfig.notifyEmail?.trim() ||
-        googleUser?.email ||
-        DEFAULT_NOTIFY_EMAIL;
-      if (token && targetEmail && updatedOrder) {
-        sendOrderGmailAlert(
-          token,
-          targetEmail,
-          updatedOrder,
-          'payment_approved'
-        ).catch(() => {
-          // ignore background gmail error
-        });
-      }
-
-      showToast(
-        (ADMIN_I18N[language] || ADMIN_I18N.lo).toastPaymentConfirmed(orderId)
-      );
     },
     [
       broadcastLiveUpdate,
-      googleUser?.email,
       language,
-      showToast,
-      workspaceConfig.notifyEmail,
       workspaceConfig.spreadsheetId,
     ]
   );
@@ -3956,24 +4091,9 @@ export default function App() {
             rejectNotif
           ).catch(() => {});
         }
-        void notifyOrderStatusChangedWebhook({
-          eventType: 'payment_rejected',
-          orderId: updatedOrder.orderId,
-          customerName: updatedOrder.customerName,
-          customerId: updatedOrder.customerId,
-          customerPhone: updatedOrder.customerPhone,
-          itemsSummary: updatedOrder.itemsSummary,
-          total: updatedOrder.total,
-          statusLabelLao: 'ປະຕິເສດການຊຳລະເງິນ (ລໍຖ້າລູກຄ້າກວດສອບໃໝ່)',
-          shippingBranch: updatedOrder.shippingBranch,
-          paymentMethodLabel: updatedOrder.paymentMethodLabel,
-        });
       }
-      showToast(
-        (ADMIN_I18N[language] || ADMIN_I18N.lo).toastPaymentRejected(orderId)
-      );
     },
-    [broadcastLiveUpdate, language, showToast]
+    [broadcastLiveUpdate, language]
   );
 
   const handleReRequestPaymentApproval = useCallback(
@@ -4253,29 +4373,6 @@ export default function App() {
       if (firebaseUserRef.current) {
         saveOrderToCloud(firebaseUserRef.current.uid, updatedOrder).catch(() => {});
       }
-      const stageStatusLabelLao: Record<
-        'paid' | 'packing' | 'shipping' | 'delivered' | 'cancelled',
-        string
-      > = {
-        paid: 'ຊຳລະເງິນສຳເລັດ · ຮ້ານຄ້າຮັບອໍເດີ້ແລ້ວ',
-        packing: 'ກຳລັງແພັກສິນຄ້າ',
-        shipping: 'ກຳລັງຈັດສົ່ງສິນຄ້າ',
-        delivered: 'ສົ່ງສິນຄ້າສຳເລັດແລ້ວ',
-        cancelled: 'ຍົກເລີກອໍເດີ້ແລ້ວ',
-      };
-      void notifyOrderStatusChangedWebhook({
-        eventType: 'order_stage_updated',
-        orderId: updatedOrder.orderId,
-        customerName: updatedOrder.customerName,
-        customerId: updatedOrder.customerId,
-        customerPhone: updatedOrder.customerPhone,
-        itemsSummary: updatedOrder.itemsSummary,
-        total: updatedOrder.total,
-        statusLabelLao: stageStatusLabelLao[stage],
-        shippingBranch: updatedOrder.shippingBranch,
-        paymentMethodLabel: updatedOrder.paymentMethodLabel,
-        note: cancelReasonClean || note,
-      });
 
       // Trigger automatic text-only Lao shipping notification from 02097315462 to customer's registered phone
       // once payment is approved, shipping bill is uploaded, and status is updated to "shipping"
@@ -4294,15 +4391,6 @@ export default function App() {
         }).then((res) => {
           if (!res) return;
           setShippingNotifyByOrder((prev) => ({ ...prev, [orderId]: res }));
-          if (res.sentAutomatically) {
-            showToast(
-              `ສົ່ງຂໍ້ຄວາມແຈ້ງເຕືອນຈັດສົ່ງຫາເບີ ${res.recipientPhone} ອັດຕະໂນມັດແລ້ວ (${res.sentVia})`
-            );
-          } else if (res.whatsappUrl) {
-            showToast(
-              `ອັບເດດເປັນກຳລັງຈັດສົ່ງແລ້ວ — ກົດປຸ່ມສົ່ງ WhatsApp ຫາເບີ ${res.recipientPhone} ໄດ້ເລີຍ`
-            );
-          }
         });
       }
 
@@ -4450,29 +4538,34 @@ export default function App() {
         target: { kind: 'cart_tab', tab: meta.tab, orderId },
       };
 
-      const matchedCustomerForPush = registeredCustomersRef.current.find(
-        (c) => c.customerId === updatedOrder.customerId
-      );
-      void adminUpdateCustomerOnServer(updatedOrder.customerId, {
-        notification: cloudNotif,
-      }).catch(() => {});
-      void pushToCustomerPhone({
-        customerId: updatedOrder.customerId,
-        phone: matchedCustomerForPush?.phone || updatedOrder.customerPhone,
-        title: meta.title.lo,
-        body: meta.body.lo,
-        url: '/',
-        tag: `order-${orderId}-${stage === 'paid' || stage === 'packing' ? 'approved' : stage}`,
-      });
+      const shouldNotifyCustomerStage = stage !== 'packing';
+      if (shouldNotifyCustomerStage) {
+        const matchedCustomerForPush = registeredCustomersRef.current.find(
+          (c) => c.customerId === updatedOrder.customerId
+        );
+        void adminUpdateCustomerOnServer(updatedOrder.customerId, {
+          notification: cloudNotif,
+        }).catch(() => {});
+        void pushToCustomerPhone({
+          customerId: updatedOrder.customerId,
+          phone: matchedCustomerForPush?.phone || updatedOrder.customerPhone,
+          title: meta.title.lo,
+          body: meta.body.lo,
+          url: '/',
+          tag: `order-${orderId}-${stage === 'paid' ? 'approved' : stage}`,
+        });
+      }
 
       if (isAppAdminUser(firebaseUserRef.current)) {
         saveOrderToCloud(firebaseUserRef.current!.uid, updatedOrder)
           .then((ownerUid) => {
-            void pushNotificationToCustomerCloud(
-              ownerUid || undefined,
-              updatedOrder.customerId,
-              cloudNotif
-            );
+            if (shouldNotifyCustomerStage) {
+              void pushNotificationToCustomerCloud(
+                ownerUid || undefined,
+                updatedOrder.customerId,
+                cloudNotif
+              );
+            }
           })
           .catch(() => {});
       }
@@ -4486,42 +4579,11 @@ export default function App() {
           trackingByStage[stage]
         ).catch(() => {});
       }
-
-      const stageToastMap =
-        language === 'th'
-          ? {
-              paid: 'ชำระเงินสำเร็จ',
-              packing: 'กำลังแพ็กสินค้า',
-              shipping: 'อยู่ระหว่างการจัดส่ง',
-              delivered: 'จัดส่งสำเร็จ',
-              cancelled: 'ยกเลิกแล้ว',
-            }
-          : {
-              paid: 'ຊຳລະເງິນສຳເລັດ',
-              packing: 'ກຳລັງແພັກສິນຄ້າ',
-              shipping: 'ຢູ່ລະຫວ່າງການຈັດສົ່ງ',
-              delivered: 'ຈັດສົ່ງສຳເລັດ',
-              cancelled: 'ຍົກເລີກແລ້ວ',
-            };
-      showToast(
-        shouldRefundCancelToCredit
-          ? language === 'th'
-            ? `ยกเลิกออเดอร์ #${orderId} และคืนค่าสินค้า ₭${fmtCancelRefund} เข้ายอดสะสมลูกค้าแล้ว`
-            : `ຍົກເລີກອໍເດີ້ #${orderId} ແລະ ຄືນຄ່າສິນຄ້າ ₭${fmtCancelRefund} ເຂົ້າຍອດສະສົມລູກຄ້າແລ້ວ`
-          : isRestoringCancelledToDelivered && clawbackCreditAmount > 0
-          ? language === 'th'
-            ? `เปลี่ยน #${orderId} กลับเป็นจัดส่งสำเร็จ และหักคืน ₭${fmtClawback} จากยอดสะสมลูกค้าแล้ว`
-            : `ປ່ຽນ #${orderId} ກັບເປັນຈັດສົ່ງສຳເລັດ ແລະ ຫັກຄືນ ₭${fmtClawback} ຈາກຍອດສະສົມລູກຄ້າແລ້ວ`
-          : language === 'th'
-          ? `ยืนยันอัปเดตออเดอร์ #${orderId} เป็น "${stageToastMap[stage]}" เรียบร้อยแล้ว`
-          : `ຢືນຢັນອັບເດດອໍເດີ້ #${orderId} ເປັນ "${stageToastMap[stage]}" ຮຽບຮ້ອຍແລ້ວ`
-      );
+      // Note: Do NOT pop up self-notification toast on Admin screen when Admin updates order stage
     },
     [
       adminSession,
       broadcastLiveUpdate,
-      language,
-      showToast,
       syncProfileMutation,
       workspaceConfig.spreadsheetId,
     ]
@@ -4691,27 +4753,52 @@ export default function App() {
         );
       }
 
-      pushNotification({
-        groupKey: `order-outofstock-refund-${orderId}`,
-        type: 'order_cancelled',
-        title: {
-          th: `สินค้าหมด · คืนเงินเข้ายอดสะสม #${orderId}`,
-          lo: `ສິນຄ້າໝົດ · ຄືນເງິນເຂົ້າຍອດສະສົມ #${orderId}`,
-          en: `Out of Stock · Refunded to Store Credit #${orderId}`,
-          zh: `商品缺货 · 已退至账户积分余额 #${orderId}`,
-        },
-        body: {
-          th: 'ยอดที่คืนเงินในระบบนี้จะทำการใช้ในยอดคำสั่งซื้อครั้งต่อไป ไม่สามารถถอนออกได้',
-          lo: 'ຍອດທີ່ຄືນເງິນໃນລະບົບນີ້ຈະທຳການໃຊ້ໃນຍອດຄຳສັ່ງຊື້ຄັ້ງຕໍ່ໄປ ບໍ່ສາມາດຖອນອອກໄດ້',
-          en: 'Refunded balance has been credited to your Store Credit for future orders (non-withdrawable).',
-          zh: '退款已退回至您的系统余额，仅限下次下单抵扣，不可提现。',
-        },
-        target: { kind: 'cart_tab', tab: 'history', orderId },
+      const refundNotifTitle = {
+        th: `สินค้าหมด · คืนเงินเข้ายอดสะสม #${orderId}`,
+        lo: `ສິນຄ້າໝົດ · ຄືນເງິນເຂົ້າຍອດສະສົມ #${orderId}`,
+        en: `Out of Stock · Refunded to Store Credit #${orderId}`,
+        zh: `商品缺货 · 已退至账户积分余额 #${orderId}`,
+      };
+      const refundNotifBody = {
+        th: 'ยอดที่คืนเงินในระบบนี้จะทำการใช้ในยอดคำสั่งซื้อครั้งต่อไป ไม่สามารถถอนออกได้',
+        lo: 'ຍອດທີ່ຄືນເງິນໃນລະບົບນີ້ຈະທຳການໃຊ້ໃນຍອດຄຳສັ່ງຊື້ຄັ້ງຕໍ່ໄປ ບໍ່ສາມາດຖອນອອກໄດ້',
+        en: 'Refunded balance has been credited to your Store Credit for future orders (non-withdrawable).',
+        zh: '退款已退回至您的系统余额，仅限下次下单抵扣，不可提现。',
+      };
+      const matchedCustomerForRefund = registeredCustomersRef.current.find(
+        (c) => c.customerId === updatedOrder.customerId
+      );
+      void pushToCustomerPhone({
+        customerId: updatedOrder.customerId,
+        phone: matchedCustomerForRefund?.phone || updatedOrder.customerPhone,
+        title: refundNotifTitle.lo,
+        body: refundNotifBody.lo,
+        url: '/',
+        tag: `order-${orderId}-cancelled`,
       });
-
-      showToast(`ຄືນເງິນເຂົ້າຍອດສະສົມສຳລັບ #${orderId} ຮຽບຮ້ອຍແລ້ວ`);
+      if (isAppAdminUser(firebaseUserRef.current)) {
+        const nowMs = Date.now();
+        void pushNotificationToCustomerCloud(undefined, updatedOrder.customerId, {
+          id: `order-outofstock-refund-${orderId}-${nowMs}`,
+          groupKey: `order-outofstock-refund-${orderId}`,
+          type: 'order_cancelled',
+          title: refundNotifTitle,
+          body: refundNotifBody,
+          count: 1,
+          unreadCount: 1,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+          timeLabel: new Date(nowMs).toLocaleTimeString('lo-LA', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          read: false,
+          target: { kind: 'cart_tab', tab: 'history', orderId },
+        }).catch(() => {});
+      }
+      // Note: Do NOT pop up self-notification/toast on Admin screen when Admin updates order status
     },
-    [broadcastLiveUpdate, pushNotification, showToast, syncProfileMutation]
+    [broadcastLiveUpdate, syncProfileMutation]
   );
 
   const handleUploadShippingBill = useCallback(
@@ -4750,28 +4837,9 @@ export default function App() {
           setShippingNotifyByOrder((prev) => ({ ...prev, [orderId]: res }));
         });
       }
-
-      pushNotification({
-        groupKey: `shipping-bill-${orderId}`,
-        type: 'order_status',
-        title: {
-          th: `อัปโหลดบิลขนส่งแล้ว #${orderId}`,
-          lo: `ອັບໂຫຼດບິນຂົນສົ່ງແລ້ວ #${orderId}`,
-          en: `Shipping Bill Uploaded #${orderId}`,
-          zh: `物流运单已上传 #${orderId}`,
-        },
-        body: {
-          th: 'ทางร้านแนบรูปภาพบิลขนส่งแล้ว แตะเพื่อดูบิลจากทางร้านและบิลขนส่ง',
-          lo: 'ທາງຮ້ານແນບຮູບພາບບິນຂົນສົ່ງແລ້ວ ແຕະເພື່ອເບິ່ງບິນຈາກທາງຮ້ານ ແລະ ບິນຂົນສົ່ງ',
-          en: 'Shipping carrier bill photo is now available. Tap to view your receipt.',
-          zh: '商家已上传物流单照片，点击即可查看店铺与物流双单据。',
-        },
-        target: { kind: 'cart_tab', tab: 'shipping', orderId, openReceipt: true },
-      });
-
-      showToast(`ອັບໂຫຼດບິນຂົນສົ່ງສຳລັບ #${orderId} ແລະ ແຈ້ງເຕືອນລູກຄ້າແລ້ວ`);
+      // Note: Do NOT pop up self-notification/toast on Admin screen when Admin uploads shipping bill
     },
-    [broadcastLiveUpdate, pushNotification, showToast]
+    [broadcastLiveUpdate]
   );
 
   const handleClearAllOrders = useCallback(async () => {
@@ -4951,18 +5019,35 @@ export default function App() {
         ).catch(() => {});
       }
 
-      void notifyKycStatusChangedWebhook({
-        status: 'approved',
+      void pushToCustomerPhone({
         customerId,
-        customerName: approvedFullName,
         phone: targetCustomer.phone,
+        title: approveNotification.title.lo,
+        body: approveNotification.body.lo,
+        url: '/',
+        tag: `kyc-${customerId}-approved`,
       });
 
-      showToast(
-        `ອະນຸມັດການຢືນຢັນຕົວຕົນ (KYC) ຂອງ ${customerId} ແລະ ສົ່ງແຈ້ງເຕືອນລູກຄ້າແລ້ວ`
-      );
+      const customerEmailForKyc = (
+        (targetCustomer as unknown as { email?: string }).email || ''
+      )
+        .trim()
+        .toLowerCase();
+      if (
+        customerEmailForKyc &&
+        !customerEmailForKyc.endsWith('@member.minishop.app')
+      ) {
+        void notifyCustomerApprovalEmail({
+          recipientEmail: customerEmailForKyc,
+          applicantType: 'kyc',
+          customerName: approvedFullName,
+          customerId,
+          customerPhone: targetCustomer.phone,
+          portalUrl: 'https://www.minishoplaos.net',
+        });
+      }
     },
-    [broadcastLiveUpdate, showToast]
+    [broadcastLiveUpdate]
   );
 
   const handleRejectCustomerKyc = useCallback(
@@ -5038,19 +5123,16 @@ export default function App() {
         ).catch(() => {});
       }
 
-      void notifyKycStatusChangedWebhook({
-        status: 'rejected',
+      void pushToCustomerPhone({
         customerId,
-        customerName: targetCustomer.kyc.fullName || targetCustomer.fullName,
         phone: targetCustomer.phone,
-        reason: cleanReason,
+        title: rejectNotification.title.lo,
+        body: rejectNotification.body.lo,
+        url: '/',
+        tag: `kyc-${customerId}-rejected`,
       });
-
-      showToast(
-        `ປະຕິເສດ KYC ຂອງ ${customerId} ແລະ ສົ່ງເຫດຜົນເຂົ້າກ່ອງແຈ້ງເຕືອນລູກຄ້າແລ້ວ`
-      );
     },
-    [broadcastLiveUpdate, showToast]
+    [broadcastLiveUpdate]
   );
 
   const handleSaveProductEdit = useCallback(
@@ -5369,37 +5451,81 @@ export default function App() {
 
       if (updatedOrder) {
         void syncAdminOrderToServer(updatedOrder);
-        if (isAppAdminUser(firebaseUserRef.current)) {
-          saveOrderToCloud(firebaseUserRef.current!.uid, updatedOrder).catch(() => {});
-        }
-      }
-
-      if (outcome === 'cancelled') {
-        pushNotification({
-          groupKey: `order-cancelled-admin-${orderId}`,
-          type: 'order_cancelled',
-          title: {
-            th: `ออเดอร์ #${orderId} ถูกยกเลิกโดยแอดมิน`,
-            lo: `ອໍເດີ້ #${orderId} ຖືກຍົກເລີກໂດຍແອັດມິນ`,
-            en: `Order #${orderId} Cancelled by Admin`,
-            zh: `订单 #${orderId} 已被管理员取消`,
-          },
-          body: {
-            th: note
-              ? `สถานะถูกแก้ไขเป็นยกเลิกย้อนหลัง (${note})`
-              : `สถานะคำสั่งซื้อถูกแก้ไขเป็นยกเลิกเรียบร้อยแล้ว`,
-            lo: note
-              ? `ສະຖານະຖືກແກ້ໄຂເປັນຍົກເລີກຍ້ອນຫຼັງ (${note})`
-              : `ສະຖານະຄຳສັ່ງຊື້ຖືກແກ້ໄຂເປັນຍົກເລີກແລ້ວ`,
-            en: note
-              ? `Order status updated to cancelled (${note}).`
-              : `Order status has been updated to cancelled.`,
-            zh: note
-              ? `订单状态已更正为已取消（${note}）。`
-              : `订单状态已更正为已取消。`,
-          },
-          target: { kind: 'cart_tab', tab: 'history', orderId },
+        const outcomeTitle =
+          outcome === 'completed'
+            ? {
+                th: `จัดส่งสำเร็จแล้ว #${orderId}`,
+                lo: `ຈັດສົ່ງສຳເລັດແລ້ວ #${orderId}`,
+                en: `Order Delivered #${orderId}`,
+                zh: `订单已送达 #${orderId}`,
+              }
+            : {
+                th: `ออเดอร์ #${orderId} ถูกยกเลิกโดยแอดมิน`,
+                lo: `ອໍເດີ້ #${orderId} ຖືກຍົກເລີກໂດຍແອັດມິນ`,
+                en: `Order #${orderId} Cancelled by Admin`,
+                zh: `订单 #${orderId} 已被管理员取消`,
+              };
+        const outcomeBody =
+          outcome === 'completed'
+            ? {
+                th: 'สินค้าจัดส่งถึงมือลูกค้าเรียบร้อยแล้ว แตะเพื่อดูประวัติการสั่งซื้อและรีวิวสินค้า',
+                lo: 'ສິນຄ້າຈັດສົ່ງເຖິງມືລູກຄ້າຮຽບຮ້ອຍແລ້ວ ແຕະເພື່ອເບິ່ງປະຫວັດ ແລະ ຣີວິວສິນຄ້າ',
+                en: 'Your order has been delivered. Tap to view order history and leave a review.',
+                zh: '您的订单已送达，点击查看历史订单并评价。',
+              }
+            : {
+                th: note
+                  ? `สถานะถูกแก้ไขเป็นยกเลิก (${note})`
+                  : `สถานะคำสั่งซื้อถูกแก้ไขเป็นยกเลิกเรียบร้อยแล้ว`,
+                lo: note
+                  ? `ສະຖານະຖືກແກ້ໄຂເປັນຍົກເລີກ (${note})`
+                  : `ສະຖານະຄຳສັ່ງຊື້ຖືກແກ້ໄຂເປັນຍົກເລີກແລ້ວ`,
+                en: note
+                  ? `Order status updated to cancelled (${note}).`
+                  : `Order status has been updated to cancelled.`,
+                zh: note
+                  ? `订单状态已更正为已取消（${note}）。`
+                  : `订单状态已更正为已取消。`,
+              };
+        const matchedCustomerForOutcome = registeredCustomersRef.current.find(
+          (c) => c.customerId === updatedOrder.customerId
+        );
+        void pushToCustomerPhone({
+          customerId: updatedOrder.customerId,
+          phone: matchedCustomerForOutcome?.phone || updatedOrder.customerPhone,
+          title: outcomeTitle.lo,
+          body: outcomeBody.lo,
+          url: '/',
+          tag: `order-${orderId}-${outcome === 'completed' ? 'delivered' : 'cancelled'}`,
         });
+        if (isAppAdminUser(firebaseUserRef.current)) {
+          saveOrderToCloud(firebaseUserRef.current!.uid, updatedOrder)
+            .then((ownerUid) => {
+              const nowMs = Date.now();
+              void pushNotificationToCustomerCloud(
+                ownerUid || undefined,
+                updatedOrder.customerId,
+                {
+                  id: `order-outcome-${outcome}-${orderId}-${nowMs}`,
+                  groupKey: `order-outcome-${outcome}-${orderId}`,
+                  type: outcome === 'completed' ? 'order_status' : 'order_cancelled',
+                  title: outcomeTitle,
+                  body: outcomeBody,
+                  count: 1,
+                  unreadCount: 1,
+                  createdAt: nowMs,
+                  updatedAt: nowMs,
+                  timeLabel: new Date(nowMs).toLocaleTimeString('lo-LA', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  read: false,
+                  target: { kind: 'cart_tab', tab: 'history', orderId },
+                }
+              );
+            })
+            .catch(() => {});
+        }
       }
 
       const token = getAccessToken();
@@ -5413,15 +5539,9 @@ export default function App() {
           // ignore sheet sync error
         });
       }
-
-      const adminT = ADMIN_I18N[language] || ADMIN_I18N.lo;
-      showToast(
-        outcome === 'completed'
-          ? adminT.toastOrderCompleted(orderId)
-          : adminT.toastOrderCancelled(orderId)
-      );
+      // Note: Do NOT pop up self-notification/toast on Admin screen when Admin updates order outcome
     },
-    [language, pushNotification, showToast, workspaceConfig.spreadsheetId]
+    [language, workspaceConfig.spreadsheetId]
   );
 
   const handleResetCustomerPassword = useCallback(
@@ -7965,41 +8085,11 @@ export default function App() {
         target: { kind: 'cart_tab', tab: 'payment', orderId },
       });
 
-      const token = getAccessToken();
-      const targetEmail =
-        workspaceConfig.notifyEmail?.trim() ||
-        googleUser?.email ||
-        DEFAULT_NOTIFY_EMAIL;
-      if (token && targetEmail) {
-        sendOrderGmailAlert(
-          token,
-          targetEmail,
-          updatedSlipOrder,
-          'slip_submitted'
-        )
-          .then(() => {
-            setOrders((prev) =>
-              prev.map((o) =>
-                o.orderId === orderId ? { ...o, gmailAlertSent: true } : o
-              )
-            );
-          })
-          .catch(() => {
-            // ignore background gmail error
-          });
-      }
-
       showToast(
         `ສົ່ງຫຼັກຖານໂອນເງິນ #${orderId} ແລ້ວ · ລໍຖ້າແອັດມິນກວດສອບຍອດເງິນ`
       );
     },
-    [
-      googleUser?.email,
-      orders,
-      pushNotification,
-      showToast,
-      workspaceConfig.notifyEmail,
-    ]
+    [orders, pushNotification, showToast]
   );
 
   const handleCancelExpiredOrder = useCallback(
@@ -9034,30 +9124,6 @@ export default function App() {
           setCartHubTab('payment');
         }
         setPendingConfirm(null);
-
-        // Automatic real-time Gmail alert if Google Workspace OAuth session is active
-        const targetNotifyEmail =
-          workspaceConfig.notifyEmail?.trim() ||
-          googleUser?.email ||
-          DEFAULT_NOTIFY_EMAIL;
-        if (token && targetNotifyEmail) {
-          sendOrderGmailAlert(
-            token,
-            targetNotifyEmail,
-            newOrder,
-            'checkout_pending'
-          )
-            .then(() => {
-              setOrders((prev) =>
-                prev.map((o) =>
-                  o.orderId === orderId ? { ...o, gmailAlertSent: true } : o
-                )
-              );
-            })
-            .catch(() => {
-              // ignore background gmail alert error so checkout stays instant
-            });
-        }
         return;
       }
 
@@ -9501,6 +9567,8 @@ export default function App() {
               onRejectShopApplication={handleAdminRejectShopApplication}
               onApproveShopApplication={handleAdminApproveShopApplication}
               onAdminFullShopOwnerCreated={handleAdminFullShopOwnerCreated}
+              pendingRiders={adminRiders.filter((r) => r.status === 'pending_approval')}
+              onApproveRider={handleApprovePendingRider}
               onAdminSetOrderOutcome={handleAdminSetOrderOutcome}
               onMarkOrderOutOfStockRefund={handleMarkOrderOutOfStockRefund}
               onUploadShippingBill={handleUploadShippingBill}

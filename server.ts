@@ -7425,6 +7425,58 @@ export function createApiApp(): express.Express {
     broadcastRealtimeEvent('shop_applications_updated', { applicationId: id });
     broadcastRealtimeEvent('storefront_updated');
     broadcastRealtimeEvent('managed_admins_updated');
+
+    // Deliver approval result directly to Customer's phone (Web Push) + Customer's Gmail (NEVER Admin Gmail)
+    void sendPushToCustomerDevices({
+      customerId: existing.customerId,
+      phone: phoneNormalized,
+      title: `✅ ອະນຸມັດເປີດ${shopTypeLabel}ສຳເລັດແລ້ວ!`,
+      body: approvedBody,
+      url: '/shop',
+      tag: `shop-app-approved-${existing.id}`,
+    }).catch(() => undefined);
+
+    const applicantEmail = sanitizeShortString(existing.email, 160).toLowerCase();
+    if (
+      applicantEmail &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(applicantEmail) &&
+      applicantEmail !== OWNER_ADMIN_EMAIL.toLowerCase()
+    ) {
+      const webhookUrl =
+        getCleanEnv('GMAIL_WEBHOOK_URL') ||
+        'https://script.google.com/macros/s/AKfycby9yFBt07NP26lX7_iEKKSkNHfHPqx_HYCZsT9Qdu3LPPsvXP7oRRHPS5ibogH0-m09uA/exec';
+      const shopPortalLink = `${resolveShopPortalBaseUrl(req)}/`;
+      const emailMessage = [
+        `ຍິນດີດ້ວຍ ${existing.ownerFullName}!`,
+        `${shopTypeLabel} "${existing.storeName}" ຂອງທ່ານໄດ້ຮັບການອະນຸມັດຈາກແອັດມິນ Mini Shop ຮຽບຮ້ອຍແລ້ວ`,
+        `ລະຫັດຮ້ານ (Shop ID): ${requestedShopCode}`,
+        `ເບີໂທເຂົ້າລະບົບ: ${phoneNormalized}`,
+        `ລິ້ງເຂົ້າລະບົບຫຼັງບ້ານຮ້ານຄ້າ: ${shopPortalLink}`,
+        `ເວລາອະນຸມັດ: ${nowStr}`,
+      ].join('\n');
+      void fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          to: applicantEmail,
+          recipient: applicantEmail,
+          recipientEmail: applicantEmail,
+          email: applicantEmail,
+          targetEmail: applicantEmail,
+          recipientRole: 'customer',
+          eventType: 'customer_approval_email',
+          subject: `✅ [Mini Shop] ອະນຸມັດເປີດ${shopTypeLabel} "${existing.storeName}" ສຳເລັດແລ້ວ`,
+          message: emailMessage,
+          customerId: existing.customerId,
+          customerName: existing.ownerFullName,
+          customerPhone: phoneNormalized,
+          storeName: existing.storeName,
+          shopCode: requestedShopCode,
+        }),
+        redirect: 'follow',
+      }).catch(() => undefined);
+    }
+
     res.json({
       ok: true,
       application: existing,
@@ -9223,305 +9275,67 @@ export function createApiApp(): express.Express {
 
     const tasks: Array<Promise<boolean>> = [];
 
-    // A) Dedicated Store Owner Email Notifications (Order/QR Payment ONLY — NEVER send chat notifications to registered store owner accounts)
-    const shopBaseUrl = resolveShopPortalBaseUrl(req);
-    for (const ownerTarget of isStoreChatEvent ? [] : resolvedStoreOwners) {
-      let ownerApproveUrl: string | undefined;
-      let ownerRejectUrl: string | undefined;
-      if (isPaymentEvent && Boolean(orderId)) {
-        const ownerApproveToken = signEmailActionToken({
-          action: 'approve',
-          entityType: 'order',
-          orderId: targetEntityId,
-          tab: 'orders',
-          recipientRole: 'shop_owner',
-          storeId: ownerTarget.storeId,
-          storeName: ownerTarget.storeName,
-          shopCode: ownerTarget.shopCode,
-          shopType: ownerTarget.shopType,
-          accountId: ownerTarget.accountId,
-          ownerDisplayName: ownerTarget.ownerDisplayName,
-          ownerPhone: ownerTarget.ownerPhone,
-          iat: now,
-          exp: now + EMAIL_ACTION_TTL_MS,
-        });
-        const ownerRejectToken = signEmailActionToken({
-          action: 'reject',
-          entityType: 'order',
-          orderId: targetEntityId,
-          tab: 'orders',
-          recipientRole: 'shop_owner',
-          storeId: ownerTarget.storeId,
-          storeName: ownerTarget.storeName,
-          shopCode: ownerTarget.shopCode,
-          shopType: ownerTarget.shopType,
-          accountId: ownerTarget.accountId,
-          ownerDisplayName: ownerTarget.ownerDisplayName,
-          ownerPhone: ownerTarget.ownerPhone,
-          iat: now,
-          exp: now + EMAIL_ACTION_TTL_MS,
-        });
-        ownerApproveUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerApproveToken)}`;
-        ownerRejectUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerRejectToken)}`;
-      }
+    const bodyRecipientRole = sanitizeShortString(
+      (body as { recipientRole?: unknown }).recipientRole,
+      32
+    );
+    const bodyRecipientEmail = sanitizeShortString(
+      (body as { recipientEmail?: unknown }).recipientEmail,
+      160
+    ).toLowerCase();
 
-      const ownerViewToken = signEmailActionToken({
-        action: 'view',
-        entityType: isStoreChatEvent ? 'store_chat' : 'order',
-        orderId: targetEntityId,
-        tab: isStoreChatEvent ? 'chats' : 'orders',
-        recipientRole: 'shop_owner',
-        storeId: ownerTarget.storeId,
-        storeName: ownerTarget.storeName,
-        shopCode: ownerTarget.shopCode,
-        shopType: ownerTarget.shopType,
-        accountId: ownerTarget.accountId,
-        ownerDisplayName: ownerTarget.ownerDisplayName,
-        ownerPhone: ownerTarget.ownerPhone,
-        iat: now,
-        exp: now + EMAIL_ACTION_TTL_MS,
-      });
-      const ownerViewUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerViewToken)}`;
-
-      const ownerSubject = isStoreChatEvent
-        ? `💬 [${ownerTarget.storeName}] ລູກຄ້າແຊັດຫາຮ້ານຂອງທ່ານ — ${customerName || 'ລູກຄ້າ'}`
-        : `💳 [${ownerTarget.storeName}] ມີອໍເດີ້ໃໝ່ #${targetEntityId}${
-            numericTotal !== null ? ` · ₭${numericTotal.toLocaleString('en-US')}` : ''
-          }`;
-
-      const ownerPlain = [
-        cleanMessage,
-        '',
-        ...(ownerApproveUrl ? [`✅ ອະນຸມັດທັນທີ: ${ownerApproveUrl}`] : []),
-        ...(ownerRejectUrl ? [`❌ ປະຕິເສດທັນທີ: ${ownerRejectUrl}`] : []),
-        isStoreChatEvent
-          ? `💬 ເຂົ້າສູ່ເວັບໄຊຕອບແຊັດລູກຄ້າ: ${ownerViewUrl}`
-          : `🔎 ເຂົ້າສູ່ເວັບໄຊເບິ່ງລາຍລະອຽດ: ${ownerViewUrl}`,
-      ].join('\n');
-
-      const ownerHtml = buildAdminActionEmailHtml({
-        subject: ownerSubject,
-        eventType,
-        orderId: targetEntityId,
-        customerName,
-        customerId,
-        customerPhone,
-        itemsSummary,
-        shippingBranch,
-        paymentMethodLabel,
-        paymentAccountUsed,
-        storeName: ownerTarget.storeName,
-        total: numericTotal,
-        paymentStatus: paymentStatus || 'ລໍຖ້າກວດສອບການຊຳລະເງິນ',
-        timestamp,
-        plainMessage: cleanMessage,
-        approveUrl: ownerApproveUrl,
-        rejectUrl: ownerRejectUrl,
-        viewUrl: ownerViewUrl,
-        isStoreOwnerRecipient: true,
-      });
-
-      const ownerPayload: Record<string, unknown> = {
-        to: ownerTarget.email,
-        recipient: ownerTarget.email,
-        recipientEmail: ownerTarget.email,
-        email: ownerTarget.email,
-        targetEmail: ownerTarget.email,
-        storeOwnerEmail: ownerTarget.email,
-        recipientRole: 'shop_owner',
-        storeId: ownerTarget.storeId,
-        storeName: ownerTarget.storeName,
-        subject: ownerSubject,
-        message: ownerPlain,
-        htmlBody: ownerHtml,
-        viewUrl: ownerViewUrl,
-        eventType,
-        orderId: targetEntityId,
-        customerId,
-        customerName,
-        customerPhone,
-        itemsSummary,
-        shippingBranch,
-        paymentStatus,
-        timestamp,
-      };
-      if (ownerApproveUrl) ownerPayload.approveUrl = ownerApproveUrl;
-      if (ownerRejectUrl) ownerPayload.rejectUrl = ownerRejectUrl;
-      if (numericTotal !== null) ownerPayload.total = numericTotal;
-
-      tasks.push(postToGmailWebhook(ownerPayload));
-    }
-
-    // B) Primary Super Admin Email Notification (always for Admin events & single chat-open alert)
-    const shouldNotifySuperAdmin = true;
-    const adminBaseUrl = resolveAdminPortalBaseUrl(req);
-
-    let plainWithLinks = cleanMessage;
-    if (shouldNotifySuperAdmin) {
-      const shouldIncludeActionButtons =
-        (isPaymentEvent && Boolean(orderId)) ||
-        isShopAppEvent ||
-        isKycEvent ||
-        isSupportEvent;
-
-      let approveUrl: string | undefined;
-      let rejectUrl: string | undefined;
-      if (shouldIncludeActionButtons) {
-        const approveToken = signEmailActionToken({
-          action: 'approve',
-          entityType,
-          orderId: targetEntityId,
-          tab: targetTab,
-          recipientRole: 'super_admin',
-          iat: now,
-          exp: now + EMAIL_ACTION_TTL_MS,
-        });
-        const rejectToken = signEmailActionToken({
-          action: 'reject',
-          entityType,
-          orderId: targetEntityId,
-          tab: targetTab,
-          recipientRole: 'super_admin',
-          iat: now,
-          exp: now + EMAIL_ACTION_TTL_MS,
-        });
-        approveUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(approveToken)}`;
-        rejectUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(rejectToken)}`;
-      }
-
-      let viewUrl: string | undefined;
-      if (!isPaymentEvent) {
-        const viewToken = signEmailActionToken({
-          action: 'view',
-          entityType,
-          orderId: targetEntityId,
-          tab: targetTab,
-          recipientRole: 'super_admin',
-          iat: now,
-          exp: now + EMAIL_ACTION_TTL_MS,
-        });
-        viewUrl = `${adminBaseUrl}/api/admin/email-action?token=${encodeURIComponent(viewToken)}`;
-      }
-
-      plainWithLinks = [
-        cleanMessage,
-        '',
-        ...(approveUrl ? [`✅ ອະນຸມັດທັນທີ: ${approveUrl}`] : []),
-        ...(rejectUrl ? [`❌ ປະຕິເສດທັນທີ: ${rejectUrl}`] : []),
-        ...(viewUrl
-          ? [`🔎 ເບິ່ງລາຍລະອຽດເພີ່ມເຕີມ (ເຂົ້າລະບົບແອັດມິນອັດຕະໂນມັດ): ${viewUrl}`]
-          : []),
-      ].join('\n');
-
-      const htmlBody = buildAdminActionEmailHtml({
+    // A) Customer Approval Result Email ONLY (Rider / Shop / Game Top-Up / KYC approved -> send to Customer's Gmail)
+    // NEVER send any email to OWNER_ADMIN_EMAIL (Admin Gmail alerts are permanently disabled).
+    if (
+      (eventType === 'customer_approval_email' || bodyRecipientRole === 'customer') &&
+      isValidEmail(bodyRecipientEmail) &&
+      bodyRecipientEmail !== OWNER_ADMIN_EMAIL.toLowerCase()
+    ) {
+      const customerPayload: Record<string, unknown> = {
+        to: bodyRecipientEmail,
+        recipient: bodyRecipientEmail,
+        recipientEmail: bodyRecipientEmail,
+        email: bodyRecipientEmail,
+        targetEmail: bodyRecipientEmail,
+        recipientRole: 'customer',
         subject: cleanSubject,
-        eventType,
-        orderId: targetEntityId,
-        customerName,
+        message: cleanMessage,
+        eventType: eventType || 'customer_approval_email',
         customerId,
+        customerName,
         customerPhone,
-        itemsSummary,
-        shippingBranch,
-        paymentMethodLabel,
-        paymentAccountUsed,
         storeName,
-        total: numericTotal,
-        paymentStatus: paymentStatus || 'ລໍຖ້າກວດສອບການຊຳລະເງິນ',
+        shopCode: bodyShopCode,
         timestamp,
-        plainMessage: cleanMessage,
-        approveUrl,
-        rejectUrl,
-        viewUrl,
-        isStoreOwnerRecipient: false,
-      });
-
-      const forwardPayload: Record<string, unknown> = {
-        to: OWNER_ADMIN_EMAIL,
-        recipient: OWNER_ADMIN_EMAIL,
-        recipientEmail: OWNER_ADMIN_EMAIL,
-        recipientRole: 'super_admin',
-        subject: cleanSubject,
-        message: plainWithLinks,
-        htmlBody,
       };
-      if (viewUrl) forwardPayload.viewUrl = viewUrl;
-      if (approveUrl) forwardPayload.approveUrl = approveUrl;
-      if (rejectUrl) forwardPayload.rejectUrl = rejectUrl;
-      if (eventType) forwardPayload.eventType = eventType;
-      if (orderId) forwardPayload.orderId = orderId;
-      if (applicationId) forwardPayload.applicationId = applicationId;
-      if (customerId) forwardPayload.customerId = customerId;
-      if (customerName) forwardPayload.customerName = customerName;
-      if (customerPhone) forwardPayload.customerPhone = customerPhone;
-      if (itemsSummary) forwardPayload.itemsSummary = itemsSummary;
-      if (shippingBranch) forwardPayload.shippingBranch = shippingBranch;
-      if (numericTotal !== null) forwardPayload.total = numericTotal;
-      if (paymentStatus) forwardPayload.paymentStatus = paymentStatus;
-      if (timestamp) forwardPayload.timestamp = timestamp;
-
-      tasks.push(postToGmailWebhook(forwardPayload));
+      const delivered = await postToGmailWebhook(customerPayload);
+      res.json({ ok: true, forwarded: delivered, recipientRole: 'customer' });
+      return;
     }
 
-    const combinedText = `${cleanSubject}\n\n${plainWithLinks}`;
+    // B) Admin Real-Time In-App + Web Push ONLY (ZERO Gmail sent to Admin!)
+    // Strictly allow ONLY:
+    //  1) Customer opens QR Code waiting for payment (qr_payment_opened / qr_payment_game_topup)
+    //  2) Customer submits registration/KYC form (shop_application / kyc_submitted / rider_application)
+    const isRiderAppEvent = eventType === 'rider_application';
+    const isAdminAllowedAlert =
+      isPaymentEvent || isShopAppEvent || isKycEvent || isRiderAppEvent;
 
-    // 2. Optional WhatsApp instant push via CallMeBot (when CALLMEBOT_PHONE + CALLMEBOT_APIKEY are configured)
-    if (shouldNotifySuperAdmin && callmebotPhone && callmebotKey) {
-      tasks.push(
-        (async () => {
-          try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 8000);
-            try {
-              const waUrl = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(
-                callmebotPhone
-              )}&text=${encodeURIComponent(combinedText.slice(0, 1200))}&apikey=${encodeURIComponent(
-                callmebotKey
-              )}`;
-              const r = await fetch(waUrl, { method: 'GET', signal: controller.signal });
-              return r.ok;
-            } finally {
-              clearTimeout(timeout);
-            }
-          } catch {
-            return false;
-          }
-        })()
-      );
+    if (isPaymentEvent) {
+      broadcastRealtimeEvent('orders_updated', { orderId: targetEntityId });
+    } else if (isShopAppEvent) {
+      broadcastRealtimeEvent('shop_application_created', {
+        applicationId: targetEntityId,
+        storeName,
+        shopType: bodyShopType || 'general',
+      });
+    } else if (isKycEvent) {
+      broadcastRealtimeEvent('customers_updated', { customerId: targetEntityId });
+    } else if (isRiderAppEvent) {
+      broadcastRealtimeEvent('riders_updated', { riderId: targetEntityId });
     }
 
-    // 3. Optional Telegram instant push (when TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID are configured)
-    if (shouldNotifySuperAdmin && telegramToken && telegramChatId) {
-      tasks.push(
-        (async () => {
-          try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 8000);
-            try {
-              const tgUrl = `https://api.telegram.org/bot${encodeURIComponent(
-                telegramToken
-              )}/sendMessage`;
-              const r = await fetch(tgUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  chat_id: telegramChatId,
-                  text: combinedText.slice(0, 3800),
-                }),
-                signal: controller.signal,
-              });
-              return r.ok;
-            } finally {
-              clearTimeout(timeout);
-            }
-          } catch {
-            return false;
-          }
-        })()
-      );
-    }
-
-    // 4. Direct Phone Web Push to subscribed Admin devices (zero email needed)
-    if (shouldNotifySuperAdmin) {
+    if (isAdminAllowedAlert) {
       tasks.push(
         sendPushToAdminDevices({
           title: cleanSubject.slice(0, 120),
@@ -9537,8 +9351,8 @@ export function createApiApp(): express.Express {
       );
     }
 
-    // 5. Direct Phone Web Push to subscribed Shop Owner devices (Order/QR Payment ONLY — NEVER chat notifications)
-    if (!isStoreChatEvent && resolvedStoreOwners.length > 0) {
+    // C) Direct Phone Web Push to subscribed Shop Owner devices (Order/QR Payment ONLY — NEVER chat notifications, ZERO Admin Gmail)
+    if (isPaymentEvent && resolvedStoreOwners.length > 0) {
       for (const ownerTarget of resolvedStoreOwners) {
         tasks.push(
           sendPushToShopOwnerDevices({
@@ -9564,9 +9378,10 @@ export function createApiApp(): express.Express {
     res.json({
       ok: true,
       forwarded,
-      storeOwnersNotified: isStoreChatEvent
-        ? []
-        : resolvedStoreOwners.map((s) => s.email),
+      adminEmailDisabled: true,
+      storeOwnersNotified: isPaymentEvent
+        ? resolvedStoreOwners.map((s) => s.storeName)
+        : [],
     });
   });
 
@@ -10709,8 +10524,83 @@ export function createApiApp(): express.Express {
     record.approvedBy = adminSession.adminId;
     record.approvedAt = Date.now();
     record.updatedAt = Date.now();
+
+    const approvedRiderBody = `ຍິນດີດ້ວຍ ${record.displayName}! ບັນຊີໄຣເດີ້ (${record.riderId}) ໄດ້ຮັບການອະນຸມັດແລ້ວ · ເຂົ້າສູ່ລະບົບໄດ້ທີ່ https://rider.minishoplaos.net`;
+    const matchedCustomerForRider = Object.values(persistentDb.customers || {}).find(
+      (c) => normalizePhoneDigits(c.phone || '') === record.phoneNormalized
+    );
+    if (matchedCustomerForRider?.customerId) {
+      const nowTs = Date.now();
+      pushNotificationToCustomer(matchedCustomerForRider.customerId, {
+        id: `RIDER-APP-${nowTs}`,
+        groupKey: `rider_application:${record.id}`,
+        type: 'system',
+        title: {
+          lo: 'ອະນຸມັດບັນຊີໄຣເດີ້ສຳເລັດແລ້ວ!',
+          th: 'อนุมัติบัญชีไรเดอร์สำเร็จแล้ว!',
+          en: 'Rider Account Approved!',
+          zh: '骑手账号审核通过！',
+        },
+        body: {
+          lo: approvedRiderBody,
+          th: approvedRiderBody,
+          en: approvedRiderBody,
+          zh: approvedRiderBody,
+        },
+        count: 1,
+        unreadCount: 1,
+        createdAt: nowTs,
+        updatedAt: nowTs,
+        timeLabel: new Date(nowTs).toLocaleString('lo-LA'),
+        read: false,
+        target: { kind: 'profile' },
+      });
+    }
+
     savePersistentDb();
     broadcastRealtimeEvent('riders_updated');
+
+    void sendPushToCustomerDevices({
+      customerId: matchedCustomerForRider?.customerId,
+      phone: record.phoneNormalized,
+      title: '✅ ອະນຸມັດບັນຊີໄຣເດີ້ສຳເລັດແລ້ວ!',
+      body: approvedRiderBody,
+      url: '/rider',
+      tag: `rider-approved-${record.id}`,
+    }).catch(() => undefined);
+
+    const riderEmail = sanitizeShortString(
+      (req.body as { email?: unknown } | undefined)?.email ??
+        (record as unknown as { email?: unknown }).email ??
+        (matchedCustomerForRider as unknown as { email?: unknown } | undefined)?.email,
+      160
+    ).toLowerCase();
+    if (
+      riderEmail &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(riderEmail) &&
+      riderEmail !== OWNER_ADMIN_EMAIL.toLowerCase()
+    ) {
+      const webhookUrl = getCleanEnv('GMAIL_WEBHOOK_URL') || DEFAULT_GMAIL_WEBHOOK_URL;
+      void fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          to: riderEmail,
+          recipient: riderEmail,
+          recipientEmail: riderEmail,
+          email: riderEmail,
+          targetEmail: riderEmail,
+          recipientRole: 'customer',
+          eventType: 'customer_approval_email',
+          subject: `✅ [Mini Shop] ອະນຸມັດບັນຊີໄຣເດີ້ (${record.riderId}) ສຳເລັດແລ້ວ`,
+          message: approvedRiderBody,
+          customerName: record.displayName,
+          customerPhone: record.phoneNormalized,
+        }),
+        redirect: 'follow',
+      }).catch(() => undefined);
+    }
+
     res.json({ ok: true, rider: toPublicRiderAccount(record) });
   });
 

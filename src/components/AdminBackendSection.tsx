@@ -168,6 +168,9 @@ interface AdminBackendSectionProps {
     store: StoreProfile;
     application: ShopApplicationRecord;
   }) => void;
+  // Real-time pending Rider applications
+  pendingRiders?: import('../types/shop').RiderAccountProfile[];
+  onApproveRider?: (riderId: string) => void;
   onAdminSetOrderOutcome: (
     orderId: string,
     outcome: 'completed' | 'cancelled',
@@ -265,6 +268,8 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
   onRejectShopApplication,
   onApproveShopApplication,
   onAdminFullShopOwnerCreated,
+  pendingRiders = [],
+  onApproveRider,
   onAdminSetOrderOutcome,
   onMarkOrderOutOfStockRefund,
   onUploadShippingBill,
@@ -992,6 +997,82 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             >
               ເປີດກວດສອບຄຳຂໍຮ້ານຄ້າ →
             </button>
+          </div>
+        )}
+
+        {/* LIVE REAL-TIME PENDING RIDER APPLICATION BANNER */}
+        {!isEffectiveShopOwner && pendingRiders.length > 0 && (
+          <div
+            role="alert"
+            className="glass-panel rounded-3xl p-4 space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl btn-3d-blue text-white flex items-center justify-center shrink-0 animate-pulse">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-extrabold text-[#0A2540] flex items-center gap-2">
+                    <span>
+                      {language === 'th'
+                        ? 'มีคำขอสมัครไรเดอร์ใหม่ รออนุมัติ'
+                        : language === 'en'
+                        ? 'New Pending Rider Applications'
+                        : language === 'zh'
+                        ? '有新的骑手注册申请待审核'
+                        : 'ມີຄຳຂໍສະໝັກໄຣເດີ້ໃໝ່ ລໍຖ້າອະນຸມັດ'}
+                    </span>
+                    <span className="font-mono-tabular text-xs font-extrabold min-w-[22px] h-[22px] px-1.5 rounded-full badge-3d-red flex items-center justify-center">
+                      {pendingRiders.length}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[#3C5675] truncate">
+                    {pendingRiders
+                      .map((r) => `${r.displayName} (${r.phone})`)
+                      .join(', ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('admins')}
+                className="px-4 py-2 text-xs font-bold text-[#0B3B68] glass-capsule rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {language === 'th' ? 'จัดการสิทธิ์ทั้งหมด →' : 'ຈັດການສິດທັງໝົດ →'}
+              </button>
+            </div>
+            {onApproveRider && (
+              <div className="space-y-2">
+                {pendingRiders.map((rider) => (
+                  <div
+                    key={rider.id}
+                    className="glass-card rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0A2540] truncate">
+                        🛵 {rider.displayName}{' '}
+                        <span className="font-mono-tabular text-sky-700">({rider.riderId})</span>
+                      </p>
+                      <p className="text-[11px] text-[#3C5675] truncate">
+                        ໂທ {rider.phone}
+                        {rider.serviceProvince ? ` · ${rider.serviceProvince}` : ''}
+                        {rider.plateNumber ? ` · ປ້າຍ ${rider.plateNumber}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onApproveRider(rider.id)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        {language === 'th' ? 'อนุมัติไรเดอร์' : 'ອະນຸມັດໄຣເດີ້'}
+                      </span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
