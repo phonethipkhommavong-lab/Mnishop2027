@@ -197,6 +197,7 @@ import { TopSearchBar } from './components/TopSearchBar';
 import { ProductImageScanModal } from './components/ProductImageScanModal';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
+import { AdminTopHeader } from './components/admin/AdminTopHeader';
 import { ShopPortalLoginScreen } from './components/ShopPortalLoginScreen';
 import { RiderPortalLoginScreen } from './components/RiderPortalLoginScreen';
 import { RiderPortalDashboard } from './components/RiderPortalDashboard';
@@ -9626,7 +9627,6 @@ export default function App() {
       : null;
     const effectiveAdminRole = getEffectiveSessionRole(adminSession);
     const isDarkPortal = themeMode === 'dark';
-    const storefrontUrl = getCustomerStorefrontUrl();
     const adminPortalRoleLabel =
       effectiveAdminRole === 'super_admin'
         ? language === 'th'
@@ -9653,157 +9653,18 @@ export default function App() {
         }`}
       >
         <AmbientGlassBackground />
-        <header
-          className={`sticky top-0 z-30 w-full backdrop-blur-2xl border-b transition-colors ${
-            isDarkPortal
-              ? 'bg-[#091C34]/92 border-sky-500/25 shadow-[0_8px_28px_-10px_rgba(2,6,23,0.75)]'
-              : 'bg-gradient-to-r from-white/92 via-[#EDF6FF]/92 to-[#DCF0FF]/92 border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]'
-          }`}
-        >
-          <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-            {/* Brand + Role */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
-                <img
-                  src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
-                  alt="AD Mshop Admin"
-                  className="w-11 h-11 object-contain drop-shadow-[0_3px_8px_rgba(2,132,199,0.3)]"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p
-                    className={`font-display text-sm sm:text-base font-extrabold leading-tight truncate ${
-                      isDarkPortal ? 'text-white' : 'text-[#0A2540]'
-                    }`}
-                  >
-                    AD Mshop Admin
-                  </p>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shrink-0">
-                    {adminPortalRoleLabel}
-                  </span>
-                </div>
-                <p
-                  className={`text-[11px] font-mono-tabular truncate ${
-                    isDarkPortal ? 'text-sky-200/80' : 'text-[#3C5675]'
-                  }`}
-                >
-                  {adminSession.displayName || 'Admin'} · ID:{' '}
-                  {adminSession.adminId || OWNER_ADMIN_ID}
-                </p>
-              </div>
-            </div>
-
-            {/* Utility Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
-              <div
-                className={`hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-full border ${
-                  isDarkPortal
-                    ? 'bg-slate-900/80 border-slate-700'
-                    : 'bg-white/85 border-sky-200'
-                }`}
-              >
-                {(['lo', 'th', 'en', 'zh'] as const).map((langCode) => (
-                  <button
-                    key={langCode}
-                    type="button"
-                    onClick={() => setLanguage(langCode)}
-                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-                      language === langCode
-                        ? 'bg-sky-600 text-white'
-                        : isDarkPortal
-                        ? 'text-slate-300 hover:text-white'
-                        : 'text-slate-600 hover:text-sky-800'
-                    }`}
-                  >
-                    {langCode === 'lo'
-                      ? 'ລາວ'
-                      : langCode === 'th'
-                      ? 'ไทย'
-                      : langCode === 'en'
-                      ? 'EN'
-                      : '中文'}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleAdminPortalTheme}
-                title={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
-                aria-label={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
-                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] cursor-pointer ${
-                  isDarkPortal
-                    ? 'bg-slate-900/90 border-slate-700 text-amber-300 hover:bg-slate-800'
-                    : 'bg-white border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
-                }`}
-              >
-                {isDarkPortal ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </button>
-
-              <a
-                href={storefrontUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="www.minishoplaos.net"
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full border transition-all cursor-pointer ${
-                  isDarkPortal
-                    ? 'bg-slate-900/85 border-sky-500/35 text-sky-200 hover:bg-slate-800'
-                    : 'bg-white/95 border-sky-200 text-[#0A2540] hover:bg-white shadow-xs'
-                }`}
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-sky-500" />
-                <span className="hidden sm:inline">
-                  {language === 'th'
-                    ? 'หน้าร้าน'
-                    : language === 'en'
-                    ? 'Storefront'
-                    : 'ໜ້າຮ້ານ'}
-                </span>
-              </a>
-
-              <button
-                type="button"
-                onClick={() => void handleSoftRefreshCurrentPage()}
-                disabled={isRefreshingPage}
-                title="ໂຫຼດຂໍ້ມູນໃໝ່"
-                aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
-                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 cursor-pointer ${
-                  isDarkPortal
-                    ? 'bg-slate-900/90 border-slate-700 text-sky-300 hover:bg-slate-800'
-                    : 'bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] border-white ring-1 ring-sky-200/80 text-[#0369A1] shadow-xs'
-                }`}
-              >
-                <RefreshCw
-                  className={`w-4 h-4 stroke-[2.5] ${
-                    isRefreshingPage ? 'animate-spin' : ''
-                  }`}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleLogoutAdminMode}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full shrink-0 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>
-                  {language === 'th'
-                    ? 'ออกจากระบบ'
-                    : language === 'en'
-                    ? 'Logout'
-                    : language === 'zh'
-                    ? '退出登录'
-                    : 'ອອກຈາກລະບົບ'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </header>
+        <AdminTopHeader
+          language={language}
+          onChangeLanguage={setLanguage}
+          themeMode={themeMode}
+          onToggleThemeMode={toggleAdminPortalTheme}
+          roleLabel={adminPortalRoleLabel}
+          displayName={adminSession.displayName || 'Admin'}
+          adminId={adminSession.adminId || OWNER_ADMIN_ID}
+          isRefreshing={isRefreshingPage}
+          onRefresh={() => void handleSoftRefreshCurrentPage()}
+          onLogout={handleLogoutAdminMode}
+        />
 
         <main className="relative flex-1 glass-surface-scope pb-12">
           <SafeSection
@@ -10673,56 +10534,86 @@ export default function App() {
     const activeReceiptOrder = receiptOrderId
       ? orders.find((o) => o.orderId === receiptOrderId) || null
       : null;
+    const standaloneRole = getEffectiveSessionRole(adminSession);
+    const isStandaloneAdmin = standaloneRole !== 'shop_owner';
+    const standaloneAdminRoleLabel =
+      standaloneRole === 'super_admin'
+        ? language === 'th'
+          ? 'แอดมินหลัก (Super Admin)'
+          : language === 'en'
+          ? 'Super Admin'
+          : language === 'zh'
+          ? '超级管理员 (Super Admin)'
+          : 'ແອັດມິນຫຼັກ (Super Admin)'
+        : language === 'th'
+        ? 'แอดมิน (Admin)'
+        : language === 'en'
+        ? 'Admin'
+        : language === 'zh'
+        ? '管理员 (Admin)'
+        : 'ແອັດມິນ (Admin)';
     return (
-      <div className="w-full min-h-screen flex flex-col bg-transparent text-[#0B2239] relative">
+      <div
+        className={`w-full min-h-screen flex flex-col relative ${
+          isStandaloneAdmin && themeMode === 'dark'
+            ? 'bg-[#071526] text-slate-100'
+            : 'bg-transparent text-[#0B2239]'
+        }`}
+      >
         <AmbientGlassBackground />
-        <header className="sticky top-0 z-30 w-full h-16 bg-gradient-to-r from-white/86 via-[#EDF6FF]/86 to-[#DCF0FF]/86 backdrop-blur-2xl border-b border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]">
-          <div className="w-full h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {getEffectiveSessionRole(adminSession) !== 'shop_owner' && (
-                <div className="w-10 h-10 shrink-0 flex items-center justify-center overflow-visible">
-                  <img
-                    src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
-                    alt="AD Mshop Admin"
-                    className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(2,132,199,0.3)]"
-                  />
+        {isStandaloneAdmin ? (
+          <AdminTopHeader
+            language={language}
+            onChangeLanguage={setLanguage}
+            themeMode={themeMode}
+            onToggleThemeMode={() =>
+              handleConfirmThemeMode(themeMode === 'dark' ? 'light' : 'dark')
+            }
+            roleLabel={standaloneAdminRoleLabel}
+            displayName={adminSession.displayName || 'Admin'}
+            adminId={adminSession.adminId || OWNER_ADMIN_ID}
+            isRefreshing={isRefreshingPage}
+            onRefresh={() => void handleSoftRefreshCurrentPage()}
+            onLogout={handleLogoutAdminMode}
+          />
+        ) : (
+          <header className="sticky top-0 z-30 w-full h-16 bg-gradient-to-r from-white/86 via-[#EDF6FF]/86 to-[#DCF0FF]/86 backdrop-blur-2xl border-b border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]">
+            <div className="w-full h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="min-w-0">
+                  <p className="font-display text-sm sm:text-base font-extrabold text-[#0A2540] truncate">
+                    {`Mini Shop · ${adminSession.storeName || 'ໂໝດເຈົ້າຂອງຮ້ານ'}`}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#3C5675] truncate">
+                    ID: {adminSession.adminId || OWNER_ADMIN_ID} · ໂທ {adminSession.phone || '02097315462'}
+                  </p>
                 </div>
-              )}
-              <div className="min-w-0">
-                <p className="font-display text-sm sm:text-base font-extrabold text-[#0A2540] truncate">
-                  {getEffectiveSessionRole(adminSession) === 'shop_owner'
-                    ? `Mini Shop · ${adminSession.storeName || 'ໂໝດເຈົ້າຂອງຮ້ານ'}`
-                    : 'AD Mshop · ໂໝດແອັດມິນຫຼັກ'}
-                </p>
-                <p className="text-[11px] sm:text-xs text-[#3C5675] truncate">
-                  ID: {adminSession.adminId || OWNER_ADMIN_ID} · ໂທ {adminSession.phone || '02097315462'}
-                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleLogoutAdminMode}
+                  className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>ອອກຈາກແອັດມິນ</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSoftRefreshCurrentPage()}
+                  disabled={isRefreshingPage}
+                  title="ໂຫຼດຂໍ້ມູນໃໝ່"
+                  aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
+                  className="w-9 h-9 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34)] flex items-center justify-center text-[#0369A1] transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 stroke-[2.5] ${isRefreshingPage ? 'animate-spin' : ''}`}
+                  />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleLogoutAdminMode}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full shrink-0 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>ອອກຈາກແອັດມິນ</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSoftRefreshCurrentPage()}
-                disabled={isRefreshingPage}
-                title="ໂຫຼດຂໍ້ມູນໃໝ່"
-                aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
-                className="w-9 h-9 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34)] flex items-center justify-center text-[#0369A1] transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 stroke-[2.5] ${isRefreshingPage ? 'animate-spin' : ''}`}
-                />
-              </button>
-            </div>
-          </div>
-        </header>
+          </header>
+        )}
         <main className="relative flex-1 glass-surface-scope">
           <SafeSection name="StandaloneAdminBackend" resetKey={adminSession.adminId}>
             <AdminBackendSection

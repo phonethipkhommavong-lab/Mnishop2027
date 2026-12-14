@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
-  ExternalLink,
   Eye,
   EyeOff,
   Globe,
@@ -19,7 +18,6 @@ import {
   AdminSessionState,
   loginAdminWithCredentials,
 } from '../services/adminAuthService';
-import { getCustomerStorefrontUrl } from '../utils/portalMode';
 
 interface AdminPortalLoginScreenProps {
   language: AppLanguage;
@@ -56,7 +54,6 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const isDark = themeMode === 'dark';
-  const storefrontUrl = getCustomerStorefrontUrl();
 
   const copy =
     language === 'th'
@@ -459,23 +456,6 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
           </div>
         </div>
       </main>
-
-      {/* Footer link back to Customer Storefront */}
-      <footer className="relative z-10 pb-6 px-4 text-center">
-        <a
-          href={storefrontUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
-            isDark
-              ? 'text-sky-300/85 hover:text-sky-200'
-              : 'text-sky-700 hover:text-sky-900'
-          }`}
-        >
-          <span>{copy.openStorefront}</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
-      </footer>
     </div>
   );
 };
