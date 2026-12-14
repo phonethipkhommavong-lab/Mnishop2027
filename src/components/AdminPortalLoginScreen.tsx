@@ -267,12 +267,12 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
   return (
     <ProSignInBackdrop isDark={isDark} isHoveringPrimary={isHoveringPrimary}>
       {/* Top utility bar: Compact Portal Badge on Left + Globe Icon & Theme Toggle on Right */}
-      <header className="relative z-20 w-full max-w-5xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 flex items-center justify-between gap-2.5 flex-nowrap">
+      <header className="relative z-20 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 sm:pt-5 flex items-center justify-between gap-2.5 flex-nowrap">
         <div
-          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wide border backdrop-blur-md min-w-0 ${
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wide border min-w-0 ${
             isDark
-              ? 'bg-[#0B1F3A]/80 border-sky-400/30 text-sky-200'
-              : 'bg-white/82 border-sky-200/90 text-sky-800 shadow-xs'
+              ? 'bg-[#0B1F3A]/95 border-sky-400/35 text-sky-200'
+              : 'bg-white/95 border-sky-200/95 text-sky-800 shadow-xs'
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
@@ -288,12 +288,12 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
             title={copy.langModalTitle}
             aria-haspopup="dialog"
             aria-expanded={isLangModalOpen}
-            className={`w-10 h-10 rounded-full flex items-center justify-center border backdrop-blur-md transition-all active:scale-[0.94] cursor-pointer ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center border transition-colors active:scale-[0.94] cursor-pointer ${
               isLangModalOpen
                 ? 'bg-sky-600 border-sky-500 text-white shadow-md shadow-sky-600/30'
                 : isDark
-                ? 'bg-[#0B1F3A]/85 border-sky-400/30 text-sky-200 hover:bg-slate-800'
-                : 'bg-white/90 border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
+                ? 'bg-[#0B1F3A]/95 border-sky-400/35 text-sky-200 hover:bg-slate-800'
+                : 'bg-white/95 border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
             }`}
           >
             <Globe className="w-4.5 h-4.5" />
@@ -305,10 +305,10 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
             onClick={onToggleThemeMode}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDark ? 'Light Mode' : 'Dark Mode'}
-            className={`w-10 h-10 rounded-full flex items-center justify-center border backdrop-blur-md transition-all active:scale-[0.94] cursor-pointer ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center border transition-colors active:scale-[0.94] cursor-pointer ${
               isDark
-                ? 'bg-[#0B1F3A]/85 border-sky-400/30 text-amber-300 hover:bg-slate-800'
-                : 'bg-white/90 border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
+                ? 'bg-[#0B1F3A]/95 border-sky-400/35 text-amber-300 hover:bg-slate-800'
+                : 'bg-white/95 border-sky-200 text-sky-700 hover:bg-sky-50 shadow-xs'
             }`}
           >
             {isDark ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
@@ -319,10 +319,10 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
       {/* Main Responsive Centered Sign-In Card (Portrait, Landscape & Desktop friendly) */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-3.5 sm:px-6 py-5 sm:py-8">
         <div
-          className={`admin-pro-rise w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden backdrop-blur-xl ${
+          className={`admin-pro-rise w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${
             isDark
-              ? 'bg-[#0A1D36]/90 border-sky-400/30 shadow-[0_24px_64px_-16px_rgba(2,6,23,0.85)]'
-              : 'bg-white/92 border-sky-200/90 shadow-[0_24px_64px_-16px_rgba(3,105,161,0.24)]'
+              ? 'bg-[#0A1D36]/[0.97] border-sky-400/35 shadow-[0_24px_64px_-16px_rgba(2,6,23,0.85)]'
+              : 'bg-white/[0.97] border-sky-200/95 shadow-[0_24px_64px_-16px_rgba(3,105,161,0.22)]'
           }`}
         >
           {/* Header Banner with New Transparent AD Mshop Gear Logo */}
@@ -579,7 +579,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
       {/* Responsive Centered Language Selector Modal (Mobile Portrait, Mobile Landscape & Desktop safe) */}
       {isLangModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60"
           role="dialog"
           aria-modal="true"
           aria-labelledby="admin-login-lang-title"

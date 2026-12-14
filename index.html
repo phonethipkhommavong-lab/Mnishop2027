@@ -58,6 +58,11 @@
             if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin5');
             var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
             if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin5');
+            var adminPreload = document.createElement('link');
+            adminPreload.rel = 'preload';
+            adminPreload.as = 'image';
+            adminPreload.href = '/assets/clean/logo_admin_mshop.png?v=2027admin5';
+            document.head.appendChild(adminPreload);
             return;
           }
           var isShopPortal =
@@ -227,13 +232,13 @@
         50% { transform: translate3d(0, 0, 0) scale(1.3) rotate(45deg); opacity: 1; }
         100% { transform: translate3d(0, 0, 0) scale(0) rotate(90deg); opacity: 0; }
       }
-      /* Dedicated AD Mshop 3s Splash Animation (Admin Portal ONLY) */
+      /* Dedicated New Orbital-Gear Admin 3s Splash Animation (Admin Portal ONLY) */
       html.ms-admin-booting,
       html.ms-admin-booting body {
         background-color: #9ee6f2;
       }
       html.ms-portal-admin #minishop-preloader {
-        background: radial-gradient(circle at 50% 45%, #bceff7 0%, #9ee6f2 55%, #88dceb 100%);
+        background: radial-gradient(circle at 50% 45%, #e6f9fd 0%, #bceff7 50%, #9ee6f2 100%);
       }
       html.ms-portal-admin #minishop-preloader .ms-magic-swirl,
       html.ms-portal-admin #minishop-preloader .ms-logo-svg-stage {
@@ -241,79 +246,88 @@
       }
       .ad-ambient-glow {
         position: absolute;
-        width: min(85vw, 520px);
-        height: min(85vw, 520px);
+        width: min(86vw, 460px);
+        height: min(86vw, 460px);
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 70%);
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(186, 230, 253, 0.32) 45%, rgba(255, 255, 255, 0) 72%);
         pointer-events: none;
         will-change: transform, opacity;
+        transform: translate3d(0, 0, 0) scale(0.75);
+        opacity: 0.35;
       }
       .ad-ambient-glow.is-playing {
-        animation: adPulseGlow 3s ease-in-out forwards;
+        animation: adPulseGlow 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       .ad-logo-stage {
         position: relative;
+        width: min(64vw, 250px);
+        height: min(64vw, 250px);
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: clamp(4px, 1.2vw, 12px);
         z-index: 2;
         will-change: transform;
+        transform: translate3d(0, 0, 0);
       }
       .ad-logo-stage.is-floating {
-        animation: adGentleFloat 1.4s ease-in-out infinite alternate;
+        animation: adGentleFloat 1.45s ease-in-out infinite alternate;
       }
-      .ad-word-row {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: clamp(2px, 0.6vw, 6px);
-      }
-      .ad-letter {
-        position: relative;
-        display: inline-block;
-        font-family: 'Fredoka', 'Arial Rounded MT Bold', 'SF Pro Rounded', ui-rounded, sans-serif;
-        font-weight: 700;
-        font-style: italic;
-        line-height: 0.95;
-        color: #dcf7fc;
-        -webkit-text-stroke: clamp(3px, 0.7vw, 6px) #1698d4;
-        paint-order: stroke fill;
-        text-shadow:
-          0 2px 0 #1285bd,
-          0 4px 0 #0e72a5,
-          0 6px 0 #0a5f8c,
-          0 10px 18px rgba(8, 78, 117, 0.25);
+      .ad-orbit-ring {
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+        will-change: transform, opacity;
         opacity: 0;
-        transform: translate3d(95px, 0, 0) scale(0.7);
+      }
+      .ad-orbit-ring-outer {
+        inset: -26px;
+        border: 2px solid rgba(14, 165, 233, 0.16);
+        border-top-color: rgba(2, 132, 199, 0.65);
+        border-right-color: rgba(56, 189, 248, 0.45);
+      }
+      .ad-orbit-ring-inner {
+        inset: -12px;
+        border: 1.5px solid rgba(255, 255, 255, 0.35);
+        border-bottom-color: rgba(3, 105, 161, 0.55);
+        border-left-color: rgba(14, 165, 233, 0.42);
+      }
+      .ad-orbit-ring-outer.is-playing {
+        animation: adRingFadeIn 0.55s ease-out forwards, adOrbitSpin 4.2s linear infinite;
+      }
+      .ad-orbit-ring-inner.is-playing {
+        animation: adRingFadeIn 0.65s 0.1s ease-out forwards, adOrbitSpinReverse 3.2s linear infinite;
+      }
+      .ad-pulse-wave {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid rgba(14, 165, 233, 0.42);
+        pointer-events: none;
+        opacity: 0;
         will-change: transform, opacity;
       }
-      .ad-letter::after {
-        content: attr(data-char);
-        position: absolute;
-        left: 0;
-        top: 0;
-        color: transparent;
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 55%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-stroke: 0px transparent;
-        pointer-events: none;
+      .ad-pulse-wave.is-playing {
+        animation: adWaveExpand 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
       }
-      .ad-row-top .ad-letter {
-        font-size: clamp(4.2rem, 15vw, 7.5rem);
+      .ad-logo-img {
+        position: relative;
+        z-index: 2;
+        width: 82%;
+        height: 82%;
+        object-fit: contain;
+        display: block;
+        opacity: 0;
+        transform: translate3d(0, 18px, 0) scale(0.58) rotate(-14deg);
+        will-change: transform, opacity;
+        filter: drop-shadow(0 14px 24px rgba(12, 74, 110, 0.24));
       }
-      .ad-row-bottom .ad-letter {
-        font-size: clamp(3.6rem, 13vw, 6.4rem);
-      }
-      .ad-letter.animate-in {
-        animation: adSlideFromRight 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+      .ad-logo-img.animate-in {
+        animation: adLogoReveal 0.92s cubic-bezier(0.22, 1.18, 0.36, 1) forwards;
       }
       .ad-sparkle {
         position: absolute;
-        width: 15px;
-        height: 15px;
+        width: 16px;
+        height: 16px;
         background: #ffffff;
         clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
         opacity: 0;
@@ -322,44 +336,66 @@
         will-change: transform, opacity;
       }
       .ad-sparkle-1 {
-        top: -10%;
-        right: 12%;
+        top: 2%;
+        right: 8%;
       }
       .ad-sparkle-2 {
-        bottom: 8%;
-        left: 8%;
-        width: 12px;
-        height: 12px;
+        bottom: 6%;
+        left: 6%;
+        width: 13px;
+        height: 13px;
+      }
+      .ad-sparkle-3 {
+        top: 16%;
+        left: 2%;
+        width: 11px;
+        height: 11px;
       }
       .ad-sparkle.twinkle {
         animation: adTwinkleAnim 1.1s ease-out forwards;
       }
-      @keyframes adSlideFromRight {
-        0% { opacity: 0; transform: translate3d(95px, 0, 0) scale(0.7); }
-        70% { opacity: 1; transform: translate3d(-8px, 0, 0) scale(1.04); }
-        100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      @keyframes adLogoReveal {
+        0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.58) rotate(-14deg); }
+        68% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.05) rotate(2deg); }
+        100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+      }
+      @keyframes adRingFadeIn {
+        0% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      @keyframes adOrbitSpin {
+        0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+        100% { transform: translate3d(0, 0, 0) rotate(360deg); }
+      }
+      @keyframes adOrbitSpinReverse {
+        0% { transform: translate3d(0, 0, 0) rotate(360deg); }
+        100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      }
+      @keyframes adWaveExpand {
+        0% { opacity: 0.72; transform: translate3d(0, 0, 0) scale(0.82); }
+        100% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.65); }
       }
       @keyframes adGentleFloat {
         0% { transform: translate3d(0, 0, 0) scale(1); }
-        100% { transform: translate3d(0, -7px, 0) scale(1.02); }
+        100% { transform: translate3d(0, -6px, 0) scale(1.02); }
       }
       @keyframes adPulseGlow {
-        0% { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.3; }
-        60% { transform: translate3d(0, 0, 0) scale(1.08); opacity: 0.85; }
-        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.65; }
+        0% { transform: translate3d(0, 0, 0) scale(0.75); opacity: 0.35; }
+        55% { transform: translate3d(0, 0, 0) scale(1.08); opacity: 0.9; }
+        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.75; }
       }
       @keyframes adTwinkleAnim {
         0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0) rotate(0deg); }
         50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.25) rotate(45deg); }
-        100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4) rotate(90deg); }
+        100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.35) rotate(90deg); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .ms-splash-logo-img, .ms-magic-swirl, .ms-sparkle, .ad-ambient-glow, .ad-logo-stage, .ad-letter, .ad-sparkle {
+        .ms-splash-logo-img, .ms-magic-swirl, .ms-sparkle, .ad-ambient-glow, .ad-logo-stage, .ad-logo-img, .ad-orbit-ring, .ad-pulse-wave, .ad-sparkle {
           animation: none !important;
           opacity: 1 !important;
           transform: none !important;
         }
-        .ms-sparkle, .ad-sparkle { opacity: 0 !important; }
+        .ms-sparkle, .ad-sparkle, .ad-pulse-wave { opacity: 0 !important; }
       }
     </style>
   </head>
@@ -449,55 +485,57 @@
           setTimeout(finishSplash, 420);
         }
 
-        // Dedicated 3-second AD Mshop Splash Animation (Admin Portal ONLY)
+        // Dedicated 3-second New Orbital-Gear Admin Logo Splash Animation (Admin Portal ONLY)
         if (window.__MINISHOP_PORTAL__ === 'admin') {
           splash.innerHTML =
             '<div class="ad-ambient-glow" id="adAmbientGlow"></div>' +
             '<div class="ad-logo-stage" id="adLogoStage">' +
+              '<div class="ad-orbit-ring ad-orbit-ring-outer" id="adOrbitOuter"></div>' +
+              '<div class="ad-orbit-ring ad-orbit-ring-inner" id="adOrbitInner"></div>' +
+              '<div class="ad-pulse-wave" id="adPulseWave"></div>' +
+              '<img src="/assets/clean/logo_admin_mshop.png?v=2027admin5" alt="Mini Shop Admin" class="ad-logo-img" id="adLogoImg" decoding="async" fetchpriority="high" />' +
               '<div class="ad-sparkle ad-sparkle-1" id="adSparkle1"></div>' +
               '<div class="ad-sparkle ad-sparkle-2" id="adSparkle2"></div>' +
-              '<div class="ad-word-row ad-row-top" aria-label="AD">' +
-                '<span class="ad-letter" data-char="A">A</span>' +
-                '<span class="ad-letter" data-char="D">D</span>' +
-              '</div>' +
-              '<div class="ad-word-row ad-row-bottom" aria-label="Mshop">' +
-                '<span class="ad-letter" data-char="M">M</span>' +
-                '<span class="ad-letter" data-char="s">s</span>' +
-                '<span class="ad-letter" data-char="h">h</span>' +
-                '<span class="ad-letter" data-char="o">o</span>' +
-                '<span class="ad-letter" data-char="p">p</span>' +
-              '</div>' +
+              '<div class="ad-sparkle ad-sparkle-3" id="adSparkle3"></div>' +
             '</div>';
 
           var adGlow = document.getElementById('adAmbientGlow');
           var adStage = document.getElementById('adLogoStage');
-          var adLetters = splash.querySelectorAll('.ad-letter');
+          var adOrbitOuter = document.getElementById('adOrbitOuter');
+          var adOrbitInner = document.getElementById('adOrbitInner');
+          var adPulseWave = document.getElementById('adPulseWave');
+          var adLogoImg = document.getElementById('adLogoImg');
           var adSparkle1 = document.getElementById('adSparkle1');
           var adSparkle2 = document.getElementById('adSparkle2');
-          var adDelays = [0.10, 0.26, 0.44, 0.60, 0.76, 0.92, 1.08];
+          var adSparkle3 = document.getElementById('adSparkle3');
 
           // Start immediately on first frame — zero black/dark pause
           void splash.offsetWidth;
           if (adGlow) adGlow.classList.add('is-playing');
-          for (var j = 0; j < adLetters.length; j++) {
-            adLetters[j].style.animationDelay = (adDelays[j] || 0) + 's';
-            adLetters[j].classList.add('animate-in');
-          }
+          if (adOrbitOuter) adOrbitOuter.classList.add('is-playing');
+          if (adOrbitInner) adOrbitInner.classList.add('is-playing');
+          if (adPulseWave) adPulseWave.classList.add('is-playing');
+          if (adLogoImg) adLogoImg.classList.add('animate-in');
 
           setTimeout(function () {
             if (removed) return;
             if (adStage) adStage.classList.add('is-floating');
             if (adSparkle1) adSparkle1.classList.add('twinkle');
-          }, 1600);
+          }, 950);
 
           setTimeout(function () {
             if (removed) return;
             if (adSparkle2) adSparkle2.classList.add('twinkle');
-          }, 1900);
+          }, 1300);
 
-          // Exact 3.0s showcase: start smooth fade at 2.60s and finish cleanly at 3.00s
-          setTimeout(startFadeOut, 2600);
-          setTimeout(finishSplash, 3050);
+          setTimeout(function () {
+            if (removed) return;
+            if (adSparkle3) adSparkle3.classList.add('twinkle');
+          }, 1650);
+
+          // Exact 3.0s showcase: start smooth fade at 2.58s and finish cleanly at 3.00s
+          setTimeout(startFadeOut, 2580);
+          setTimeout(finishSplash, 3020);
           setTimeout(finishSplash, 3500);
           return;
         }

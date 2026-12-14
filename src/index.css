@@ -1465,7 +1465,7 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
   .animate-page-enter,
   .animate-route-progress,
   .animate-moto-ride,
-  .admin-pro-arc,
+  .admin-pro-ring-arc,
   .admin-pro-wave,
   .admin-pro-rise,
   .admin-pro-primary-btn::after {
@@ -1474,12 +1474,12 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
 }
 
 /* =========================================================================
-   ADMIN PORTAL PRO SIGN-IN ANIMATION (Concentric Orbital Rings + Waves)
+   ADMIN PORTAL PRO SIGN-IN ANIMATION (60fps GPU-Composited Orbital Rings)
    ========================================================================= */
 @keyframes floo-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 12px, 0);
   }
   to {
     opacity: 1;
@@ -1488,21 +1488,24 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
 }
 
 @keyframes floo-orbit {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
   to {
-    transform: rotate(360deg);
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
   }
 }
 
 @keyframes floo-wave {
   0% {
-    transform: scale(1);
+    transform: translate3d(-50%, -50%, 0) scale(1);
     opacity: 0;
   }
-  12% {
-    opacity: 0.82;
+  14% {
+    opacity: 0.65;
   }
   100% {
-    transform: scale(3.3);
+    transform: translate3d(-50%, -50%, 0) scale(3.1);
     opacity: 0;
   }
 }
@@ -1510,10 +1513,10 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
 @keyframes floo-sweep {
   0%,
   58% {
-    left: -60%;
+    transform: translate3d(-160%, 0, 0) skewX(-20deg);
   }
   100% {
-    left: 140%;
+    transform: translate3d(360%, 0, 0) skewX(-20deg);
   }
 }
 
@@ -1522,10 +1525,7 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
   width: 100%;
   min-height: 100dvh;
   overflow-x: clip;
-  isolation: isolate;
-  --tx: 0px;
-  --ty: 0px;
-  transition: background-color 0.35s ease, color 0.35s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 .admin-pro-signin.is-light {
@@ -1538,96 +1538,134 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
   color: #f1f5f9;
 }
 
-.admin-pro-glow {
+.admin-pro-bg-layer {
   position: fixed;
-  left: 50%;
-  top: 50%;
-  width: min(125vmax, 1180px);
-  height: min(125vmax, 1180px);
-  border-radius: 9999px;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 0;
-  transform: translate3d(calc(-50% + var(--tx) * 0.6), calc(-50% + var(--ty) * 0.6), 0);
-  transition: opacity 0.45s ease;
+  contain: strict;
+}
+
+.admin-pro-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(115vmax, 980px);
+  height: min(115vmax, 980px);
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate3d(-50%, -50%, 0);
+  transition: opacity 0.35s ease;
 }
 
 .admin-pro-signin.is-light .admin-pro-glow {
   background: radial-gradient(
     circle,
-    rgba(2, 238, 255, 0.22) 0%,
-    rgba(127, 160, 255, 0.16) 38%,
+    rgba(2, 238, 255, 0.2) 0%,
+    rgba(127, 160, 255, 0.14) 38%,
     rgba(75, 100, 191, 0) 70%
   );
+  opacity: 0.85;
 }
 
 .admin-pro-signin.is-dark .admin-pro-glow {
   background: radial-gradient(
     circle,
-    rgba(2, 238, 255, 0.24) 0%,
-    rgba(96, 165, 250, 0.16) 38%,
+    rgba(2, 238, 255, 0.22) 0%,
+    rgba(96, 165, 250, 0.15) 38%,
     rgba(15, 23, 42, 0) 70%
   );
+  opacity: 0.85;
 }
 
 .admin-pro-signin.is-hovering .admin-pro-glow {
   opacity: 1;
 }
 
-.admin-pro-rings {
-  position: fixed;
+.admin-pro-rings-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.admin-pro-ring-track {
+  position: absolute;
   left: 50%;
   top: 50%;
-  width: max(135vmax, 1280px);
-  height: max(135vmax, 1280px);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
-  z-index: 0;
-  transform: translate3d(calc(-50% + var(--tx)), calc(-50% + var(--ty)), 0);
+}
+
+.admin-pro-signin.is-light .admin-pro-ring-track {
+  border-color: rgba(14, 116, 174, 0.11);
+}
+
+.admin-pro-signin.is-dark .admin-pro-ring-track {
+  border-color: rgba(125, 211, 252, 0.11);
+}
+
+.admin-pro-ring-arc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  pointer-events: none;
   will-change: transform;
-}
-
-.admin-pro-base {
-  fill: none;
-  stroke-width: 1.4;
-}
-
-.admin-pro-signin.is-light .admin-pro-base {
-  stroke: rgba(14, 116, 174, 0.11);
-}
-
-.admin-pro-signin.is-dark .admin-pro-base {
-  stroke: rgba(125, 211, 252, 0.11);
-}
-
-.admin-pro-arc {
-  fill: none;
-  stroke: url(#admin-pro-arc-gradient);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  transform-origin: 1000px 1000px;
+  backface-visibility: hidden;
   animation: floo-orbit var(--duration, 42s) linear infinite;
-  opacity: 0.72;
-  transition: opacity 0.35s ease, stroke-width 0.35s ease;
+  opacity: 0.62;
+  transition: opacity 0.3s ease;
 }
 
-.admin-pro-signin.is-light .admin-pro-arc {
-  opacity: 0.58;
-}
-
-.admin-pro-signin.is-hovering .admin-pro-arc {
-  opacity: 0.96;
-  stroke-width: 3.2;
-}
-
-.admin-pro-arc.reverse {
+.admin-pro-ring-arc.reverse {
   animation-direction: reverse;
 }
 
+.admin-pro-ring-arc.admin-pro-tone-cyan {
+  border-top-color: rgba(2, 212, 255, 0.72);
+  border-right-color: rgba(56, 189, 248, 0.26);
+}
+
+.admin-pro-ring-arc.admin-pro-tone-sky {
+  border-top-color: rgba(56, 189, 248, 0.68);
+  border-left-color: rgba(127, 160, 255, 0.28);
+}
+
+.admin-pro-ring-arc.admin-pro-tone-indigo {
+  border-bottom-color: rgba(99, 102, 241, 0.56);
+  border-right-color: rgba(56, 189, 248, 0.34);
+}
+
+.admin-pro-signin.is-dark .admin-pro-ring-arc {
+  opacity: 0.76;
+}
+
+.admin-pro-signin.is-hovering .admin-pro-ring-arc {
+  opacity: 0.95;
+}
+
 .admin-pro-wave {
-  fill: none;
-  stroke: url(#admin-pro-arc-gradient);
-  stroke-width: 2;
-  transform-origin: 1000px 1000px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 280px;
+  height: 280px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(14, 165, 233, 0.42);
+  pointer-events: none;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: floo-wave 7.6s cubic-bezier(0.16, 0.68, 0.32, 1) infinite;
+}
+
+.admin-pro-signin.is-dark .admin-pro-wave {
+  border-color: rgba(56, 189, 248, 0.48);
 }
 
 .admin-pro-wave-b {
@@ -1635,7 +1673,7 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
 }
 
 .admin-pro-rise {
-  animation: floo-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: floo-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .admin-pro-primary-btn {
@@ -1647,8 +1685,8 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
   content: "";
   position: absolute;
   top: 0;
-  left: -60%;
-  width: 45%;
+  left: 0;
+  width: 42%;
   height: 100%;
   background: linear-gradient(
     105deg,
@@ -1656,9 +1694,10 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
     rgba(255, 255, 255, 0.28) 50%,
     rgba(255, 255, 255, 0) 100%
   );
-  transform: skewX(-20deg);
+  will-change: transform;
   pointer-events: none;
   animation: floo-sweep 3.4s ease-in-out infinite;
 }
+
 
 
