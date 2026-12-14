@@ -60,23 +60,49 @@
             path === '/shop' ||
             path.indexOf('/shop/') === 0 ||
             /[?&]portal=shop(?:&|$)/i.test(search);
-          if (!isShopPortal) return;
-          window.__MINISHOP_PORTAL__ = 'shop';
-          document.title = 'Mini Shop Merchant — ລະບົບຈັດການຮ້ານຄ້າ';
-          var shopManifestLink = document.querySelector('link[rel="manifest"]');
-          if (shopManifestLink) {
-            shopManifestLink.setAttribute('href', '/manifest-shop.json?v=2027shop1');
+          if (isShopPortal) {
+            window.__MINISHOP_PORTAL__ = 'shop';
+            document.title = 'Mini Shop Merchant — ລະບົບຈັດການຮ້ານຄ້າ';
+            var shopManifestLink = document.querySelector('link[rel="manifest"]');
+            if (shopManifestLink) {
+              shopManifestLink.setAttribute('href', '/manifest-shop.json?v=2027shop1');
+            }
+            var shopAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (shopAppleTitle) shopAppleTitle.setAttribute('content', 'Mini Merchant');
+            var shopThemeMeta = document.querySelector('meta[name="theme-color"]');
+            if (shopThemeMeta) shopThemeMeta.setAttribute('content', '#B45309');
+            var shopIconLink = document.querySelector('link[rel="icon"]');
+            if (shopIconLink) shopIconLink.setAttribute('href', '/icons/shop-icon-512x512.png?v=2027shop1');
+            var shopShortcutLink = document.querySelector('link[rel="shortcut icon"]');
+            if (shopShortcutLink) shopShortcutLink.setAttribute('href', '/icons/shop-icon-192x192.png?v=2027shop1');
+            var shopAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+            if (shopAppleIcon) shopAppleIcon.setAttribute('href', '/icons/shop-apple-touch-icon-180x180.png?v=2027shop1');
+            return;
           }
-          var shopAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-          if (shopAppleTitle) shopAppleTitle.setAttribute('content', 'Mini Merchant');
-          var shopThemeMeta = document.querySelector('meta[name="theme-color"]');
-          if (shopThemeMeta) shopThemeMeta.setAttribute('content', '#B45309');
-          var shopIconLink = document.querySelector('link[rel="icon"]');
-          if (shopIconLink) shopIconLink.setAttribute('href', '/icons/shop-icon-512x512.png?v=2027shop1');
-          var shopShortcutLink = document.querySelector('link[rel="shortcut icon"]');
-          if (shopShortcutLink) shopShortcutLink.setAttribute('href', '/icons/shop-icon-192x192.png?v=2027shop1');
-          var shopAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (shopAppleIcon) shopAppleIcon.setAttribute('href', '/icons/shop-apple-touch-icon-180x180.png?v=2027shop1');
+          var isRiderPortal =
+            host === 'rider.minishoplaos.net' ||
+            host.indexOf('rider.') === 0 ||
+            /^rider[-.]/.test(host) ||
+            path === '/rider' ||
+            path.indexOf('/rider/') === 0 ||
+            /[?&]portal=rider(?:&|$)/i.test(search);
+          if (!isRiderPortal) return;
+          window.__MINISHOP_PORTAL__ = 'rider';
+          document.title = 'Mini Shop Rider — ລະບົບໄຣເດີ້ຈັດສົ່ງ';
+          var riderManifestLink = document.querySelector('link[rel="manifest"]');
+          if (riderManifestLink) {
+            riderManifestLink.setAttribute('href', '/manifest-rider.json?v=2027rider1');
+          }
+          var riderAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (riderAppleTitle) riderAppleTitle.setAttribute('content', 'Mini Rider');
+          var riderThemeMeta = document.querySelector('meta[name="theme-color"]');
+          if (riderThemeMeta) riderThemeMeta.setAttribute('content', '#059669');
+          var riderIconLink = document.querySelector('link[rel="icon"]');
+          if (riderIconLink) riderIconLink.setAttribute('href', '/icons/rider-icon-512x512.png?v=2027rider1');
+          var riderShortcutLink = document.querySelector('link[rel="shortcut icon"]');
+          if (riderShortcutLink) riderShortcutLink.setAttribute('href', '/icons/rider-icon-192x192.png?v=2027rider1');
+          var riderAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (riderAppleIcon) riderAppleIcon.setAttribute('href', '/icons/rider-apple-touch-icon-180x180.png?v=2027rider1');
         } catch (e) {}
       })();
     </script>

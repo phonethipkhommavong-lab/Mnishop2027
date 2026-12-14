@@ -33,6 +33,7 @@ import {
   ProductSize,
   ProductVariant,
   PromoAdRecord,
+  RiderSessionState,
   SavedAddress,
   SavedBankAccount,
   ShopApplicationFieldRejection,
@@ -195,10 +196,18 @@ import { AuthGateModal } from './components/AuthGateModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
 import { ShopPortalLoginScreen } from './components/ShopPortalLoginScreen';
+import { RiderPortalLoginScreen } from './components/RiderPortalLoginScreen';
+import { RiderPortalDashboard } from './components/RiderPortalDashboard';
 import { AdminEmailApprovalModal } from './components/AdminEmailApprovalModal';
+import {
+  fetchRiderSession,
+  isValidRiderSession,
+  logoutRiderAccount,
+} from './services/riderAuthService';
 import {
   getCustomerStorefrontUrl,
   isAdminPortalLocation,
+  isRiderPortalLocation,
   isShopPortalLocation,
 } from './utils/portalMode';
 import { UnauthGateView } from './components/UnauthGateView';
@@ -699,6 +708,12 @@ export default function App() {
   const [isShopPortal] = useState<boolean>(() => isShopPortalLocation());
   const [isCheckingShopPortalSession, setIsCheckingShopPortalSession] =
     useState<boolean>(() => isShopPortalLocation());
+  const [isRiderPortal] = useState<boolean>(() => isRiderPortalLocation());
+  const [isCheckingRiderPortalSession, setIsCheckingRiderPortalSession] =
+    useState<boolean>(() => isRiderPortalLocation());
+  const [riderSession, setRiderSession] = useState<RiderSessionState>({
+    authenticated: false,
+  });
   const [adminSession, setAdminSession] = useState<AdminSessionState>({
     authenticated: false,
   });
@@ -5971,6 +5986,117 @@ export default function App() {
     );
   }, [isAdminPortal, isShopPortal, language, showToast]);
 
+  // Dedicated Rider Portal (rider.minishoplaos.net / /rider) isolated session lifecycle
+  useEffect(() => {
+    if (!isRiderPortal) return;
+    let active = true;
+    setIsCheckingRiderPortalSession(true);
+    fetchRiderSession()
+      .then((session) => {
+        if (!active) return;
+        const valid = isValidRiderSession(session);
+        setRiderSession(valid ? session : { authenticated: false });
+        setIsRestoringSession(false);
+        setIsCheckingRiderPortalSession(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRiderSession({ authenticated: false });
+        setIsRestoringSession(false);
+        setIsCheckingRiderPortalSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isRiderPortal]);
+
+  useEffect(() => {
+    if (!isRiderPortal || !riderSession.authenticated || !riderSession.expiresAt) return;
+
+    const handleRiderExpired = () => {
+      void logoutRiderAccount();
+      setRiderSession({ authenticated: false });
+      setToastMessage(
+        language === 'th'
+          ? 'ครบกำหนดสถานะเข้าสู่ระบบไรเดอร์ 7 วันแล้ว กรุณาเข้าสู่ระบบใหม่'
+          : language === 'en'
+          ? 'Your 7-day Rider session has expired. Please sign in again.'
+          : language === 'zh'
+          ? '骑手登录状态已满 7 天，请重新登录'
+          : 'ຄົບກຳນົດການເຂົ້າລະບົບໄຣເດີ້ 7 ວັນແລ້ວ ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່'
+      );
+    };
+
+    const checkExpiry = () => {
+      if (!isValidRiderSession(riderSession)) {
+        handleRiderExpired();
+      }
+    };
+
+    const revalidate = async () => {
+      if (!isValidRiderSession(riderSession)) {
+        handleRiderExpired();
+        return;
+      }
+      const fresh = await fetchRiderSession();
+      if (!isValidRiderSession(fresh)) {
+        handleRiderExpired();
+      } else {
+        setRiderSession(fresh);
+      }
+    };
+
+    checkExpiry();
+    const intervalId = window.setInterval(checkExpiry, 60 * 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void revalidate();
+      }
+    };
+    window.addEventListener('focus', revalidate);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', revalidate);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isRiderPortal, language, riderSession]);
+
+  const handleRiderLoginSuccess = useCallback(
+    (session: RiderSessionState) => {
+      if (!isValidRiderSession(session)) {
+        setRiderSession({ authenticated: false });
+        return;
+      }
+      setRiderSession(session);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(
+        language === 'th'
+          ? `เข้าสู่ระบบไรเดอร์สำเร็จ (${session.displayName || session.riderId || ''})`
+          : language === 'en'
+          ? `Signed in to Rider Portal (${session.displayName || session.riderId || ''})`
+          : language === 'zh'
+          ? `已登录骑手端 (${session.displayName || session.riderId || ''})`
+          : `ເຂົ້າສູ່ລະບົບໄຣເດີ້ສຳເລັດ (${session.displayName || session.riderId || ''})`
+      );
+    },
+    [language, showToast]
+  );
+
+  const handleLogoutRider = useCallback(async () => {
+    await logoutRiderAccount();
+    setRiderSession({ authenticated: false });
+    showToast(
+      language === 'th'
+        ? 'ออกจากระบบไรเดอร์แล้ว'
+        : language === 'en'
+        ? 'Signed out of Rider Portal'
+        : language === 'zh'
+        ? '已退出骑手端'
+        : 'ອອກຈາກລະບົບໄຣເດີ້ແລ້ວ'
+    );
+  }, [language, showToast]);
+
   const handleAdminEmailApprovalSuccess = useCallback(
     (
       session: AdminSessionState,
@@ -8132,6 +8258,14 @@ export default function App() {
 
   // Silently keep already-granted phone push subscriptions synced with server across logins & cold starts
   useEffect(() => {
+    if (isRiderPortal && isValidRiderSession(riderSession)) {
+      void syncExistingPushSubscription({
+        customerId: riderSession.riderId,
+        phone: riderSession.phone,
+        role: 'rider',
+      });
+      return;
+    }
     if (!currentCustomer?.customerId && !isPlatformAdmin && !isShopOwnerSession) return;
     if (isPlatformAdmin) {
       void syncExistingPushSubscription({
@@ -8160,7 +8294,9 @@ export default function App() {
     currentCustomer?.customerId,
     currentCustomer?.phone,
     isPlatformAdmin,
+    isRiderPortal,
     isShopOwnerSession,
+    riderSession,
   ]);
 
   // Handle tapping or receiving a phone push notification
@@ -9942,6 +10078,252 @@ export default function App() {
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
             className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-amber-950 text-white text-sm font-medium shadow-lg border border-amber-700 max-w-sm"
+          >
+            {toastMessage}
+          </SwipeableToast>
+        )}
+        {pageLoaderOverlay}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DEDICATED RIDER PORTAL (rider.minishoplaos.net / /rider / ?portal=rider)
+  // Isolated mobile-first delivery app — strictly verified rider sessions only
+  // =========================================================================
+  if (isRiderPortal) {
+    if (isCheckingRiderPortalSession) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Loading Mini Shop Rider Portal"
+          className="w-full min-h-screen relative bg-transparent"
+        >
+          <AmbientGlassBackground />
+          {pageLoaderOverlay}
+        </div>
+      );
+    }
+
+    const toggleRiderPortalTheme = () => {
+      handleConfirmThemeMode(themeMode === 'dark' ? 'light' : 'dark');
+    };
+
+    if (!isValidRiderSession(riderSession)) {
+      return (
+        <>
+          <RiderPortalLoginScreen
+            language={language}
+            onChangeLanguage={setLanguage}
+            themeMode={themeMode}
+            onToggleThemeMode={toggleRiderPortalTheme}
+            onSuccess={handleRiderLoginSuccess}
+          />
+          {toastMessage && (
+            <SwipeableToast
+              onDismiss={() => setToastMessage(null)}
+              className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-emerald-950 text-white text-sm font-medium shadow-lg border border-emerald-700 max-w-sm"
+            >
+              {toastMessage}
+            </SwipeableToast>
+          )}
+          {pageLoaderOverlay}
+        </>
+      );
+    }
+
+    const isDarkRiderPortal = themeMode === 'dark';
+    const storefrontOrigin = getCustomerStorefrontUrl();
+    const riderBadgeLabel =
+      language === 'th'
+        ? 'ไรเดอร์จัดส่ง'
+        : language === 'en'
+        ? 'Express Rider'
+        : language === 'zh'
+        ? '配送骑手'
+        : 'ໄຣເດີ້ຈັດສົ່ງ';
+
+    return (
+      <div
+        className={`w-full min-h-screen flex flex-col relative ${
+          isDarkRiderPortal
+            ? 'bg-[#031A14] text-emerald-50'
+            : 'bg-gradient-to-b from-[#ECFDF5] via-[#F7FEFA] to-[#ECFDF5] text-[#064E3B]'
+        }`}
+      >
+        <header
+          className={`sticky top-0 z-30 w-full backdrop-blur-2xl border-b transition-colors ${
+            isDarkRiderPortal
+              ? 'bg-[#05241C]/94 border-emerald-500/25 shadow-[0_8px_28px_-10px_rgba(2,12,8,0.82)]'
+              : 'bg-gradient-to-r from-white/94 via-[#ECFDF5]/92 to-[#D1FAE5]/88 border-emerald-200/80 shadow-[0_8px_28px_-10px_rgba(5,150,105,0.16)]'
+          }`}
+        >
+          <div className="w-full max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            {/* Brand + Rider Identity */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-10 h-10 shrink-0 flex items-center justify-center overflow-visible">
+                <img
+                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
+                  alt="Mini Shop 2027"
+                  className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(5,150,105,0.3)]"
+                />
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center p-1 shrink-0">
+                <img
+                  src="/assets/clean/logo_rider_portal.png?v=2027rider1"
+                  alt="Mini Shop Rider"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p
+                    className={`font-display text-sm sm:text-base font-extrabold leading-tight truncate ${
+                      isDarkRiderPortal ? 'text-white' : 'text-[#064E3B]'
+                    }`}
+                  >
+                    {riderSession.displayName || 'Mini Shop Rider'}
+                  </p>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shrink-0">
+                    {riderBadgeLabel}
+                  </span>
+                </div>
+                <p
+                  className={`text-[11px] font-mono truncate ${
+                    isDarkRiderPortal ? 'text-emerald-200/80' : 'text-[#047857]'
+                  }`}
+                >
+                  ID: {riderSession.riderId} · {riderSession.phone}
+                </p>
+              </div>
+            </div>
+
+            {/* Utility Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div
+                className={`hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-full border ${
+                  isDarkRiderPortal
+                    ? 'bg-emerald-950/90 border-emerald-500/30'
+                    : 'bg-white/90 border-emerald-200'
+                }`}
+              >
+                {(['lo', 'th', 'en', 'zh'] as const).map((langCode) => (
+                  <button
+                    key={langCode}
+                    type="button"
+                    onClick={() => setLanguage(langCode)}
+                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                      language === langCode
+                        ? 'bg-emerald-600 text-white'
+                        : isDarkRiderPortal
+                        ? 'text-emerald-100/80 hover:text-white'
+                        : 'text-emerald-900/75 hover:text-emerald-950'
+                    }`}
+                  >
+                    {langCode === 'lo'
+                      ? 'ລາວ'
+                      : langCode === 'th'
+                      ? 'ไทย'
+                      : langCode === 'en'
+                      ? 'EN'
+                      : '中文'}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleRiderPortalTheme}
+                title={isDarkRiderPortal ? 'Light Mode' : 'Dark Mode'}
+                aria-label={isDarkRiderPortal ? 'Light Mode' : 'Dark Mode'}
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] cursor-pointer ${
+                  isDarkRiderPortal
+                    ? 'bg-emerald-950/90 border-emerald-500/35 text-emerald-300 hover:bg-emerald-900'
+                    : 'bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50 shadow-xs'
+                }`}
+              >
+                {isDarkRiderPortal ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
+              <a
+                href={storefrontOrigin}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={storefrontOrigin}
+                className={`hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full border transition-all ${
+                  isDarkRiderPortal
+                    ? 'bg-emerald-950/85 border-emerald-500/35 text-emerald-200 hover:bg-emerald-900'
+                    : 'bg-white/95 border-emerald-200 text-[#064E3B] hover:bg-white shadow-xs'
+                }`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
+                <span>
+                  {language === 'th'
+                    ? 'หน้าร้าน'
+                    : language === 'en'
+                    ? 'Store'
+                    : language === 'zh'
+                    ? '商城'
+                    : 'ໜ້າຮ້ານ'}
+                </span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void handleLogoutRider()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-extrabold rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition-all active:scale-[0.97] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>
+                  {language === 'th'
+                    ? 'ออก'
+                    : language === 'en'
+                    ? 'Sign Out'
+                    : language === 'zh'
+                    ? '退出'
+                    : 'ອອກ'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full relative z-10">
+          <SafeSection name="RiderPortalDashboard" variant="section">
+            <RiderPortalDashboard
+              language={language}
+              themeMode={themeMode}
+              session={riderSession}
+              onSessionUpdated={setRiderSession}
+              onOrderSynced={(updatedOrder) => {
+                setOrders((prev) => {
+                  const exists = prev.some((o) => o.orderId === updatedOrder.orderId);
+                  return exists
+                    ? prev.map((o) =>
+                        o.orderId === updatedOrder.orderId ? updatedOrder : o
+                      )
+                    : [updatedOrder, ...prev];
+                });
+                if (firebaseUserRef.current) {
+                  saveOrderToCloud(firebaseUserRef.current.uid, updatedOrder).catch(
+                    () => {}
+                  );
+                }
+              }}
+              onNotify={(msg) => showToast(msg)}
+            />
+          </SafeSection>
+        </main>
+
+        {toastMessage && (
+          <SwipeableToast
+            onDismiss={() => setToastMessage(null)}
+            className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-emerald-950 text-white text-sm font-medium shadow-lg border border-emerald-600 max-w-sm"
           >
             {toastMessage}
           </SwipeableToast>

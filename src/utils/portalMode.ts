@@ -2,6 +2,7 @@ export type MiniShopPortalMode = 'customer' | 'admin' | 'shop' | 'rider';
 
 export const ADMIN_PORTAL_PRODUCTION_ORIGIN = 'https://admin.minishoplaos.net';
 export const SHOP_PORTAL_PRODUCTION_ORIGIN = 'https://shop.minishoplaos.net';
+export const RIDER_PORTAL_PRODUCTION_ORIGIN = 'https://rider.minishoplaos.net';
 export const CUSTOMER_PORTAL_PRODUCTION_ORIGIN = 'https://www.minishoplaos.net';
 
 function normalizeHost(hostname: string): string {
@@ -86,9 +87,47 @@ export function isShopPortalLocation(
 }
 
 /**
- * Resolves the active portal mode for the 4-portal architecture.
- * Activates `'admin'`, `'shop'`, and `'customer'`; `'rider'`
- * will be enabled in its dedicated chat without cross-portal regressions.
+ * Detects whether the current browser URL belongs to the dedicated Rider Portal:
+ *  - Dedicated subdomain: `rider.minishoplaos.net`, `rider.localhost`, `rider-*.vercel.app`
+ *  - Transition / local path: `/rider` or `/rider/...`
+ *  - Preview query flag: `?portal=rider`
+ */
+export function isRiderPortalLocation(
+  loc: Pick<Location, 'hostname' | 'pathname' | 'search'> | undefined =
+    typeof window !== 'undefined' ? window.location : undefined
+): boolean {
+  if (!loc) return false;
+  if (isAdminPortalLocation(loc) || isShopPortalLocation(loc)) return false;
+  const host = normalizeHost(loc.hostname);
+  const path = String(loc.pathname || '').toLowerCase();
+
+  if (
+    host === 'rider.minishoplaos.net' ||
+    host.startsWith('rider.') ||
+    /^rider[-.]/.test(host)
+  ) {
+    return true;
+  }
+
+  if (path === '/rider' || path.startsWith('/rider/')) {
+    return true;
+  }
+
+  try {
+    const params = new URLSearchParams(loc.search || '');
+    if ((params.get('portal') || '').trim().toLowerCase() === 'rider') {
+      return true;
+    }
+  } catch {
+    // ignore malformed search string
+  }
+
+  return false;
+}
+
+/**
+ * Resolves the active portal mode for the 4-portal architecture:
+ * `'admin'`, `'shop'`, `'rider'`, or `'customer'`.
  */
 export function detectPortalMode(
   loc: Pick<Location, 'hostname' | 'pathname' | 'search'> | undefined =
@@ -99,6 +138,9 @@ export function detectPortalMode(
   }
   if (isShopPortalLocation(loc)) {
     return 'shop';
+  }
+  if (isRiderPortalLocation(loc)) {
+    return 'rider';
   }
   return 'customer';
 }
@@ -129,8 +171,21 @@ export function isDedicatedShopSubdomain(
   );
 }
 
+export function isDedicatedRiderSubdomain(
+  loc: Pick<Location, 'hostname'> | undefined =
+    typeof window !== 'undefined' ? window.location : undefined
+): boolean {
+  if (!loc) return false;
+  const host = normalizeHost(loc.hostname);
+  return (
+    host === 'rider.minishoplaos.net' ||
+    host.startsWith('rider.') ||
+    /^rider[-.]/.test(host)
+  );
+}
+
 /**
- * Returns the storefront URL for opening the Customer site from the Admin or Shop Portal.
+ * Returns the storefront URL for opening the Customer site from Admin, Shop, or Rider Portals.
  */
 export function getCustomerStorefrontUrl(): string {
   if (typeof window === 'undefined') return CUSTOMER_PORTAL_PRODUCTION_ORIGIN;
@@ -142,7 +197,7 @@ export function getCustomerStorefrontUrl(): string {
 }
 
 /**
- * Returns the Admin Portal URL (used e.g. when an Admin accidentally opens the Shop Portal).
+ * Returns the Admin Portal URL.
  */
 export function getAdminPortalUrl(): string {
   if (typeof window === 'undefined') return ADMIN_PORTAL_PRODUCTION_ORIGIN;
@@ -163,4 +218,16 @@ export function getShopPortalUrl(): string {
     return SHOP_PORTAL_PRODUCTION_ORIGIN;
   }
   return `${window.location.origin}/shop`;
+}
+
+/**
+ * Returns the Dedicated Rider Portal URL.
+ */
+export function getRiderPortalUrl(): string {
+  if (typeof window === 'undefined') return RIDER_PORTAL_PRODUCTION_ORIGIN;
+  const host = normalizeHost(window.location.hostname);
+  if (host.endsWith('minishoplaos.net')) {
+    return RIDER_PORTAL_PRODUCTION_ORIGIN;
+  }
+  return `${window.location.origin}/rider`;
 }

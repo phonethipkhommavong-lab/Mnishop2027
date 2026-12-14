@@ -9,6 +9,7 @@ export type RealtimeEventType =
   | 'customer_deleted'
   | 'orders_updated'
   | 'managed_admins_updated'
+  | 'riders_updated'
   | 'chat_updated'
   | 'ads_updated'
   | 'presence_updated';

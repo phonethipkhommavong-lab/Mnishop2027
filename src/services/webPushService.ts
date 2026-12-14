@@ -1,5 +1,6 @@
 import { AppLanguage } from '../types/shop';
 import { getAdminAuthHeaders } from './adminAuthService';
+import { getRiderAuthHeaders } from './riderAuthService';
 
 const PUSH_DISMISSED_UNTIL_KEY = 'minishop_push_prompt_dismissed_until_v1';
 const PUSH_ENDPOINT_KEY = 'minishop_push_active_endpoint_v1';
@@ -113,7 +114,7 @@ async function postSubscriptionToServer(params: {
   subscription: PushSubscription;
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin' | 'shop_owner';
+  role: 'customer' | 'admin' | 'shop_owner' | 'rider';
 }): Promise<boolean> {
   try {
     const subJson = params.subscription.toJSON();
@@ -121,7 +122,9 @@ async function postSubscriptionToServer(params: {
       return false;
     }
     const headers: HeadersInit =
-      params.role === 'admin' || params.role === 'shop_owner'
+      params.role === 'rider'
+        ? getRiderAuthHeaders(true)
+        : params.role === 'admin' || params.role === 'shop_owner'
         ? getAdminAuthHeaders(true)
         : {
             'Content-Type': 'application/json',
@@ -162,7 +165,7 @@ async function postSubscriptionToServer(params: {
 export async function subscribeCurrentDeviceToWebPush(params: {
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin' | 'shop_owner';
+  role: 'customer' | 'admin' | 'shop_owner' | 'rider';
 }): Promise<{ ok: boolean; permission: WebPushPermissionStatus; error?: string }> {
   if (!isWebPushSupported()) {
     return {
@@ -240,7 +243,7 @@ export async function subscribeCurrentDeviceToWebPush(params: {
 export async function syncExistingPushSubscription(params: {
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin' | 'shop_owner';
+  role: 'customer' | 'admin' | 'shop_owner' | 'rider';
 }): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   if (Notification.permission !== 'granted') return false;

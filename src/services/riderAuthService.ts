@@ -1,0 +1,356 @@
+import {
+  OrderRecord,
+  RiderAccountProfile,
+  RiderSessionState,
+  RiderVehicleType,
+  StoreProfile,
+} from '../types/shop';
+
+export const RIDER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+// Strictly in-memory session & Bearer token fallback (never written to localStorage)
+let inMemoryRiderToken: string | null = null;
+let inMemoryRiderSession: RiderSessionState | null = null;
+
+function toAsciiDigits(raw: string): string {
+  return raw
+    .replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0e50))
+    .replace(/[໐-໙]/g, (ch) => String(ch.charCodeAt(0) - 0x0ed0))
+    .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 0xff10));
+}
+
+function normalizePhoneDigits(raw: string): string {
+  const digits = toAsciiDigits(raw).replace(/\D/g, '');
+  if (!digits) return '';
+  if (/^008560?[23]0\d{7,8}$/.test(digits)) {
+    return digits.replace(/^008560?/, '0');
+  }
+  if (/^8560?[23]0\d{7,8}$/.test(digits)) {
+    return digits.replace(/^8560?/, '0');
+  }
+  if (/^20\d{8}$/.test(digits)) {
+    return `0${digits}`;
+  }
+  if (/^30\d{7}$/.test(digits)) {
+    return `0${digits}`;
+  }
+  return digits;
+}
+
+function cleanRiderIdStrict(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, '-')
+    .trim();
+}
+
+function normalizePasswordInput(raw: string): string {
+  return toAsciiDigits(raw)
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .trim();
+}
+
+function isApiEndpointUnavailable(res: Response): boolean {
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('application/json')) return true;
+  if (res.status === 404 || res.status === 405 || res.status === 502) return true;
+  return false;
+}
+
+export function isValidRiderSession(
+  session: RiderSessionState | null | undefined
+): boolean {
+  if (!session || !session.authenticated) return false;
+  if (typeof session.expiresAt !== 'number' || Date.now() >= session.expiresAt) {
+    return false;
+  }
+  if (!cleanRiderIdStrict(session.riderId || '')) return false;
+  if (!normalizePhoneDigits(session.phone || '')) return false;
+  return true;
+}
+
+export function getRiderAuthHeaders(includeJson = true): HeadersInit {
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (inMemoryRiderToken) {
+    headers.Authorization = `Bearer ${inMemoryRiderToken}`;
+  }
+  return headers;
+}
+
+export async function fetchRiderSession(): Promise<RiderSessionState> {
+  try {
+    const res = await fetch('/api/rider/session', {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: getRiderAuthHeaders(false),
+    });
+    if (!isApiEndpointUnavailable(res) && res.ok) {
+      const serverSession = (await res.json()) as RiderSessionState;
+      if (isValidRiderSession(serverSession)) {
+        const normalized: RiderSessionState = {
+          authenticated: true,
+          accountId: serverSession.accountId,
+          riderId: serverSession.riderId,
+          phone: serverSession.phone,
+          displayName: serverSession.displayName || 'Rider',
+          vehicleType: serverSession.vehicleType || 'motorcycle',
+          plateNumber: serverSession.plateNumber,
+          serviceProvince: serverSession.serviceProvince,
+          isOnline: serverSession.isOnline !== false,
+          expiresAt: serverSession.expiresAt,
+        };
+        inMemoryRiderSession = normalized;
+        return normalized;
+      }
+      inMemoryRiderToken = null;
+      inMemoryRiderSession = null;
+      return { authenticated: false };
+    }
+  } catch {
+    // Keep in-memory session only on transient network hiccup
+  }
+
+  if (isValidRiderSession(inMemoryRiderSession)) {
+    return inMemoryRiderSession!;
+  }
+  inMemoryRiderToken = null;
+  inMemoryRiderSession = null;
+  return { authenticated: false };
+}
+
+export async function loginRiderWithCredentials(params: {
+  phone: string;
+  riderId: string;
+  password: string;
+}): Promise<RiderSessionState> {
+  const cleanPhone = normalizePhoneDigits(params.phone);
+  const cleanRiderId = cleanRiderIdStrict(params.riderId);
+  const cleanPass = normalizePasswordInput(params.password);
+
+  if (!cleanPhone || !cleanRiderId || !cleanPass) {
+    throw new Error(
+      'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບທັງ 3 ຊ່ອງ: ເບີໂທລະສັບ, ລະຫັດໄຣເດີ້ (Rider ID) ແລະ ລະຫັດຜ່ານ'
+    );
+  }
+
+  const res = await fetch('/api/rider/login', {
+    method: 'POST',
+    credentials: 'include',
+    headers: getRiderAuthHeaders(true),
+    body: JSON.stringify({
+      phone: cleanPhone,
+      riderId: cleanRiderId,
+      password: cleanPass,
+    }),
+  });
+
+  if (isApiEndpointUnavailable(res)) {
+    throw new Error('ບໍ່ສາມາດເຊື່ອມຕໍ່ເຊີບເວີຢືນຢັນຕົວຕົນໄຣເດີ້ໄດ້ ກະລຸນາລອງໃໝ່');
+  }
+
+  const data = (await res.json().catch(() => ({}))) as RiderSessionState & {
+    token?: string;
+    error?: string;
+  };
+  if (res.ok && isValidRiderSession(data)) {
+    if (typeof data.token === 'string' && data.token) {
+      inMemoryRiderToken = data.token;
+    }
+    const session: RiderSessionState = {
+      authenticated: true,
+      accountId: data.accountId,
+      riderId: data.riderId,
+      phone: data.phone,
+      displayName: data.displayName || 'Rider',
+      vehicleType: data.vehicleType || 'motorcycle',
+      plateNumber: data.plateNumber,
+      serviceProvince: data.serviceProvince,
+      isOnline: data.isOnline !== false,
+      expiresAt: data.expiresAt || Date.now() + RIDER_SESSION_TTL_MS,
+    };
+    inMemoryRiderSession = session;
+    return session;
+  }
+
+  throw new Error(
+    data.error ||
+      'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບເບີໂທລະສັບ, ລະຫັດໄຣເດີ້ ແລະ ລະຫັດຜ່ານ'
+  );
+}
+
+export async function registerRiderApplication(payload: {
+  displayName: string;
+  phone: string;
+  password: string;
+  vehicleType: RiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+}): Promise<{ rider: RiderAccountProfile; message: string }> {
+  const res = await fetch('/api/rider/register', {
+    method: 'POST',
+    credentials: 'include',
+    headers: getRiderAuthHeaders(true),
+    body: JSON.stringify({
+      displayName: payload.displayName.trim(),
+      phone: normalizePhoneDigits(payload.phone),
+      password: normalizePasswordInput(payload.password),
+      vehicleType: payload.vehicleType,
+      plateNumber: payload.plateNumber?.trim() || '',
+      serviceProvince: payload.serviceProvince?.trim() || '',
+    }),
+  });
+
+  if (isApiEndpointUnavailable(res)) {
+    throw new Error('ບໍ່ສາມາດເຊື່ອມຕໍ່ເຊີບເວີໄດ້ ກະລຸນາລອງໃໝ່');
+  }
+
+  const data = (await res.json().catch(() => ({}))) as {
+    rider?: RiderAccountProfile;
+    message?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.rider) {
+    throw new Error(data.error || 'ບໍ່ສາມາດສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ໄດ້');
+  }
+  return {
+    rider: data.rider,
+    message:
+      data.message ||
+      'ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດແລ້ວ — ລໍຖ້າແອັດມິນອະນຸມັດສິດເພື່ອເລີ່ມຮັບງານ',
+  };
+}
+
+export async function logoutRiderAccount(): Promise<void> {
+  const headers = getRiderAuthHeaders(false);
+  inMemoryRiderToken = null;
+  inMemoryRiderSession = null;
+  await fetch('/api/rider/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+  }).catch(() => undefined);
+}
+
+export async function updateRiderDutyProfile(payload: {
+  isOnline?: boolean;
+  vehicleType?: RiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+}): Promise<RiderSessionState> {
+  const res = await fetch('/api/rider/duty', {
+    method: 'POST',
+    credentials: 'include',
+    headers: getRiderAuthHeaders(true),
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    session?: RiderSessionState;
+    token?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.session) {
+    throw new Error(data.error || 'ບໍ່ສາມາດອັບເດດສະຖານະໄຣເດີ້ໄດ້');
+  }
+  if (typeof data.token === 'string' && data.token) {
+    inMemoryRiderToken = data.token;
+  }
+  inMemoryRiderSession = data.session;
+  return data.session;
+}
+
+export interface RiderOrdersSnapshot {
+  orders: OrderRecord[];
+  stores: Array<
+    Pick<StoreProfile, 'id' | 'name' | 'logoUrl' | 'city' | 'shopType'> & {
+      phone?: string;
+      province?: string;
+      district?: string;
+      village?: string;
+    }
+  >;
+  serverTime?: number;
+}
+
+export async function fetchRiderOrdersSnapshot(): Promise<RiderOrdersSnapshot> {
+  const res = await fetch('/api/rider/orders', {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: getRiderAuthHeaders(false),
+  });
+  const data = (await res.json().catch(() => ({}))) as RiderOrdersSnapshot & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'ບໍ່ສາມາດໂຫຼດລາຍການງານຈັດສົ່ງໄດ້');
+  }
+  return {
+    orders: Array.isArray(data.orders) ? data.orders : [],
+    stores: Array.isArray(data.stores) ? data.stores : [],
+    serverTime: data.serverTime,
+  };
+}
+
+export async function acceptRiderOrder(
+  orderId: string,
+  note?: string
+): Promise<OrderRecord> {
+  const res = await fetch(
+    `/api/rider/orders/${encodeURIComponent(orderId)}/accept`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: getRiderAuthHeaders(true),
+      body: JSON.stringify({ note: note?.trim() || '' }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    order?: OrderRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.order) {
+    throw new Error(data.error || 'ບໍ່ສາມາດຮັບງານຈັດສົ່ງນີ້ໄດ້');
+  }
+  return data.order;
+}
+
+export async function deliverRiderOrderWithProof(
+  orderId: string,
+  params: {
+    deliveryProofImageUrl: string;
+    note?: string;
+  }
+): Promise<OrderRecord> {
+  if (!params.deliveryProofImageUrl || !params.deliveryProofImageUrl.trim()) {
+    throw new Error(
+      'ຕ້ອງຖ່າຍຮູບຫຼັກຖານການຈັດສົ່ງດ້ວຍກ້ອງສົດກ່ອນຢືນຢັນຈັດສົ່ງສຳເລັດ'
+    );
+  }
+  const res = await fetch(
+    `/api/rider/orders/${encodeURIComponent(orderId)}/deliver`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: getRiderAuthHeaders(true),
+      body: JSON.stringify({
+        deliveryProofImageUrl: params.deliveryProofImageUrl,
+        note: params.note?.trim() || '',
+      }),
+    }
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    order?: OrderRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.order) {
+    throw new Error(data.error || 'ບໍ່ສາມາດຢືນຢັນການຈັດສົ່ງສຳເລັດໄດ້');
+  }
+  return data.order;
+}

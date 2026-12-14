@@ -848,6 +848,18 @@ export async function saveOrderToCloud(
       deliveryProofAt: order.deliveryProofAt
         ? trimMax(order.deliveryProofAt, 64)
         : undefined,
+      riderId: order.riderId ? trimMax(order.riderId, 64) : undefined,
+      riderAccountId: order.riderAccountId
+        ? trimMax(order.riderAccountId, 80)
+        : undefined,
+      riderName: order.riderName ? trimMax(order.riderName, 120) : undefined,
+      riderPhone: order.riderPhone ? trimMax(order.riderPhone, 32) : undefined,
+      riderAssignedAt: order.riderAssignedAt
+        ? trimMax(order.riderAssignedAt, 64)
+        : undefined,
+      riderPickedUpAt: order.riderPickedUpAt
+        ? trimMax(order.riderPickedUpAt, 64)
+        : undefined,
       outOfStockRefunded:
         typeof order.outOfStockRefunded === 'boolean'
           ? order.outOfStockRefunded
@@ -882,6 +894,12 @@ export async function saveOrderToCloud(
       const hasExtendedKeys =
         Boolean(payload.packingProofImageUrl) ||
         Boolean(payload.deliveryProofImageUrl) ||
+        Boolean(payload.riderId) ||
+        Boolean(payload.riderAccountId) ||
+        Boolean(payload.riderName) ||
+        Boolean(payload.riderPhone) ||
+        Boolean(payload.riderAssignedAt) ||
+        Boolean(payload.riderPickedUpAt) ||
         payload.cancelRefundedToCredit !== undefined ||
         payload.cancelRefundAmount !== undefined ||
         Boolean(payload.cancelReason) ||
@@ -901,6 +919,12 @@ export async function saveOrderToCloud(
           packingProofAt: undefined,
           deliveryProofImageUrl: undefined,
           deliveryProofAt: undefined,
+          riderId: undefined,
+          riderAccountId: undefined,
+          riderName: undefined,
+          riderPhone: undefined,
+          riderAssignedAt: undefined,
+          riderPickedUpAt: undefined,
           cancelRefundedToCredit: undefined,
           cancelRefundAmount: undefined,
           cancelReason: undefined,

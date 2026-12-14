@@ -455,6 +455,12 @@ export interface OrderRecord {
   packingProofAt?: string;
   deliveryProofImageUrl?: string;
   deliveryProofAt?: string;
+  riderId?: string;
+  riderAccountId?: string;
+  riderName?: string;
+  riderPhone?: string;
+  riderAssignedAt?: string;
+  riderPickedUpAt?: string;
   outOfStockRefunded?: boolean;
   outOfStockRefundAmount?: number;
   cancelRefundedToCredit?: boolean;
@@ -683,4 +689,37 @@ export interface PromoAdRecord {
   expiresAt: number;
   lockedUntil: number;
 }
+
+export type RiderVehicleType = 'motorcycle' | 'car' | 'van' | 'tuk_tuk';
+export type RiderAccountStatus = 'pending_approval' | 'active' | 'suspended';
+
+export interface RiderAccountProfile {
+  id: string;
+  riderId: string;
+  phone: string;
+  displayName: string;
+  vehicleType: RiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+  isOnline: boolean;
+  status: RiderAccountStatus;
+  approvedBy?: string;
+  approvedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RiderSessionState {
+  authenticated: boolean;
+  accountId?: string;
+  riderId?: string;
+  phone?: string;
+  displayName?: string;
+  vehicleType?: RiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+  isOnline?: boolean;
+  expiresAt?: number;
+}
+
 

@@ -26,6 +26,12 @@ const CUSTOMER_SESSION_TTL_SECONDS = 3 * 24 * 60 * 60;
 const CUSTOMER_MAX_FAILED_ATTEMPTS = 8;
 const CUSTOMER_LOCKOUT_WINDOW_MS = 10 * 60 * 1000;
 
+const RIDER_COOKIE_NAME = 'minishop_rider_session';
+const RIDER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const RIDER_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+const RIDER_MAX_FAILED_ATTEMPTS = 6;
+const RIDER_LOCKOUT_WINDOW_MS = 10 * 60 * 1000;
+
 const IS_VERCEL_SERVERLESS = Boolean(process.env.VERCEL);
 const BUNDLED_DB_FILE = path.resolve(__dirname, 'data', 'minishop-db.json');
 const DB_DIR = IS_VERCEL_SERVERLESS
@@ -458,10 +464,46 @@ interface StoredPushDevice {
   };
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin' | 'shop_owner';
+  role: 'customer' | 'admin' | 'shop_owner' | 'rider';
   storeId?: string;
+  riderId?: string;
   userAgent?: string;
   updatedAt: number;
+}
+
+type StoredRiderVehicleType = 'motorcycle' | 'car' | 'van' | 'tuk_tuk';
+type StoredRiderStatus = 'pending_approval' | 'active' | 'suspended';
+
+interface StoredRiderAccountRecord {
+  id: string;
+  riderId: string;
+  phone: string;
+  phoneNormalized: string;
+  displayName: string;
+  vehicleType: StoredRiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+  isOnline: boolean;
+  status: StoredRiderStatus;
+  passwordSalt: string;
+  passwordHashHex: string;
+  approvedBy?: string;
+  approvedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+interface RiderSessionPayload {
+  accountId: string;
+  riderId: string;
+  phoneNormalized: string;
+  displayName: string;
+  vehicleType: StoredRiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+  isOnline: boolean;
+  iat: number;
+  exp: number;
 }
 
 interface WebPushPayload {
@@ -486,6 +528,7 @@ interface PersistentMiniShopDb {
   approvedAdmins: ClaimedAdminRecord[];
   pendingAdminApprovals: Record<string, PendingAdminApprovalRecord>;
   managedAdmins: Record<string, ManagedAdminRecord>;
+  riders: Record<string, StoredRiderAccountRecord>;
   customers: Record<string, StoredCustomerRecord>;
   blockedPhones: Record<string, BlockedPhoneRecord>;
   orders: Record<string, Record<string, unknown>>;
@@ -524,6 +567,7 @@ function createEmptyDb(): PersistentMiniShopDb {
     approvedAdmins: [],
     pendingAdminApprovals: {},
     managedAdmins: {},
+    riders: {},
     customers: {},
     blockedPhones: {},
     orders: {},
@@ -560,6 +604,10 @@ function loadPersistentDb(): PersistentMiniShopDb {
       managedAdmins:
         parsed.managedAdmins && typeof parsed.managedAdmins === 'object'
           ? parsed.managedAdmins
+          : {},
+      riders:
+        parsed.riders && typeof parsed.riders === 'object'
+          ? parsed.riders
           : {},
       customers:
         parsed.customers && typeof parsed.customers === 'object'
@@ -1124,9 +1172,35 @@ async function sendPushToShopOwnerDevices(params: {
   });
 }
 
+async function sendPushToRiderDevices(params: {
+  riderId?: string;
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+  data?: Record<string, unknown>;
+}): Promise<number> {
+  const cleanRiderId = (params.riderId || '').trim();
+  const allDevices = Object.values(getPushSubscriptionsMap());
+  const riderDevices = allDevices.filter((dev) => {
+    if (dev.role !== 'rider') return false;
+    if (cleanRiderId && dev.riderId && dev.riderId !== cleanRiderId) return false;
+    return true;
+  });
+  if (riderDevices.length === 0) return 0;
+  return dispatchWebPushToDevices(riderDevices, {
+    title: params.title,
+    body: params.body,
+    url: params.url || '/rider',
+    tag: params.tag,
+    data: params.data,
+  });
+}
+
 let claimedAdminRecord: ClaimedAdminRecord | null = null;
 const adminFailedAttempts = new Map<string, { count: number; resetAt: number }>();
 const customerFailedAttempts = new Map<string, { count: number; resetAt: number }>();
+const riderFailedAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function toAsciiDigits(raw: string): string {
   return raw
@@ -1641,6 +1715,7 @@ function getAllowedHostnames(req: express.Request): Set<string> {
   addHost(process.env.APP_URL);
   addHost(process.env.ADMIN_APP_URL);
   addHost(process.env.SHOP_APP_URL);
+  addHost(process.env.RIDER_APP_URL);
   addHost(process.env.VERCEL_URL);
   addHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
   addHost('minishoplaos.net');
@@ -1704,6 +1779,209 @@ function buildAdminCookieHeader(
   return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(
     value
   )}; Path=/; Max-Age=${maxAgeSeconds}; ${attrs}`;
+}
+
+function buildRiderCookieHeader(
+  value: string,
+  maxAgeSeconds: number,
+  secure = true
+): string {
+  const attrs = secure
+    ? 'HttpOnly; Secure; SameSite=None; Partitioned'
+    : 'HttpOnly; SameSite=Lax';
+  return `${RIDER_COOKIE_NAME}=${encodeURIComponent(
+    value
+  )}; Path=/; Max-Age=${maxAgeSeconds}; ${attrs}`;
+}
+
+function isRiderIpLockedOut(ip: string): number {
+  const entry = riderFailedAttempts.get(ip);
+  if (!entry) return 0;
+  const now = Date.now();
+  if (now >= entry.resetAt) {
+    riderFailedAttempts.delete(ip);
+    return 0;
+  }
+  if (entry.count >= RIDER_MAX_FAILED_ATTEMPTS) {
+    return Math.ceil((entry.resetAt - now) / 1000);
+  }
+  return 0;
+}
+
+function recordFailedRiderAttempt(ip: string): void {
+  const now = Date.now();
+  const entry = riderFailedAttempts.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    riderFailedAttempts.set(ip, { count: 1, resetAt: now + RIDER_LOCKOUT_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function normalizeRiderVehicleType(raw: unknown): StoredRiderVehicleType {
+  if (raw === 'car' || raw === 'van' || raw === 'tuk_tuk') return raw;
+  return 'motorcycle';
+}
+
+function getEnvBootstrapRiderAccount(): {
+  accountId: string;
+  riderId: string;
+  phoneNormalized: string;
+  password: string;
+  displayName: string;
+  vehicleType: StoredRiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+} | null {
+  const phoneRaw = getCleanEnv('RIDER_PHONE');
+  const riderIdRaw = getCleanEnv('RIDER_ID');
+  const passwordRaw = getCleanEnv('RIDER_PASSWORD');
+  if (!phoneRaw || !riderIdRaw || !passwordRaw) return null;
+  const phoneNormalized = normalizePhoneDigits(phoneRaw);
+  const riderId = cleanAdminIdStrict(riderIdRaw);
+  const password = normalizePasswordInput(passwordRaw);
+  if (!phoneNormalized || !riderId || !password) return null;
+  return {
+    accountId: 'env_bootstrap_rider',
+    riderId,
+    phoneNormalized,
+    password,
+    displayName: getCleanEnv('RIDER_NAME') || 'Mini Shop Rider',
+    vehicleType: normalizeRiderVehicleType(getCleanEnv('RIDER_VEHICLE')),
+    plateNumber: getCleanEnv('RIDER_PLATE') || undefined,
+    serviceProvince: getCleanEnv('RIDER_PROVINCE') || undefined,
+  };
+}
+
+function toPublicRiderAccount(rec: StoredRiderAccountRecord) {
+  return {
+    id: rec.id,
+    riderId: rec.riderId,
+    phone: rec.phoneNormalized,
+    displayName: rec.displayName,
+    vehicleType: rec.vehicleType,
+    plateNumber: rec.plateNumber,
+    serviceProvince: rec.serviceProvince,
+    isOnline: rec.isOnline,
+    status: rec.status,
+    approvedBy: rec.approvedBy,
+    approvedAt: rec.approvedAt,
+    createdAt: rec.createdAt,
+    updatedAt: rec.updatedAt,
+  };
+}
+
+function signRiderToken(payload: RiderSessionPayload): string {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', ADMIN_SESSION_SECRET)
+    .update(`rider:${body}`)
+    .digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyRiderToken(token: string | undefined): RiderSessionPayload | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', ADMIN_SESSION_SECRET)
+    .update(`rider:${body}`)
+    .digest('base64url');
+
+  if (!timingSafeStringEqual(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(body, 'base64url').toString('utf8')
+    ) as Partial<RiderSessionPayload>;
+    if (
+      typeof parsed.accountId !== 'string' ||
+      !parsed.accountId.trim() ||
+      typeof parsed.riderId !== 'string' ||
+      !parsed.riderId.trim() ||
+      typeof parsed.phoneNormalized !== 'string' ||
+      !parsed.phoneNormalized.trim() ||
+      typeof parsed.exp !== 'number' ||
+      typeof parsed.iat !== 'number' ||
+      Date.now() >= parsed.exp ||
+      parsed.exp - parsed.iat > RIDER_SESSION_TTL_MS + 60_000
+    ) {
+      return null;
+    }
+
+    const ridersMap = persistentDb.riders || {};
+    const stored = ridersMap[parsed.accountId];
+    if (stored) {
+      if (stored.status !== 'active') return null;
+      return {
+        accountId: stored.id,
+        riderId: stored.riderId,
+        phoneNormalized: stored.phoneNormalized,
+        displayName: stored.displayName,
+        vehicleType: stored.vehicleType,
+        plateNumber: stored.plateNumber,
+        serviceProvince: stored.serviceProvince,
+        isOnline: stored.isOnline,
+        iat: parsed.iat,
+        exp: parsed.exp,
+      };
+    }
+
+    // Cold-start resilient stateless HMAC Rider token (e.g. serverless container recycle or env bootstrap rider)
+    return {
+      accountId: parsed.accountId,
+      riderId: parsed.riderId,
+      phoneNormalized: parsed.phoneNormalized,
+      displayName:
+        typeof parsed.displayName === 'string' && parsed.displayName.trim()
+          ? parsed.displayName.trim()
+          : 'Mini Shop Rider',
+      vehicleType: normalizeRiderVehicleType(parsed.vehicleType),
+      plateNumber:
+        typeof parsed.plateNumber === 'string' && parsed.plateNumber.trim()
+          ? parsed.plateNumber.trim()
+          : undefined,
+      serviceProvince:
+        typeof parsed.serviceProvince === 'string' && parsed.serviceProvince.trim()
+          ? parsed.serviceProvince.trim()
+          : undefined,
+      isOnline: parsed.isOnline !== false,
+      iat: parsed.iat,
+      exp: parsed.exp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function extractRiderTokenFromReq(req: express.Request): string | undefined {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[RIDER_COOKIE_NAME];
+}
+
+function sanitizeOrderForRider(rawOrder: Record<string, unknown>): Record<string, unknown> {
+  const cloned: Record<string, unknown> = { ...rawOrder };
+  delete cloned.totalCost;
+  delete cloned.netProfit;
+  delete cloned.paymentAccountUsed;
+  delete cloned.paymentSlipUrl;
+  delete cloned.paymentSlipNote;
+  if (Array.isArray(cloned.items)) {
+    cloned.items = (cloned.items as Array<Record<string, unknown>>).map((item) => {
+      if (!item || typeof item !== 'object') return item;
+      const safeItem = { ...item };
+      delete safeItem.unitCost;
+      return safeItem;
+    });
+  }
+  return cloned;
 }
 
 interface CustomerSessionPayload {
@@ -2330,6 +2608,7 @@ export function createApiApp(): express.Express {
       | 'customer_deleted'
       | 'orders_updated'
       | 'managed_admins_updated'
+      | 'riders_updated'
       | 'chat_updated',
     meta?: Record<string, string | number | boolean | undefined>
   ): void {
@@ -4667,6 +4946,30 @@ export function createApiApp(): express.Express {
         );
       }
       persistentDb.orders[orderId] = mergedAdminOrder;
+    }
+    const prevStage = String(existing?.fulfillmentStage || '');
+    const savedOrder = persistentDb.orders[orderId] || {};
+    const nextStage = String(savedOrder.fulfillmentStage || '');
+    const isPhysicalOrder = savedOrder.orderType !== 'game_topup';
+    const hasAssignedRider = Boolean(savedOrder.riderId);
+    if (
+      isPhysicalOrder &&
+      !hasAssignedRider &&
+      nextStage !== prevStage &&
+      (nextStage === 'packing' || nextStage === 'shipping')
+    ) {
+      const destSummary = [savedOrder.province, savedOrder.district, savedOrder.branchName || savedOrder.shippingBranch]
+        .filter((v) => typeof v === 'string' && v.trim())
+        .join(' · ');
+      void sendPushToRiderDevices({
+        title: `🛵 ມີງານຈັດສົ່ງໃໝ່ #${orderId}`,
+        body: destSummary
+          ? `ປາຍທາງ: ${destSummary} · ແຕະເພື່ອຮັບງານຈັດສົ່ງ`
+          : `ອໍເດີ້ #${orderId} ພ້ອມຈັດສົ່ງແລ້ວ · ແຕະເພື່ອຮັບງານ`,
+        url: '/rider',
+        tag: `rider-job-ready-${orderId}`,
+        data: { orderId, stage: nextStage },
+      }).catch(() => undefined);
     }
     savePersistentDb();
     broadcastRealtimeEvent('orders_updated');
@@ -9151,8 +9454,9 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    let role: 'customer' | 'admin' | 'shop_owner' = 'customer';
+    let role: 'customer' | 'admin' | 'shop_owner' | 'rider' = 'customer';
     let storeId: string | undefined;
+    let riderId: string | undefined;
     if (body.role === 'admin') {
       const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
       if (adminSession && adminSession.role !== 'shop_owner') {
@@ -9163,6 +9467,12 @@ export function createApiApp(): express.Express {
       if (adminSession && adminSession.role === 'shop_owner' && adminSession.storeId) {
         role = 'shop_owner';
         storeId = adminSession.storeId;
+      }
+    } else if (body.role === 'rider') {
+      const riderSession = verifyRiderToken(extractRiderTokenFromReq(req));
+      if (riderSession && riderSession.riderId) {
+        role = 'rider';
+        riderId = riderSession.riderId;
       }
     }
 
@@ -9178,6 +9488,7 @@ export function createApiApp(): express.Express {
       phone,
       role,
       storeId,
+      riderId,
       userAgent,
       updatedAt: Date.now(),
     };
@@ -9343,6 +9654,871 @@ export function createApiApp(): express.Express {
       ? persistentDb.errorLogs
       : [];
     res.json({ ok: true, count: logs.length, logs: logs.slice(0, 100) });
+  });
+
+  // =========================================================================
+  // DEDICATED RIDER PORTAL API ROUTES (rider.minishoplaos.net / /rider)
+  // Isolated token & cookie (minishop_rider_session) — never accepted by Admin routes
+  // =========================================================================
+
+  function generateUniqueRiderId(): string {
+    const existingIds = new Set(
+      Object.values(persistentDb.riders || {}).map((r) => normalizeAdminId(r.riderId))
+    );
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const candidate = `RIDER-${crypto.randomInt(1000, 9999)}`;
+      if (!existingIds.has(normalizeAdminId(candidate))) {
+        return candidate;
+      }
+    }
+    return `RIDER-${String(Date.now()).slice(-4)}`;
+  }
+
+  app.get('/api/rider/session', (req, res) => {
+    const rawToken = extractRiderTokenFromReq(req);
+    const session = verifyRiderToken(rawToken);
+    if (!session) {
+      if (rawToken) {
+        res.setHeader(
+          'Set-Cookie',
+          buildRiderCookieHeader('', 0, isSecureRequest(req))
+        );
+      }
+      res.json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      accountId: session.accountId,
+      riderId: session.riderId,
+      phone: session.phoneNormalized,
+      displayName: session.displayName,
+      vehicleType: session.vehicleType,
+      plateNumber: session.plateNumber,
+      serviceProvince: session.serviceProvince,
+      isOnline: session.isOnline,
+      expiresAt: session.exp,
+    });
+  });
+
+  app.post('/api/rider/register', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      displayName?: unknown;
+      phone?: unknown;
+      password?: unknown;
+      vehicleType?: unknown;
+      plateNumber?: unknown;
+      serviceProvince?: unknown;
+    };
+    const displayName = sanitizeShortString(body.displayName, 120);
+    const phoneNormalized = normalizePhoneDigits(
+      typeof body.phone === 'string' ? body.phone : ''
+    );
+    const password = normalizePasswordInput(
+      typeof body.password === 'string' ? body.password : ''
+    );
+    const vehicleType = normalizeRiderVehicleType(body.vehicleType);
+    const plateNumber = sanitizeShortString(body.plateNumber, 48) || undefined;
+    const serviceProvince = sanitizeShortString(body.serviceProvince, 120) || undefined;
+
+    if (!displayName || phoneNormalized.replace(/\D/g, '').length < 6 || password.length < 4) {
+      res.status(400).json({
+        error: 'ກະລຸນາປ້ອນຊື່, ເບີໂທລະສັບ ແລະ ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 4 ຕົວອັກສອນ) ໃຫ້ຄົບຖ້ວນ',
+      });
+      return;
+    }
+
+    if (!persistentDb.riders || typeof persistentDb.riders !== 'object') {
+      persistentDb.riders = {};
+    }
+
+    const dupPhone = Object.values(persistentDb.riders).find((r) =>
+      phonesMatch(phoneNormalized, r.phoneNormalized)
+    );
+    if (dupPhone) {
+      res.status(409).json({
+        error: `ເບີໂທນີ້ໄດ້ລົງທະບຽນໄຣເດີ້ແລ້ວ (${dupPhone.riderId}) ກະລຸນາເຂົ້າສູ່ລະບົບ ຫຼື ຕິດຕໍ່ແອັດມິນ`,
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const id = `RDR-${now}-${crypto.randomInt(100, 999)}`;
+    const riderId = generateUniqueRiderId();
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashPasswordScrypt(password, salt);
+
+    const record: StoredRiderAccountRecord = {
+      id,
+      riderId,
+      phone: phoneNormalized,
+      phoneNormalized,
+      displayName,
+      vehicleType,
+      plateNumber,
+      serviceProvince,
+      isOnline: true,
+      status: 'pending_approval',
+      passwordSalt: salt,
+      passwordHashHex: hash,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    persistentDb.riders[id] = record;
+    savePersistentDb();
+    broadcastRealtimeEvent('riders_updated');
+
+    void sendPushToAdminDevices({
+      title: `🛵 ມີຜູ້ສະໝັກໄຣເດີ້ໃໝ່ (${riderId})`,
+      body: `${displayName} · ${phoneNormalized}${serviceProvince ? ` · ${serviceProvince}` : ''}`,
+      url: '/admin',
+      tag: `admin-rider-register-${id}`,
+      data: { riderId, accountId: id },
+    }).catch(() => undefined);
+
+    res.status(201).json({
+      ok: true,
+      rider: toPublicRiderAccount(record),
+      message: `ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດ! ລະຫັດໄຣເດີ້ຂອງທ່ານຄື ${riderId} — ກະລຸນາລໍຖ້າແອັດມິນອະນຸມັດສິດກ່ອນເຂົ້າສູ່ລະບົບ`,
+    });
+  });
+
+  app.post('/api/rider/login', authRateLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+
+    const ip = getClientIp(req);
+    const lockedSeconds = isRiderIpLockedOut(ip);
+    if (lockedSeconds > 0) {
+      res.status(429).json({
+        error: `ປ້ອນຂໍ້ມູນຜິດເກີນກຳນົດ ກະລຸນາລໍຖ້າອີກ ${Math.ceil(
+          lockedSeconds / 60
+        )} ນາທີແລ້ວລອງໃໝ່`,
+      });
+      return;
+    }
+
+    const { phone, riderId, password } = (req.body || {}) as {
+      phone?: unknown;
+      riderId?: unknown;
+      password?: unknown;
+    };
+    const rawPhone = typeof phone === 'string' ? phone.trim() : '';
+    const rawRiderId = typeof riderId === 'string' ? riderId.trim() : '';
+    const rawPassword = typeof password === 'string' ? password.trim() : '';
+
+    if (!rawPhone || !rawRiderId || !rawPassword) {
+      res.status(400).json({
+        error:
+          'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບທັງ 3 ຊ່ອງ: ເບີໂທລະສັບ, ລະຫັດໄຣເດີ້ (Rider ID) ແລະ ລະຫັດຜ່ານ',
+      });
+      return;
+    }
+
+    const cleanId = cleanAdminIdStrict(rawRiderId);
+    const cleanPass = normalizePasswordInput(rawPassword);
+
+    // 1) Optional Env-bootstrapped Rider account (works across stateless cold starts)
+    const envRider = getEnvBootstrapRiderAccount();
+    if (
+      envRider &&
+      phonesMatch(rawPhone, envRider.phoneNormalized) &&
+      timingSafeStringEqual(cleanId.toUpperCase(), envRider.riderId.toUpperCase()) &&
+      timingSafeStringEqual(cleanPass, envRider.password)
+    ) {
+      riderFailedAttempts.delete(ip);
+      const now = Date.now();
+      const exp = now + RIDER_SESSION_TTL_MS;
+      const payload: RiderSessionPayload = {
+        accountId: envRider.accountId,
+        riderId: envRider.riderId,
+        phoneNormalized: envRider.phoneNormalized,
+        displayName: envRider.displayName,
+        vehicleType: envRider.vehicleType,
+        plateNumber: envRider.plateNumber,
+        serviceProvince: envRider.serviceProvince,
+        isOnline: true,
+        iat: now,
+        exp,
+      };
+      const token = signRiderToken(payload);
+      res.setHeader(
+        'Set-Cookie',
+        buildRiderCookieHeader(token, RIDER_SESSION_TTL_SECONDS, isSecureRequest(req))
+      );
+      res.json({
+        authenticated: true,
+        accountId: payload.accountId,
+        riderId: payload.riderId,
+        phone: payload.phoneNormalized,
+        displayName: payload.displayName,
+        vehicleType: payload.vehicleType,
+        plateNumber: payload.plateNumber,
+        serviceProvince: payload.serviceProvince,
+        isOnline: payload.isOnline,
+        expiresAt: exp,
+        token,
+      });
+      return;
+    }
+
+    // 2) Registered Rider accounts in persistentDb.riders
+    const ridersMap = persistentDb.riders || {};
+    const matchedRider = Object.values(ridersMap).find(
+      (rec) =>
+        phonesMatch(rawPhone, rec.phoneNormalized) &&
+        timingSafeStringEqual(cleanId.toUpperCase(), cleanAdminIdStrict(rec.riderId).toUpperCase())
+    );
+
+    if (matchedRider) {
+      const candidateHash = hashPasswordScrypt(cleanPass, matchedRider.passwordSalt);
+      if (timingSafeHexEqual(candidateHash, matchedRider.passwordHashHex)) {
+        if (matchedRider.status === 'pending_approval') {
+          res.status(403).json({
+            error:
+              'ບັນຊີໄຣເດີ້ນີ້ຍັງລໍຖ້າການອະນຸມັດຈາກແອັດມິນ ກະລຸນາຕິດຕໍ່ແອັດມິນເພື່ອເປີດໃຊ້ງານ',
+          });
+          return;
+        }
+        if (matchedRider.status === 'suspended') {
+          res.status(403).json({
+            error: 'ບັນຊີໄຣເດີ້ນີ້ຖືກລະງັບການໃຊ້ງານຊົ່ວຄາວ ກະລຸນາຕິດຕໍ່ແອັດມິນ',
+          });
+          return;
+        }
+
+        riderFailedAttempts.delete(ip);
+        const now = Date.now();
+        const exp = now + RIDER_SESSION_TTL_MS;
+        const payload: RiderSessionPayload = {
+          accountId: matchedRider.id,
+          riderId: matchedRider.riderId,
+          phoneNormalized: matchedRider.phoneNormalized,
+          displayName: matchedRider.displayName,
+          vehicleType: matchedRider.vehicleType,
+          plateNumber: matchedRider.plateNumber,
+          serviceProvince: matchedRider.serviceProvince,
+          isOnline: matchedRider.isOnline,
+          iat: now,
+          exp,
+        };
+        const token = signRiderToken(payload);
+        res.setHeader(
+          'Set-Cookie',
+          buildRiderCookieHeader(token, RIDER_SESSION_TTL_SECONDS, isSecureRequest(req))
+        );
+        res.json({
+          authenticated: true,
+          accountId: payload.accountId,
+          riderId: payload.riderId,
+          phone: payload.phoneNormalized,
+          displayName: payload.displayName,
+          vehicleType: payload.vehicleType,
+          plateNumber: payload.plateNumber,
+          serviceProvince: payload.serviceProvince,
+          isOnline: payload.isOnline,
+          expiresAt: exp,
+          token,
+        });
+        return;
+      }
+    }
+
+    // 3) Helpful portal mismatch notice if Admin / Shop Owner tries to sign in on Rider portal
+    const superCheck = verifySingleAdminAllThreeFields({
+      phone: rawPhone,
+      adminId: rawRiderId,
+      password: rawPassword,
+    });
+    if (superCheck.ok) {
+      res.status(403).json({
+        error:
+          'ບັນຊີນີ້ເປັນສິດແອັດມິນຫຼັກ ບໍ່ສາມາດເຂົ້າລະບົບໄຣເດີ້ໄດ້ — ກະລຸນາເຂົ້າສູ່ລະບົບທີ່ admin.minishoplaos.net',
+      });
+      return;
+    }
+    const matchedOther = Object.values(persistentDb.managedAdmins).find(
+      (rec) =>
+        phonesMatch(rawPhone, rec.phoneNormalized) &&
+        timingSafeStringEqual(cleanId, cleanAdminIdStrict(rec.adminId))
+    );
+    if (matchedOther) {
+      const otherHash = hashPasswordScrypt(cleanPass, matchedOther.passwordSalt);
+      if (timingSafeHexEqual(otherHash, matchedOther.passwordHashHex)) {
+        res.status(403).json({
+          error:
+            matchedOther.role === 'shop_owner'
+              ? 'ບັນຊີນີ້ເປັນເຈົ້າຂອງຮ້ານ — ກະລຸນາເຂົ້າສູ່ລະບົບທີ່ shop.minishoplaos.net'
+              : 'ບັນຊີນີ້ເປັນແອັດມິນ — ກະລຸນາເຂົ້າສູ່ລະບົບທີ່ admin.minishoplaos.net',
+        });
+        return;
+      }
+    }
+
+    recordFailedRiderAttempt(ip);
+    res.status(401).json({
+      error:
+        'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບເບີໂທລະສັບ, ລະຫັດໄຣເດີ້ (Rider ID) ແລະ ລະຫັດຜ່ານໃຫ້ຖືກຕ້ອງ',
+    });
+  });
+
+  app.post('/api/rider/logout', (req, res) => {
+    res.setHeader(
+      'Set-Cookie',
+      buildRiderCookieHeader('', 0, isSecureRequest(req))
+    );
+    res.json({ ok: true });
+  });
+
+  app.post('/api/rider/duty', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const session = verifyRiderToken(extractRiderTokenFromReq(req));
+    if (!session) {
+      res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບໄຣເດີ້ກ່ອນ' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      isOnline?: unknown;
+      vehicleType?: unknown;
+      plateNumber?: unknown;
+      serviceProvince?: unknown;
+    };
+
+    const nextIsOnline =
+      typeof body.isOnline === 'boolean' ? body.isOnline : session.isOnline;
+    const nextVehicleType =
+      body.vehicleType !== undefined
+        ? normalizeRiderVehicleType(body.vehicleType)
+        : session.vehicleType;
+    const nextPlateNumber =
+      typeof body.plateNumber === 'string'
+        ? sanitizeShortString(body.plateNumber, 48) || undefined
+        : session.plateNumber;
+    const nextProvince =
+      typeof body.serviceProvince === 'string'
+        ? sanitizeShortString(body.serviceProvince, 120) || undefined
+        : session.serviceProvince;
+
+    const stored = persistentDb.riders?.[session.accountId];
+    if (stored) {
+      stored.isOnline = nextIsOnline;
+      stored.vehicleType = nextVehicleType;
+      stored.plateNumber = nextPlateNumber;
+      stored.serviceProvince = nextProvince;
+      stored.updatedAt = Date.now();
+      savePersistentDb();
+      broadcastRealtimeEvent('riders_updated');
+    }
+
+    const updatedPayload: RiderSessionPayload = {
+      ...session,
+      isOnline: nextIsOnline,
+      vehicleType: nextVehicleType,
+      plateNumber: nextPlateNumber,
+      serviceProvince: nextProvince,
+    };
+    const token = signRiderToken(updatedPayload);
+    res.setHeader(
+      'Set-Cookie',
+      buildRiderCookieHeader(token, RIDER_SESSION_TTL_SECONDS, isSecureRequest(req))
+    );
+
+    res.json({
+      ok: true,
+      token,
+      session: {
+        authenticated: true,
+        accountId: updatedPayload.accountId,
+        riderId: updatedPayload.riderId,
+        phone: updatedPayload.phoneNormalized,
+        displayName: updatedPayload.displayName,
+        vehicleType: updatedPayload.vehicleType,
+        plateNumber: updatedPayload.plateNumber,
+        serviceProvince: updatedPayload.serviceProvince,
+        isOnline: updatedPayload.isOnline,
+        expiresAt: updatedPayload.exp,
+      },
+    });
+  });
+
+  app.get('/api/rider/orders', (req, res) => {
+    const session = verifyRiderToken(extractRiderTokenFromReq(req));
+    if (!session) {
+      res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບໄຣເດີ້ກ່ອນ' });
+      return;
+    }
+
+    const allOrders = Object.values(persistentDb.orders || {})
+      .filter((ord) => {
+        if (!ord || typeof ord !== 'object') return false;
+        if (ord.orderType === 'game_topup') return false;
+        const stage = String(ord.fulfillmentStage || '');
+        const isPaid = ord.paymentStatus === 'ຈ່າຍແລ້ວ';
+        if (stage === 'cancelled' || stage === 'pending_payment') return false;
+        if (!isPaid && !['paid', 'packing', 'shipping', 'delivered'].includes(stage)) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => Number(b.orderTimestamp || 0) - Number(a.orderTimestamp || 0))
+      .map(sanitizeOrderForRider);
+
+    const rawStores = Array.isArray(persistentDb.shared?.stores)
+      ? (persistentDb.shared.stores as Array<Record<string, unknown>>)
+      : [];
+    const managedByStoreId = new Map<string, ManagedAdminRecord>();
+    for (const acc of Object.values(persistentDb.managedAdmins || {})) {
+      if (acc.role === 'shop_owner' && acc.storeId) {
+        managedByStoreId.set(acc.storeId, acc);
+      }
+    }
+    const stores = rawStores.map((st) => {
+      const id = String(st.id || '');
+      const owner = managedByStoreId.get(id);
+      return {
+        id,
+        name: String(st.name || ''),
+        logoUrl: typeof st.logoUrl === 'string' ? st.logoUrl : undefined,
+        city: st.city,
+        shopType: st.shopType,
+        phone: owner?.phoneNormalized,
+        province: owner?.province,
+        district: owner?.district,
+        village: owner?.village,
+      };
+    });
+
+    res.json({
+      orders: allOrders,
+      stores,
+      serverTime: Date.now(),
+    });
+  });
+
+  app.post('/api/rider/orders/:orderId/accept', mutationFormLimiter, async (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const session = verifyRiderToken(extractRiderTokenFromReq(req));
+    if (!session) {
+      res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບໄຣເດີ້ກ່ອນ' });
+      return;
+    }
+
+    const orderId = sanitizeShortString(req.params.orderId, 64);
+    if (!orderId || !isSafeObjectKey(orderId)) {
+      res.status(400).json({ error: 'ລະຫັດອໍເດີ້ບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+
+    const existing = persistentDb.orders[orderId];
+    if (!existing) {
+      res.status(404).json({ error: 'ບໍ່ພົບອໍເດີ້ນີ້ໃນລະບົບ' });
+      return;
+    }
+    if (existing.orderType === 'game_topup') {
+      res.status(400).json({ error: 'ອໍເດີ້ເຕີມເກມບໍ່ຕ້ອງໃຊ້ໄຣເດີ້ຈັດສົ່ງ' });
+      return;
+    }
+
+    const currentStage = String(existing.fulfillmentStage || '');
+    if (currentStage === 'delivered') {
+      res.status(409).json({ error: 'ອໍເດີ້ນີ້ຈັດສົ່ງສຳເລັດແລ້ວ' });
+      return;
+    }
+    if (currentStage === 'cancelled' || currentStage === 'pending_payment') {
+      res.status(409).json({ error: 'ອໍເດີ້ນີ້ຍັງບໍ່ພ້ອມສຳລັບການຈັດສົ່ງ' });
+      return;
+    }
+
+    const assignedRiderId =
+      typeof existing.riderId === 'string' ? existing.riderId.trim() : '';
+    if (assignedRiderId && assignedRiderId !== session.riderId) {
+      res.status(409).json({
+        error: `ອໍເດີ້ນີ້ມີໄຣເດີ້ຄົນອື່ນຮັບງານແລ້ວ (${assignedRiderId})`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as { note?: unknown };
+    const note = sanitizeShortString(body.note, 300);
+    const nowLabel = new Date().toLocaleString('lo-LA');
+
+    const updatedOrder: Record<string, unknown> = {
+      ...existing,
+      paymentStatus: 'ຈ່າຍແລ້ວ',
+      paymentApprovalState: 'approved',
+      fulfillmentStage: 'shipping',
+      trackingStatus: 'ກຳລັງຢູ່ໃນການຈັດສົ່ງ',
+      riderId: session.riderId,
+      riderAccountId: session.accountId,
+      riderName: session.displayName,
+      riderPhone: session.phoneNormalized,
+      riderAssignedAt: existing.riderAssignedAt || nowLabel,
+      riderPickedUpAt: existing.riderPickedUpAt || nowLabel,
+      adminStatusNote: note || existing.adminStatusNote,
+    };
+
+    persistentDb.orders[orderId] = updatedOrder;
+    savePersistentDb();
+    broadcastRealtimeEvent('orders_updated');
+
+    // Single deduplicated push to customer when Rider starts delivery
+    const customerId =
+      typeof updatedOrder.customerId === 'string' ? updatedOrder.customerId : undefined;
+    const customerPhone =
+      typeof updatedOrder.customerPhone === 'string'
+        ? updatedOrder.customerPhone
+        : undefined;
+    void sendPushToCustomerDevices({
+      customerId,
+      phone: customerPhone,
+      title: `🛵 ໄຣເດີ້ກຳລັງຈັດສົ່ງ #${orderId}`,
+      body: `ໄຣເດີ້ ${session.displayName} (${session.phoneNormalized}) ຮັບພັດສະດຸແລ້ວ ແລະ ກຳລັງນຳສົ່ງໃຫ້ທ່ານ`,
+      url: '/',
+      tag: `order-stage-${orderId}-shipping`,
+      data: { orderId, stage: 'shipping', riderId: session.riderId },
+    }).catch(() => undefined);
+
+    res.json({ ok: true, order: sanitizeOrderForRider(updatedOrder) });
+  });
+
+  app.post('/api/rider/orders/:orderId/deliver', mutationFormLimiter, async (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const session = verifyRiderToken(extractRiderTokenFromReq(req));
+    if (!session) {
+      res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບໄຣເດີ້ກ່ອນ' });
+      return;
+    }
+
+    const orderId = sanitizeShortString(req.params.orderId, 64);
+    if (!orderId || !isSafeObjectKey(orderId)) {
+      res.status(400).json({ error: 'ລະຫັດອໍເດີ້ບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+
+    const existing = persistentDb.orders[orderId];
+    if (!existing) {
+      res.status(404).json({ error: 'ບໍ່ພົບອໍເດີ້ນີ້ໃນລະບົບ' });
+      return;
+    }
+
+    const currentStage = String(existing.fulfillmentStage || '');
+    if (currentStage === 'delivered') {
+      res.status(409).json({
+        error: 'ອໍເດີ້ນີ້ຈັດສົ່ງສຳເລັດແລ້ວ ແລະ ລັອກຮູບຫຼັກຖານຖາວອນແລ້ວ',
+      });
+      return;
+    }
+    if (currentStage !== 'shipping') {
+      res.status(409).json({
+        error: 'ກະລຸນາກົດຮັບງານຈັດສົ່ງກ່ອນຢືນຢັນຈັດສົ່ງສຳເລັດ (ບໍ່ສາມາດຂ້າມຂັ້ນຕອນໄດ້)',
+      });
+      return;
+    }
+
+    const assignedRiderId =
+      typeof existing.riderId === 'string' ? existing.riderId.trim() : '';
+    if (assignedRiderId && assignedRiderId !== session.riderId) {
+      res.status(403).json({
+        error: `ອໍເດີ້ນີ້ຢູ່ພາຍໃຕ້ການຈັດສົ່ງຂອງໄຣເດີ້ ${assignedRiderId}`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      deliveryProofImageUrl?: unknown;
+      note?: unknown;
+    };
+    const sanitizedProof = sanitizeSafeShippingBillUrl(
+      body.deliveryProofImageUrl,
+      4_200_000
+    );
+    if (!sanitizedProof) {
+      res.status(400).json({
+        error:
+          'ຕ້ອງຖ່າຍຮູບຫຼັກຖານການຈັດສົ່ງດ້ວຍກ້ອງສົດກ່ອນຢືນຢັນຈັດສົ່ງສຳເລັດ',
+      });
+      return;
+    }
+
+    const note = sanitizeShortString(body.note, 300);
+    const nowLabel = new Date().toLocaleString('lo-LA');
+
+    // Delivery proof photo is permanently locked once captured & delivered
+    const lockedProofUrl =
+      typeof existing.deliveryProofImageUrl === 'string' &&
+      existing.deliveryProofImageUrl.trim()
+        ? existing.deliveryProofImageUrl
+        : sanitizedProof;
+    const lockedProofAt =
+      typeof existing.deliveryProofAt === 'string' && existing.deliveryProofAt.trim()
+        ? existing.deliveryProofAt
+        : nowLabel;
+
+    const updatedOrder: Record<string, unknown> = {
+      ...existing,
+      paymentStatus: 'ຈ່າຍແລ້ວ',
+      paymentApprovalState: 'approved',
+      fulfillmentStage: 'delivered',
+      trackingStatus: 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ',
+      deliveredAt: existing.deliveredAt || nowLabel,
+      deliveryProofImageUrl: lockedProofUrl,
+      deliveryProofAt: lockedProofAt,
+      riderId: existing.riderId || session.riderId,
+      riderAccountId: existing.riderAccountId || session.accountId,
+      riderName: existing.riderName || session.displayName,
+      riderPhone: existing.riderPhone || session.phoneNormalized,
+      adminStatusNote: note || existing.adminStatusNote,
+    };
+
+    persistentDb.orders[orderId] = updatedOrder;
+    savePersistentDb();
+    broadcastRealtimeEvent('orders_updated');
+
+    const customerId =
+      typeof updatedOrder.customerId === 'string' ? updatedOrder.customerId : undefined;
+    const customerPhone =
+      typeof updatedOrder.customerPhone === 'string'
+        ? updatedOrder.customerPhone
+        : undefined;
+
+    // Single deduplicated push to customer + single push to admin
+    void Promise.all([
+      sendPushToCustomerDevices({
+        customerId,
+        phone: customerPhone,
+        title: `✅ ຈັດສົ່ງສຳເລັດ #${orderId}`,
+        body: `ໄຣເດີ້ ${session.displayName} ຈັດສົ່ງສິນຄ້າເຖິງປາຍທາງພ້ອມຮູບຫຼັກຖານສຳເລັດແລ້ວ`,
+        url: '/',
+        tag: `order-stage-${orderId}-delivered`,
+        data: { orderId, stage: 'delivered', riderId: session.riderId },
+      }),
+      sendPushToAdminDevices({
+        title: `✅ ໄຣເດີ້ປິດງານຈັດສົ່ງ #${orderId}`,
+        body: `${session.displayName} (${session.riderId}) ຈັດສົ່ງສຳເລັດພ້ອມຮູບຢືນຢັນແລ້ວ`,
+        url: '/admin',
+        tag: `admin-rider-delivered-${orderId}`,
+        data: { orderId, riderId: session.riderId },
+      }),
+    ]).catch(() => undefined);
+
+    res.json({ ok: true, order: sanitizeOrderForRider(updatedOrder) });
+  });
+
+  // Admin-Only Rider Account Management APIs (platform admin / super_admin only)
+  app.get('/api/admin/riders', (req, res) => {
+    const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!adminSession || adminSession.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດຈັດການບັນຊີໄຣເດີ້ໄດ້' });
+      return;
+    }
+    const riders = Object.values(persistentDb.riders || {})
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(toPublicRiderAccount);
+    res.json({ riders });
+  });
+
+  app.post('/api/admin/riders', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!adminSession || adminSession.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດເພີ່ມບັນຊີໄຣເດີ້ໄດ້' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      displayName?: unknown;
+      phone?: unknown;
+      riderId?: unknown;
+      password?: unknown;
+      vehicleType?: unknown;
+      plateNumber?: unknown;
+      serviceProvince?: unknown;
+    };
+    const displayName = sanitizeShortString(body.displayName, 120);
+    const phoneNormalized = normalizePhoneDigits(
+      typeof body.phone === 'string' ? body.phone : ''
+    );
+    const password = normalizePasswordInput(
+      typeof body.password === 'string' ? body.password : ''
+    );
+    const riderId =
+      cleanAdminIdStrict(typeof body.riderId === 'string' ? body.riderId : '') ||
+      generateUniqueRiderId();
+
+    if (!displayName || phoneNormalized.replace(/\D/g, '').length < 6 || password.length < 4) {
+      res.status(400).json({
+        error: 'ກະລຸນາປ້ອນຊື່, ເບີໂທ ແລະ ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 4 ຕົວອັກສອນ) ໃຫ້ຄົບຖ້ວນ',
+      });
+      return;
+    }
+
+    if (!persistentDb.riders || typeof persistentDb.riders !== 'object') {
+      persistentDb.riders = {};
+    }
+    const dup = Object.values(persistentDb.riders).find(
+      (r) =>
+        phonesMatch(phoneNormalized, r.phoneNormalized) ||
+        normalizeAdminId(riderId) === normalizeAdminId(r.riderId)
+    );
+    if (dup) {
+      res.status(409).json({ error: 'ເບີໂທ ຫຼື ລະຫັດໄຣເດີ້ນີ້ມີຢູ່ໃນລະບົບແລ້ວ' });
+      return;
+    }
+
+    const now = Date.now();
+    const id = `RDR-${now}-${crypto.randomInt(100, 999)}`;
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashPasswordScrypt(password, salt);
+
+    const record: StoredRiderAccountRecord = {
+      id,
+      riderId,
+      phone: phoneNormalized,
+      phoneNormalized,
+      displayName,
+      vehicleType: normalizeRiderVehicleType(body.vehicleType),
+      plateNumber: sanitizeShortString(body.plateNumber, 48) || undefined,
+      serviceProvince: sanitizeShortString(body.serviceProvince, 120) || undefined,
+      isOnline: true,
+      status: adminSession.role === 'super_admin' ? 'active' : 'pending_approval',
+      approvedBy: adminSession.role === 'super_admin' ? adminSession.adminId : undefined,
+      approvedAt: adminSession.role === 'super_admin' ? now : undefined,
+      passwordSalt: salt,
+      passwordHashHex: hash,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    persistentDb.riders[id] = record;
+    savePersistentDb();
+    broadcastRealtimeEvent('riders_updated');
+    res.status(201).json({ ok: true, rider: toPublicRiderAccount(record) });
+  });
+
+  app.post('/api/admin/riders/:id/approve', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!adminSession || adminSession.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດອະນຸມັດໄຣເດີ້ໄດ້' });
+      return;
+    }
+    const id = sanitizeShortString(req.params.id, 80);
+    const record = persistentDb.riders?.[id];
+    if (!record) {
+      res.status(404).json({ error: 'ບໍ່ພົບບັນຊີໄຣເດີ້ນີ້' });
+      return;
+    }
+    record.status = 'active';
+    record.approvedBy = adminSession.adminId;
+    record.approvedAt = Date.now();
+    record.updatedAt = Date.now();
+    savePersistentDb();
+    broadcastRealtimeEvent('riders_updated');
+    res.json({ ok: true, rider: toPublicRiderAccount(record) });
+  });
+
+  app.put('/api/admin/riders/:id', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!adminSession || adminSession.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດແກ້ໄຂໄຣເດີ້ໄດ້' });
+      return;
+    }
+    const id = sanitizeShortString(req.params.id, 80);
+    const record = persistentDb.riders?.[id];
+    if (!record) {
+      res.status(404).json({ error: 'ບໍ່ພົບບັນຊີໄຣເດີ້ນີ້' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      displayName?: unknown;
+      phone?: unknown;
+      vehicleType?: unknown;
+      plateNumber?: unknown;
+      serviceProvince?: unknown;
+      status?: unknown;
+      newPassword?: unknown;
+    };
+    if (typeof body.displayName === 'string' && body.displayName.trim()) {
+      record.displayName = sanitizeShortString(body.displayName, 120);
+    }
+    if (typeof body.phone === 'string' && body.phone.trim()) {
+      const norm = normalizePhoneDigits(body.phone);
+      if (norm.replace(/\D/g, '').length >= 6) {
+        record.phone = norm;
+        record.phoneNormalized = norm;
+      }
+    }
+    if (body.vehicleType !== undefined) {
+      record.vehicleType = normalizeRiderVehicleType(body.vehicleType);
+    }
+    if (typeof body.plateNumber === 'string') {
+      record.plateNumber = sanitizeShortString(body.plateNumber, 48) || undefined;
+    }
+    if (typeof body.serviceProvince === 'string') {
+      record.serviceProvince = sanitizeShortString(body.serviceProvince, 120) || undefined;
+    }
+    if (body.status === 'active' || body.status === 'suspended') {
+      record.status = body.status;
+    }
+    if (typeof body.newPassword === 'string' && body.newPassword.trim()) {
+      const cleanPass = normalizePasswordInput(body.newPassword);
+      if (cleanPass.length >= 4) {
+        const salt = crypto.randomBytes(16).toString('hex');
+        record.passwordSalt = salt;
+        record.passwordHashHex = hashPasswordScrypt(cleanPass, salt);
+      }
+    }
+    record.updatedAt = Date.now();
+    savePersistentDb();
+    broadcastRealtimeEvent('riders_updated');
+    res.json({ ok: true, rider: toPublicRiderAccount(record) });
+  });
+
+  app.delete('/api/admin/riders/:id', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!adminSession || adminSession.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດລົບບັນຊີໄຣເດີ້ໄດ້' });
+      return;
+    }
+    const id = sanitizeShortString(req.params.id, 80);
+    if (!persistentDb.riders?.[id]) {
+      res.status(404).json({ error: 'ບໍ່ພົບບັນຊີໄຣເດີ້ນີ້' });
+      return;
+    }
+    delete persistentDb.riders[id];
+    savePersistentDb();
+    broadcastRealtimeEvent('riders_updated');
+    res.json({ ok: true });
   });
 
   // Ensure unknown /api/* routes always return structured JSON 404 (never fall through to HTML)
