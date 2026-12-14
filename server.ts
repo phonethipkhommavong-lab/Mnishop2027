@@ -458,7 +458,8 @@ interface StoredPushDevice {
   };
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'shop_owner';
+  storeId?: string;
   userAgent?: string;
   updatedAt: number;
 }
@@ -1099,6 +1100,30 @@ async function sendPushToAdminDevices(params: {
   });
 }
 
+async function sendPushToShopOwnerDevices(params: {
+  storeId: string;
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+  data?: Record<string, unknown>;
+}): Promise<number> {
+  const cleanStoreId = (params.storeId || '').trim();
+  if (!cleanStoreId) return 0;
+  const allDevices = Object.values(getPushSubscriptionsMap());
+  const shopDevices = allDevices.filter(
+    (dev) => dev.role === 'shop_owner' && dev.storeId === cleanStoreId
+  );
+  if (shopDevices.length === 0) return 0;
+  return dispatchWebPushToDevices(shopDevices, {
+    title: params.title,
+    body: params.body,
+    url: params.url || '/shop',
+    tag: params.tag,
+    data: params.data,
+  });
+}
+
 let claimedAdminRecord: ClaimedAdminRecord | null = null;
 const adminFailedAttempts = new Map<string, { count: number; resetAt: number }>();
 const customerFailedAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -1615,6 +1640,7 @@ function getAllowedHostnames(req: express.Request): Set<string> {
   addHost(req.headers.host);
   addHost(process.env.APP_URL);
   addHost(process.env.ADMIN_APP_URL);
+  addHost(process.env.SHOP_APP_URL);
   addHost(process.env.VERCEL_URL);
   addHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
   addHost('minishoplaos.net');
@@ -7300,6 +7326,14 @@ export function createApiApp(): express.Express {
     return resolvePublicSiteBaseUrl(req);
   }
 
+  function resolveShopPortalBaseUrl(req: express.Request): string {
+    const envShopUrl = getCleanEnv('SHOP_APP_URL');
+    if (envShopUrl && /^https?:\/\//i.test(envShopUrl)) {
+      return envShopUrl.replace(/\/+$/, '');
+    }
+    return resolvePublicSiteBaseUrl(req);
+  }
+
   function formatLaoInternationalPhone(rawPhone: string): string {
     const normalized = normalizePhoneDigits(rawPhone);
     if (!normalized) return '';
@@ -7845,7 +7879,7 @@ export function createApiApp(): express.Express {
     if (parsed.tab) {
       queryParams.set('adminTab', parsed.tab);
     }
-    const redirectBasePath = parsed.recipientRole === 'shop_owner' ? '/' : '/admin';
+    const redirectBasePath = parsed.recipientRole === 'shop_owner' ? '/shop' : '/admin';
     res.redirect(302, `${redirectBasePath}?${queryParams.toString()}`);
   });
 
@@ -8739,6 +8773,7 @@ export function createApiApp(): express.Express {
     const tasks: Array<Promise<boolean>> = [];
 
     // A) Dedicated Store Owner Email Notifications (Order/QR Payment ONLY — NEVER send chat notifications to registered store owner accounts)
+    const shopBaseUrl = resolveShopPortalBaseUrl(req);
     for (const ownerTarget of isStoreChatEvent ? [] : resolvedStoreOwners) {
       let ownerApproveUrl: string | undefined;
       let ownerRejectUrl: string | undefined;
@@ -8775,8 +8810,8 @@ export function createApiApp(): express.Express {
           iat: now,
           exp: now + EMAIL_ACTION_TTL_MS,
         });
-        ownerApproveUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerApproveToken)}`;
-        ownerRejectUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerRejectToken)}`;
+        ownerApproveUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerApproveToken)}`;
+        ownerRejectUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerRejectToken)}`;
       }
 
       const ownerViewToken = signEmailActionToken({
@@ -8795,7 +8830,7 @@ export function createApiApp(): express.Express {
         iat: now,
         exp: now + EMAIL_ACTION_TTL_MS,
       });
-      const ownerViewUrl = `${baseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerViewToken)}`;
+      const ownerViewUrl = `${shopBaseUrl}/api/admin/email-action?token=${encodeURIComponent(ownerViewToken)}`;
 
       const ownerSubject = isStoreChatEvent
         ? `💬 [${ownerTarget.storeName}] ລູກຄ້າແຊັດຫາຮ້ານຂອງທ່ານ — ${customerName || 'ລູກຄ້າ'}`
@@ -9051,6 +9086,27 @@ export function createApiApp(): express.Express {
       );
     }
 
+    // 5. Direct Phone Web Push to subscribed Shop Owner devices (Order/QR Payment ONLY — NEVER chat notifications)
+    if (!isStoreChatEvent && resolvedStoreOwners.length > 0) {
+      for (const ownerTarget of resolvedStoreOwners) {
+        tasks.push(
+          sendPushToShopOwnerDevices({
+            storeId: ownerTarget.storeId,
+            title: `💳 [${ownerTarget.storeName}] ມີອໍເດີ້ໃໝ່ #${targetEntityId}`.slice(0, 120),
+            body: cleanMessage.slice(0, 220),
+            url: '/shop',
+            tag: `shop-${ownerTarget.storeId}-${eventType || 'order'}-${targetEntityId}`,
+            data: {
+              eventType,
+              orderId: targetEntityId,
+              storeId: ownerTarget.storeId,
+              tab: 'orders',
+            },
+          }).then((count) => count > 0)
+        );
+      }
+    }
+
     const results = await Promise.all(tasks);
     const forwarded = results.some(Boolean);
     // Always return HTTP 200 so non-critical webhook issues never surface as red browser console errors
@@ -9095,11 +9151,18 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    let role: 'customer' | 'admin' = 'customer';
+    let role: 'customer' | 'admin' | 'shop_owner' = 'customer';
+    let storeId: string | undefined;
     if (body.role === 'admin') {
       const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
       if (adminSession && adminSession.role !== 'shop_owner') {
         role = 'admin';
+      }
+    } else if (body.role === 'shop_owner') {
+      const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+      if (adminSession && adminSession.role === 'shop_owner' && adminSession.storeId) {
+        role = 'shop_owner';
+        storeId = adminSession.storeId;
       }
     }
 
@@ -9114,6 +9177,7 @@ export function createApiApp(): express.Express {
       customerId,
       phone,
       role,
+      storeId,
       userAgent,
       updatedAt: Date.now(),
     };

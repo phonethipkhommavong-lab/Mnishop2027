@@ -34,23 +34,49 @@
             path === '/admin' ||
             path.indexOf('/admin/') === 0 ||
             /[?&]portal=admin(?:&|$)/i.test(search);
-          if (!isAdminPortal) return;
-          window.__MINISHOP_PORTAL__ = 'admin';
-          document.title = 'Mini Shop Admin — ລະບົບຈັດການແອັດມິນ';
-          var manifestLink = document.querySelector('link[rel="manifest"]');
-          if (manifestLink) {
-            manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin1');
+          if (isAdminPortal) {
+            window.__MINISHOP_PORTAL__ = 'admin';
+            document.title = 'Mini Shop Admin — ລະບົບຈັດການແອັດມິນ';
+            var manifestLink = document.querySelector('link[rel="manifest"]');
+            if (manifestLink) {
+              manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin1');
+            }
+            var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleTitle) appleTitle.setAttribute('content', 'Mini Admin');
+            var themeMeta = document.querySelector('meta[name="theme-color"]');
+            if (themeMeta) themeMeta.setAttribute('content', '#0C4A6E');
+            var iconLink = document.querySelector('link[rel="icon"]');
+            if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin1');
+            var shortcutLink = document.querySelector('link[rel="shortcut icon"]');
+            if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin1');
+            var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+            if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin1');
+            return;
           }
-          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-          if (appleTitle) appleTitle.setAttribute('content', 'Mini Admin');
-          var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) themeMeta.setAttribute('content', '#0C4A6E');
-          var iconLink = document.querySelector('link[rel="icon"]');
-          if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin1');
-          var shortcutLink = document.querySelector('link[rel="shortcut icon"]');
-          if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin1');
-          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin1');
+          var isShopPortal =
+            host === 'shop.minishoplaos.net' ||
+            host.indexOf('shop.') === 0 ||
+            /^shop[-.]/.test(host) ||
+            path === '/shop' ||
+            path.indexOf('/shop/') === 0 ||
+            /[?&]portal=shop(?:&|$)/i.test(search);
+          if (!isShopPortal) return;
+          window.__MINISHOP_PORTAL__ = 'shop';
+          document.title = 'Mini Shop Merchant — ລະບົບຈັດການຮ້ານຄ້າ';
+          var shopManifestLink = document.querySelector('link[rel="manifest"]');
+          if (shopManifestLink) {
+            shopManifestLink.setAttribute('href', '/manifest-shop.json?v=2027shop1');
+          }
+          var shopAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (shopAppleTitle) shopAppleTitle.setAttribute('content', 'Mini Merchant');
+          var shopThemeMeta = document.querySelector('meta[name="theme-color"]');
+          if (shopThemeMeta) shopThemeMeta.setAttribute('content', '#B45309');
+          var shopIconLink = document.querySelector('link[rel="icon"]');
+          if (shopIconLink) shopIconLink.setAttribute('href', '/icons/shop-icon-512x512.png?v=2027shop1');
+          var shopShortcutLink = document.querySelector('link[rel="shortcut icon"]');
+          if (shopShortcutLink) shopShortcutLink.setAttribute('href', '/icons/shop-icon-192x192.png?v=2027shop1');
+          var shopAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (shopAppleIcon) shopAppleIcon.setAttribute('href', '/icons/shop-apple-touch-icon-180x180.png?v=2027shop1');
         } catch (e) {}
       })();
     </script>
@@ -369,6 +395,8 @@
               var manifestUrl =
                 window.__MINISHOP_PORTAL__ === 'admin'
                   ? '/manifest-admin.json?v=2027admin1&t=' + Date.now()
+                  : window.__MINISHOP_PORTAL__ === 'shop'
+                  ? '/manifest-shop.json?v=2027shop1&t=' + Date.now()
                   : '/manifest.json?v=2027c&t=' + Date.now();
               manifestLink.setAttribute('href', manifestUrl);
             }

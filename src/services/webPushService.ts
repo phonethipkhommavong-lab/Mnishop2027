@@ -113,7 +113,7 @@ async function postSubscriptionToServer(params: {
   subscription: PushSubscription;
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'shop_owner';
 }): Promise<boolean> {
   try {
     const subJson = params.subscription.toJSON();
@@ -121,7 +121,7 @@ async function postSubscriptionToServer(params: {
       return false;
     }
     const headers: HeadersInit =
-      params.role === 'admin'
+      params.role === 'admin' || params.role === 'shop_owner'
         ? getAdminAuthHeaders(true)
         : {
             'Content-Type': 'application/json',
@@ -162,7 +162,7 @@ async function postSubscriptionToServer(params: {
 export async function subscribeCurrentDeviceToWebPush(params: {
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'shop_owner';
 }): Promise<{ ok: boolean; permission: WebPushPermissionStatus; error?: string }> {
   if (!isWebPushSupported()) {
     return {
@@ -240,7 +240,7 @@ export async function subscribeCurrentDeviceToWebPush(params: {
 export async function syncExistingPushSubscription(params: {
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'shop_owner';
 }): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   if (Notification.permission !== 'granted') return false;

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'minishop-pwa-v13';
+const CACHE_NAME = 'minishop-pwa-v14';
 const ICON_VERSION = '2027b';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json?v=2027c',
   '/manifest-admin.json?v=2027admin1',
+  '/manifest-shop.json?v=2027shop1',
   '/icons/splash-ios.png?v=2027c',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,
@@ -142,6 +143,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname === '/manifest.json' ||
     url.pathname === '/manifest-admin.json' ||
+    url.pathname === '/manifest-shop.json' ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/favicon.ico'
   ) {

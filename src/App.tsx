@@ -194,10 +194,12 @@ import { ProductImageScanModal } from './components/ProductImageScanModal';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
+import { ShopPortalLoginScreen } from './components/ShopPortalLoginScreen';
 import { AdminEmailApprovalModal } from './components/AdminEmailApprovalModal';
 import {
   getCustomerStorefrontUrl,
   isAdminPortalLocation,
+  isShopPortalLocation,
 } from './utils/portalMode';
 import { UnauthGateView } from './components/UnauthGateView';
 import { PostLoginHomeView } from './components/PostLoginHomeView';
@@ -694,6 +696,9 @@ export default function App() {
   const [isAdminPortal] = useState<boolean>(() => isAdminPortalLocation());
   const [isCheckingAdminPortalSession, setIsCheckingAdminPortalSession] =
     useState<boolean>(() => isAdminPortalLocation());
+  const [isShopPortal] = useState<boolean>(() => isShopPortalLocation());
+  const [isCheckingShopPortalSession, setIsCheckingShopPortalSession] =
+    useState<boolean>(() => isShopPortalLocation());
   const [adminSession, setAdminSession] = useState<AdminSessionState>({
     authenticated: false,
   });
@@ -5626,9 +5631,22 @@ export default function App() {
         setAdminSession(valid ? session : { authenticated: false });
         const validPlatformAdmin =
           valid && getEffectiveSessionRole(session) !== 'shop_owner';
+        const validShopOwner =
+          valid &&
+          getEffectiveSessionRole(session) === 'shop_owner' &&
+          Boolean(session.storeId);
         if (isAdminPortal) {
           setIsCheckingAdminPortalSession(false);
           if (validPlatformAdmin) {
+            setActiveView('admin');
+            setIsRestoringSession(false);
+            void hydrateAdminFullSnapshot().catch(() => {});
+          }
+          return;
+        }
+        if (isShopPortal) {
+          setIsCheckingShopPortalSession(false);
+          if (validShopOwner) {
             setActiveView('admin');
             setIsRestoringSession(false);
             void hydrateAdminFullSnapshot().catch(() => {});
@@ -5645,11 +5663,14 @@ export default function App() {
         if (active && isAdminPortal) {
           setIsCheckingAdminPortalSession(false);
         }
+        if (active && isShopPortal) {
+          setIsCheckingShopPortalSession(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [hydrateAdminFullSnapshot, isAdminPortal]);
+  }, [hydrateAdminFullSnapshot, isAdminPortal, isShopPortal]);
 
   // Execute One-Click Approve / Reject / View deep-link from Gmail once Admin session & data are ready
   useEffect(() => {
@@ -5795,19 +5816,27 @@ export default function App() {
     showToast,
   ]);
 
-  // Enforce 7-day (1 week) Admin Mode session expiration & Auto Logout
+  // Enforce 7-day (1 week) Admin / Shop Owner session expiration & Auto Logout
   useEffect(() => {
     if (!adminSession.authenticated || !adminSession.expiresAt) return;
 
     const handleAdminExpired = () => {
       void logoutAdminAccount();
       setAdminSession({ authenticated: false });
-      if (!isAdminPortal && activeViewRef.current === 'admin') {
+      if (!isAdminPortal && !isShopPortal && activeViewRef.current === 'admin') {
         setActiveView('profile');
         setShowAdminLoginModal(true);
       }
       setToastMessage(
-        language === 'th'
+        isShopPortal
+          ? language === 'th'
+            ? 'ครบกำหนดสถานะเข้าสู่ระบบร้านค้า 7 วันแล้ว ระบบออกจากระบบอัตโนมัติ กรุณาเข้าสู่ระบบใหม่'
+            : language === 'en'
+            ? 'Your 7-day Shop Owner session has expired. Please sign in again.'
+            : language === 'zh'
+            ? '商家登录状态已满 7 天，系统已自动退出，请重新登录'
+            : 'ຄົບກຳນົດການເຂົ້າລະບົບຮ້ານຄ້າ 7 ວັນແລ້ວ ລະບົບອອກອັດຕະໂນມັດ ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່'
+          : language === 'th'
           ? 'ครบกำหนดโหมดแอดมิน 7 วันแล้ว ระบบออกจากระบบอัตโนมัติ กรุณายืนยันตัวตนแอดมินใหม่'
           : language === 'en'
           ? 'Your 7-day Admin Mode session has expired. Please sign in again.'
@@ -5856,17 +5885,17 @@ export default function App() {
       window.removeEventListener('focus', revalidateWithServer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [adminSession, isAdminPortal, language]);
+  }, [adminSession, isAdminPortal, isShopPortal, language]);
 
   // Strict guard: never allow rendering Admin view without valid verified 7-day whitelisted session
   useEffect(() => {
-    if (isAdminPortal) return;
+    if (isAdminPortal || isShopPortal) return;
     if (activeView === 'admin' && !isValidWhitelistedAdminSession(adminSession)) {
       setAdminSession({ authenticated: false });
       setActiveView('profile');
       setShowAdminLoginModal(true);
     }
-  }, [activeView, adminSession, isAdminPortal]);
+  }, [activeView, adminSession, isAdminPortal, isShopPortal]);
 
   const handleRequestSwitchToAdminMode = useCallback(async () => {
     const fresh = await fetchAdminSession();
@@ -5889,13 +5918,23 @@ export default function App() {
       }
       setAdminSession(session);
       setShowAdminLoginModal(false);
-      if (!isAdminPortal) {
+      if (!isAdminPortal && !isShopPortal) {
         setViewHistory((prev) => [...prev, activeViewRef.current]);
       }
       setActiveView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      const isMerchantSession =
+        isShopPortal || getEffectiveSessionRole(session) === 'shop_owner';
       showToast(
-        language === 'th'
+        isMerchantSession
+          ? language === 'th'
+            ? `เข้าสู่ระบบร้านค้าสำเร็จ (${session.storeName || session.adminId || ''})`
+            : language === 'en'
+            ? `Signed in to Shop Portal (${session.storeName || session.adminId || ''})`
+            : language === 'zh'
+            ? `已登录商家后台 (${session.storeName || session.adminId || ''})`
+            : `ເຂົ້າສູ່ລະບົບຮ້ານຄ້າສຳເລັດ (${session.storeName || session.adminId || ''})`
+          : language === 'th'
           ? `เข้าสู่โหมดแอดมินสำเร็จ (${session.adminId || ''})`
           : language === 'en'
           ? `Signed in to Admin Mode (${session.adminId || ''})`
@@ -5904,17 +5943,25 @@ export default function App() {
           : `ເຂົ້າສູ່ໂໝດແອັດມິນສຳເລັດ (${session.adminId || ''})`
       );
     },
-    [isAdminPortal, language, showToast]
+    [isAdminPortal, isShopPortal, language, showToast]
   );
 
   const handleLogoutAdminMode = useCallback(async () => {
     await logoutAdminAccount();
     setAdminSession({ authenticated: false });
-    if (!isAdminPortal) {
+    if (!isAdminPortal && !isShopPortal) {
       setActiveView('profile');
     }
     showToast(
-      language === 'th'
+      isShopPortal
+        ? language === 'th'
+          ? 'ออกจากระบบร้านค้าแล้ว'
+          : language === 'en'
+          ? 'Signed out of Shop Portal'
+          : language === 'zh'
+          ? '已退出商家后台'
+          : 'ອອກຈາກລະບົບຮ້ານຄ້າແລ້ວ'
+        : language === 'th'
         ? 'ออกจากโหมดแอดมินแล้ว'
         : language === 'en'
         ? 'Signed out of Admin Mode'
@@ -5922,7 +5969,7 @@ export default function App() {
         ? '已退出管理员模式'
         : 'ອອກຈາກໂໝດແອັດມິນແລ້ວ'
     );
-  }, [isAdminPortal, language, showToast]);
+  }, [isAdminPortal, isShopPortal, language, showToast]);
 
   const handleAdminEmailApprovalSuccess = useCallback(
     (
@@ -8077,16 +8124,44 @@ export default function App() {
     isValidWhitelistedAdminSession(adminSession) &&
       getEffectiveSessionRole(adminSession) !== 'shop_owner'
   );
+  const isShopOwnerSession = Boolean(
+    isValidWhitelistedAdminSession(adminSession) &&
+      getEffectiveSessionRole(adminSession) === 'shop_owner' &&
+      Boolean(adminSession.storeId)
+  );
 
   // Silently keep already-granted phone push subscriptions synced with server across logins & cold starts
   useEffect(() => {
-    if (!currentCustomer?.customerId && !isPlatformAdmin) return;
+    if (!currentCustomer?.customerId && !isPlatformAdmin && !isShopOwnerSession) return;
+    if (isPlatformAdmin) {
+      void syncExistingPushSubscription({
+        customerId: adminSession.adminId,
+        phone: adminSession.phone,
+        role: 'admin',
+      });
+      return;
+    }
+    if (isShopOwnerSession) {
+      void syncExistingPushSubscription({
+        customerId: adminSession.adminId,
+        phone: adminSession.phone,
+        role: 'shop_owner',
+      });
+      return;
+    }
     void syncExistingPushSubscription({
       customerId: currentCustomer?.customerId,
       phone: currentCustomer?.phone,
-      role: isPlatformAdmin ? 'admin' : 'customer',
+      role: 'customer',
     });
-  }, [currentCustomer?.customerId, currentCustomer?.phone, isPlatformAdmin]);
+  }, [
+    adminSession.adminId,
+    adminSession.phone,
+    currentCustomer?.customerId,
+    currentCustomer?.phone,
+    isPlatformAdmin,
+    isShopOwnerSession,
+  ]);
 
   // Handle tapping or receiving a phone push notification
   useEffect(() => {
@@ -8104,7 +8179,7 @@ export default function App() {
       }
       if (event.data && event.data.type === 'MINISHOP_PUSH_CLICK') {
         const pushData = event.data.data || {};
-        if (pushData.tab && isPlatformAdmin) {
+        if (pushData.tab && (isPlatformAdmin || isShopOwnerSession)) {
           setActiveView('admin');
         } else {
           setActiveView('notifications');
@@ -8115,7 +8190,7 @@ export default function App() {
     return () => {
       navigator.serviceWorker.removeEventListener('message', onSwMessage);
     };
-  }, [isPlatformAdmin]);
+  }, [isPlatformAdmin, isShopOwnerSession]);
 
   // Real-time Customer Incoming Chat Phone Notification Watcher
   // Pops up phone notification + TikTok Tri-tone sound for EVERY incoming message
@@ -9470,6 +9545,403 @@ export default function App() {
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
             className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-sky-950 text-white text-sm font-medium shadow-lg border border-sky-800 max-w-sm"
+          >
+            {toastMessage}
+          </SwipeableToast>
+        )}
+        {pageLoaderOverlay}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DEDICATED MERCHANT / SHOP PORTAL (shop.minishoplaos.net / /shop / ?portal=shop)
+  // Isolated from Customer storefront & Admin Portal — strictly shop_owner only
+  // =========================================================================
+  if (isShopPortal) {
+    if (isCheckingShopPortalSession) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Loading Mini Shop Merchant Portal"
+          className="w-full min-h-screen relative bg-transparent"
+        >
+          <AmbientGlassBackground />
+          {pageLoaderOverlay}
+        </div>
+      );
+    }
+
+    const toggleShopPortalTheme = () => {
+      handleConfirmThemeMode(themeMode === 'dark' ? 'light' : 'dark');
+    };
+
+    if (!isShopOwnerSession) {
+      const wrongRoleSession =
+        isValidWhitelistedAdminSession(adminSession) &&
+        getEffectiveSessionRole(adminSession) !== 'shop_owner'
+          ? adminSession
+          : null;
+      return (
+        <>
+          <ShopPortalLoginScreen
+            language={language}
+            onChangeLanguage={setLanguage}
+            themeMode={themeMode}
+            onToggleThemeMode={toggleShopPortalTheme}
+            onSuccess={handleAdminLoginSuccess}
+            wrongRoleSession={wrongRoleSession}
+            onLogoutWrongRole={handleLogoutAdminMode}
+          />
+          {toastMessage && (
+            <SwipeableToast
+              onDismiss={() => setToastMessage(null)}
+              className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-amber-950 text-white text-sm font-medium shadow-lg border border-amber-700 max-w-sm"
+            >
+              {toastMessage}
+            </SwipeableToast>
+          )}
+          {pageLoaderOverlay}
+        </>
+      );
+    }
+
+    const activeReceiptOrder = receiptOrderId
+      ? orders.find((o) => o.orderId === receiptOrderId) || null
+      : null;
+    const isDarkPortal = themeMode === 'dark';
+    const storefrontOrigin = getCustomerStorefrontUrl().replace(/\/+$/, '');
+    const myStorefrontUrl = adminSession.storeId
+      ? `${storefrontOrigin}/store/${encodeURIComponent(adminSession.storeId)}`
+      : `${storefrontOrigin}/`;
+    const activeShopStore = adminSession.storeId
+      ? stores.find((s) => s.id === adminSession.storeId)
+      : undefined;
+    const isGameTopUpMerchant =
+      adminSession.shopType === 'game_topup' ||
+      activeShopStore?.shopType === 'game_topup';
+    const shopPortalTypeLabel = isGameTopUpMerchant
+      ? language === 'th'
+        ? 'ร้านเติมเกม (Game Top-Up)'
+        : language === 'en'
+        ? 'Game Top-Up Store'
+        : language === 'zh'
+        ? '游戏充值店'
+        : 'ຮ້ານເຕີມເກມ'
+      : language === 'th'
+      ? 'เจ้าของร้านค้า (Shop Owner)'
+      : language === 'en'
+      ? 'Shop Owner'
+      : language === 'zh'
+      ? '商家店铺 (Shop Owner)'
+      : 'ເຈົ້າຂອງຮ້ານ (Shop Owner)';
+    const merchantStoreTitle =
+      activeShopStore?.name || adminSession.storeName || 'Mini Shop Merchant';
+    const merchantHeaderLogo =
+      activeShopStore?.logoUrl || '/assets/clean/logo_shop_portal.png?v=2027shop1';
+
+    return (
+      <div
+        className={`w-full min-h-screen flex flex-col relative ${
+          isDarkPortal
+            ? 'bg-[#170E07] text-amber-50'
+            : 'bg-transparent text-[#2B1707]'
+        }`}
+      >
+        <AmbientGlassBackground />
+        <header
+          className={`sticky top-0 z-30 w-full backdrop-blur-2xl border-b transition-colors ${
+            isDarkPortal
+              ? 'bg-[#22140A]/94 border-amber-500/25 shadow-[0_8px_28px_-10px_rgba(12,6,2,0.78)]'
+              : 'bg-gradient-to-r from-white/94 via-[#FFFBEB]/92 to-[#FEF3C7]/90 border-amber-200/80 shadow-[0_8px_28px_-10px_rgba(180,83,9,0.16)]'
+          }`}
+        >
+          <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            {/* Brand + Store Identity */}
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
+                <img
+                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
+                  alt="Mini Shop 2027"
+                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(180,83,9,0.3)]"
+                />
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center p-1 shrink-0">
+                <img
+                  src={merchantHeaderLogo}
+                  alt={merchantStoreTitle}
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (!target.dataset.fallbackApplied) {
+                      target.dataset.fallbackApplied = '1';
+                      target.src = '/assets/clean/logo_shop_portal.png?v=2027shop1';
+                    }
+                  }}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p
+                    className={`font-display text-sm sm:text-base font-extrabold leading-tight truncate ${
+                      isDarkPortal ? 'text-white' : 'text-[#451A03]'
+                    }`}
+                  >
+                    {merchantStoreTitle}
+                  </p>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold text-white shrink-0 ${
+                      isGameTopUpMerchant ? 'bg-indigo-600' : 'bg-amber-600'
+                    }`}
+                  >
+                    {shopPortalTypeLabel}
+                  </span>
+                </div>
+                <p
+                  className={`text-[11px] font-mono-tabular truncate ${
+                    isDarkPortal ? 'text-amber-200/80' : 'text-[#78350F]'
+                  }`}
+                >
+                  {adminSession.displayName || 'Shop Owner'} · ID:{' '}
+                  {adminSession.adminId || adminSession.storeId || ''}
+                </p>
+              </div>
+            </div>
+
+            {/* Utility Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+              <div
+                className={`hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-full border ${
+                  isDarkPortal
+                    ? 'bg-stone-900/85 border-amber-500/30'
+                    : 'bg-white/90 border-amber-200'
+                }`}
+              >
+                {(['lo', 'th', 'en', 'zh'] as const).map((langCode) => (
+                  <button
+                    key={langCode}
+                    type="button"
+                    onClick={() => setLanguage(langCode)}
+                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                      language === langCode
+                        ? 'bg-amber-600 text-white'
+                        : isDarkPortal
+                        ? 'text-amber-100/80 hover:text-white'
+                        : 'text-amber-900/75 hover:text-amber-950'
+                    }`}
+                  >
+                    {langCode === 'lo'
+                      ? 'ລາວ'
+                      : langCode === 'th'
+                      ? 'ไทย'
+                      : langCode === 'en'
+                      ? 'EN'
+                      : '中文'}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleShopPortalTheme}
+                title={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
+                aria-label={isDarkPortal ? 'Light Mode' : 'Dark Mode'}
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-stone-900/90 border-amber-500/35 text-amber-300 hover:bg-stone-800'
+                    : 'bg-white border-amber-200 text-amber-700 hover:bg-amber-50 shadow-xs'
+                }`}
+              >
+                {isDarkPortal ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
+              <a
+                href={myStorefrontUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={myStorefrontUrl}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full border transition-all cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-stone-900/85 border-amber-500/35 text-amber-200 hover:bg-stone-800'
+                    : 'bg-white/95 border-amber-200 text-[#451A03] hover:bg-white shadow-xs'
+                }`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
+                <span className="hidden sm:inline">
+                  {language === 'th'
+                    ? 'ดูหน้าร้านของฉัน'
+                    : language === 'en'
+                    ? 'My Storefront'
+                    : language === 'zh'
+                    ? '查看我的店铺'
+                    : 'ເບິ່ງໜ້າຮ້ານຂອງຂ້ອຍ'}
+                </span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void handleSoftRefreshCurrentPage()}
+                disabled={isRefreshingPage}
+                title="ໂຫຼດຂໍ້ມູນໃໝ່"
+                aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 cursor-pointer ${
+                  isDarkPortal
+                    ? 'bg-stone-900/90 border-amber-500/35 text-amber-300 hover:bg-stone-800'
+                    : 'bg-gradient-to-br from-white via-[#FFFBEB] to-[#FEF3C7] border-white ring-1 ring-amber-200/90 text-[#B45309] shadow-xs'
+                }`}
+              >
+                <RefreshCw
+                  className={`w-4 h-4 stroke-[2.5] ${
+                    isRefreshingPage ? 'animate-spin' : ''
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogoutAdminMode}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>
+                  {language === 'th'
+                    ? 'ออกจากระบบ'
+                    : language === 'en'
+                    ? 'Logout'
+                    : language === 'zh'
+                    ? '退出登录'
+                    : 'ອອກຈາກລະບົບ'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="relative flex-1 glass-surface-scope pb-12">
+          <SafeSection
+            name="DedicatedShopPortalBackend"
+            resetKey={adminSession.storeId || adminSession.adminId}
+          >
+            <AdminBackendSection
+              language={language}
+              adminDisplayName={
+                adminSession.displayName || adminSession.adminId || 'Shop Owner'
+              }
+              adminRole="shop_owner"
+              adminShopType={
+                adminSession.shopType || activeShopStore?.shopType
+              }
+              assignedStoreId={adminSession.storeId}
+              assignedStoreName={
+                activeShopStore?.name || adminSession.storeName
+              }
+              stores={stores}
+              onSaveStore={handleSaveStore}
+              products={products}
+              onSaveProductEdit={handleSaveProductEdit}
+              onAddProductToStore={handleAddProductToStore}
+              onDeleteProduct={handleDeleteProduct}
+              vouchers={vouchers}
+              onSaveVoucher={handleSaveVoucher}
+              onDeleteVoucher={handleDeleteVoucher}
+              gameTopUps={gameTopUps}
+              onSaveGameTopUp={handleSaveGameTopUp}
+              onDeleteGameTopUp={handleDeleteGameTopUp}
+              promoAds={promoAds}
+              onPromoAdsChange={setPromoAds}
+              registeredCustomers={registeredCustomers}
+              onResetCustomerPassword={handleResetCustomerPassword}
+              orders={orders}
+              onOpenReceipt={(order) => setReceiptOrderId(order.orderId)}
+              onConfirmBankPaymentReceived={handleConfirmBankPaymentReceived}
+              onRejectBankPayment={handleRejectBankPayment}
+              onUpdateOrderTrackingStatus={handleUpdateOrderTrackingStatus}
+              onAdminUpdateOrderStage={handleAdminUpdateOrderStage}
+              onAdminSetOrderOutcome={handleAdminSetOrderOutcome}
+              onUploadShippingBill={handleUploadShippingBill}
+              bankSettings={bankSettings}
+              onSaveBankSettings={handleSaveBankSettings}
+              adminExpenses={adminExpenses}
+              onAddAdminExpense={handleAddAdminExpense}
+              onUpdateAdminExpense={handleUpdateAdminExpense}
+              onDeleteAdminExpense={handleDeleteAdminExpense}
+              onRequestSyncProductsToSheet={() => {}}
+              onPullProductsFromSheet={async () => {}}
+              googleUser={null}
+              needsGoogleAuth={false}
+              isLoggingInGoogle={false}
+              onGoogleLogin={() => {}}
+              onGoogleLogout={() => {}}
+              workspaceConfig={workspaceConfig}
+              onUpdateNotifyEmail={() => {}}
+              onCreateNewSheet={async () => {}}
+              onConnectExistingSheet={async () => {}}
+              isSheetBusy={false}
+              sheetCustomers={[]}
+              onRefreshSheetData={async () => {}}
+              workspaceFeedback={null}
+              initialAdminTab={
+                (emailDeepLink?.tab as
+                  | 'orders'
+                  | 'stores'
+                  | 'payments'
+                  | 'game_topup'
+                  | 'ads'
+                  | 'chats'
+                  | undefined) || (isGameTopUpMerchant ? 'game_topup' : 'orders')
+              }
+              initialFocusOrderId={emailDeepLink?.orderId}
+              shippingNotifyByOrder={shippingNotifyByOrder}
+            />
+          </SafeSection>
+        </main>
+
+        {activeReceiptOrder && (
+          <SafeSection
+            name="ShopPortalReceiptModal"
+            variant="inline"
+            resetKey={receiptOrderId}
+          >
+            <StoreReceiptModal
+              order={activeReceiptOrder}
+              language={language}
+              onClose={() => setReceiptOrderId(null)}
+            />
+          </SafeSection>
+        )}
+
+        <ConfirmDialog
+          open={Boolean(confirmDialogConfig)}
+          title={confirmDialogConfig?.title || ''}
+          description={confirmDialogConfig?.description || ''}
+          details={confirmDialogConfig?.details || []}
+          confirmLabel={confirmDialogConfig?.confirmLabel || 'ຢືນຢັນ'}
+          isProcessing={isConfirmProcessing}
+          onConfirm={handleConfirmExecution}
+          onCancel={() => {
+            if (!isConfirmProcessing) setPendingConfirm(null);
+          }}
+        />
+
+        {!activeReceiptOrder && !pendingConfirm && (
+          <PushNotificationPrompt
+            language={language}
+            customerId={adminSession.adminId}
+            phone={adminSession.phone}
+            role="shop_owner"
+            onEnabled={(msg) => showToast(msg)}
+          />
+        )}
+
+        {toastMessage && (
+          <SwipeableToast
+            onDismiss={() => setToastMessage(null)}
+            className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-amber-950 text-white text-sm font-medium shadow-lg border border-amber-700 max-w-sm"
           >
             {toastMessage}
           </SwipeableToast>

@@ -57,6 +57,7 @@ import {
   sanitizeImageUrl,
 } from '../../utils/safeImage';
 import { convertLogoFileToTransparentPngDataUrl } from '../../utils/logoTransparency';
+import { getCustomerStorefrontUrl } from '../../utils/portalMode';
 import { useCurrency } from '../../context/CurrencyContext';
 import { StoreLogoAvatar } from '../StoreLogoAvatar';
 import { SquareAutoplayVideo } from '../SquareAutoplayVideo';
@@ -2433,7 +2434,8 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const shareUrl = `${window.location.origin}/store/${encodeURIComponent(
+                    const shareBase = getCustomerStorefrontUrl().replace(/\/+$/, '');
+                    const shareUrl = `${shareBase}/store/${encodeURIComponent(
                       selectedStore.id
                     )}`;
                     const copyFallback = () => {

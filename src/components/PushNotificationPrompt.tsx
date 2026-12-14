@@ -16,7 +16,7 @@ interface PushNotificationPromptProps {
   language: AppLanguage;
   customerId?: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'shop_owner';
   onEnabled?: (message: string) => void;
 }
 
