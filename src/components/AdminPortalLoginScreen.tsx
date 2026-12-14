@@ -332,7 +332,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                 <img
                   src={LOGO_ADMIN_MSHOP_URL}
                   alt="AD Mshop Admin"
-                  className="w-15 h-15 sm:w-16 sm:h-16 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.35)]"
+                  className="w-15 h-15 sm:w-16 sm:h-16 object-contain drop-shadow-[0_0_12px_rgba(186,230,253,0.6)]"
                 />
               </div>
               <div className="min-w-0">

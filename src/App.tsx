@@ -9552,7 +9552,7 @@ export default function App() {
       key={pageLoader.runId}
       fading={pageLoader.fading}
       logoSrc={
-        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin4' : undefined
+        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin5' : undefined
       }
       onComplete={() => {
         clearPageLoaderTimers();

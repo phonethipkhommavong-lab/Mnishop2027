@@ -130,7 +130,11 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
             <img
               src={LOGO_ADMIN_MSHOP_URL}
               alt="AD Mshop Admin"
-              className="w-10 h-10 sm:w-11 sm:h-11 object-contain drop-shadow-[0_3px_8px_rgba(2,132,199,0.3)]"
+              className={`w-10 h-10 sm:w-11 sm:h-11 object-contain ${
+                isDark
+                  ? 'drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]'
+                  : 'drop-shadow-[0_2px_6px_rgba(2,132,199,0.22)]'
+              }`}
             />
           </div>
           <div className="min-w-0 flex-1">

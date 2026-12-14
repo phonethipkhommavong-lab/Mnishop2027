@@ -373,7 +373,7 @@ export async function sendTestPushToCurrentDevice(
       window.location.pathname === '/admin' ||
       window.location.pathname.startsWith('/admin/'));
   const iconUrl = isAdminOrigin
-    ? '/icons/admin-icon-192x192.png?v=2027admin4'
+    ? '/icons/admin-icon-192x192.png?v=2027admin5'
     : '/icons/icon-192x192.png?v=2027mn2';
   try {
     await reg.showNotification(title, {
@@ -627,7 +627,7 @@ export async function showLocalDeviceNotification(params: {
       ? '/rider'
       : '/';
   const iconUrl = isAdminOrigin
-    ? '/icons/admin-icon-192x192.png?v=2027admin4'
+    ? '/icons/admin-icon-192x192.png?v=2027admin5'
     : '/icons/icon-192x192.png?v=2027mn2';
   try {
     const cleanTag = params.tag

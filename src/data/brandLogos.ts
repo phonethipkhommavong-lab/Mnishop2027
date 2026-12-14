@@ -2,7 +2,7 @@
 export const LOGO_VOUCHER_URL = '/assets/clean/logo_voucher.png';
 export const LOGO_KYC_URL = '/assets/clean/logo_kyc.png';
 export const LOGO_ADMIN_PANEL_URL = '/assets/clean/logo_admin_panel.png';
-export const LOGO_ADMIN_MSHOP_URL = '/assets/clean/logo_admin_mshop.png?v=2027admin4';
+export const LOGO_ADMIN_MSHOP_URL = '/assets/clean/logo_admin_mshop.png?v=2027admin5';
 export const LOGO_GAME_ROV_URL = '/assets/clean/logo_game_rov.png';
 export const LOGO_GAME_MLBB_URL = '/assets/clean/logo_game_mlbb.png';
 export const LOGO_GAME_FREEFIRE_URL = '/assets/clean/logo_game_freefire.png';
