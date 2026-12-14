@@ -10394,18 +10394,11 @@ export default function App() {
           <div className="w-full max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             {/* Brand + Rider Identity */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 shrink-0 flex items-center justify-center overflow-visible">
+              <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
                 <img
-                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
-                  alt="Mini Shop 2027"
-                  className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(5,150,105,0.3)]"
-                />
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center p-1 shrink-0">
-                <img
-                  src="/assets/clean/logo_rider_portal.png?v=2027rider1"
+                  src="/assets/clean/logo_rider_portal.png?v=2027rider2"
                   alt="Mini Shop Rider"
-                  className="w-full h-full object-contain"
+                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(14,194,200,0.28)]"
                 />
               </div>
               <div className="min-w-0">

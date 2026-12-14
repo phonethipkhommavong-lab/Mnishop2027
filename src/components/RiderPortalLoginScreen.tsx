@@ -490,9 +490,9 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
             <img
-              src="/assets/clean/minishop_logo_2027.png?v=2027b"
-              alt="Mini Shop 2027"
-              className="w-11 h-11 object-contain drop-shadow-[0_2px_8px_rgba(5,150,105,0.32)]"
+              src="/assets/clean/logo_rider_portal.png?v=2027rider2"
+              alt="Mini Shop Rider"
+              className="w-11 h-11 object-contain drop-shadow-[0_2px_8px_rgba(14,194,200,0.32)]"
             />
           </div>
           <div className="min-w-0">
@@ -572,11 +572,11 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           {/* Card Header Banner */}
           <div className="px-6 pt-6 pb-5 bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 text-white text-center relative overflow-hidden">
             <div className="relative z-10 flex flex-col items-center">
-              <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center p-2 mb-3 shadow-lg">
+              <div className="w-20 h-20 rounded-2xl bg-white/95 border border-white/70 flex items-center justify-center p-1.5 mb-3 shadow-lg">
                 <img
-                  src="/assets/clean/logo_rider_portal.png?v=2027rider1"
+                  src="/assets/clean/logo_rider_portal.png?v=2027rider2"
                   alt="Mini Shop Rider Logo"
-                  className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)]"
+                  className="w-full h-full object-contain"
                 />
               </div>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tracking-wide uppercase mb-2">

@@ -110,18 +110,27 @@
           document.title = 'Mini Shop Rider — ລະບົບໄຣເດີ້ຈັດສົ່ງ';
           var riderManifestLink = document.querySelector('link[rel="manifest"]');
           if (riderManifestLink) {
-            riderManifestLink.setAttribute('href', '/manifest-rider.json?v=2027rider1');
+            riderManifestLink.setAttribute('href', '/manifest-rider.json?v=2027rider2');
           }
           var riderAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (riderAppleTitle) riderAppleTitle.setAttribute('content', 'Mini Rider');
           var riderThemeMeta = document.querySelector('meta[name="theme-color"]');
           if (riderThemeMeta) riderThemeMeta.setAttribute('content', '#059669');
+          var riderStartupImg = document.querySelector('link[rel="apple-touch-startup-image"]');
+          if (riderStartupImg) {
+            riderStartupImg.setAttribute('href', '/icons/rider-splash-ios.png?v=2027rider2');
+          }
           var riderIconLink = document.querySelector('link[rel="icon"]');
-          if (riderIconLink) riderIconLink.setAttribute('href', '/icons/rider-icon-512x512.png?v=2027rider1');
+          if (riderIconLink) riderIconLink.setAttribute('href', '/icons/rider-icon-512x512.png?v=2027rider2');
           var riderShortcutLink = document.querySelector('link[rel="shortcut icon"]');
-          if (riderShortcutLink) riderShortcutLink.setAttribute('href', '/icons/rider-icon-192x192.png?v=2027rider1');
+          if (riderShortcutLink) riderShortcutLink.setAttribute('href', '/icons/rider-icon-192x192.png?v=2027rider2');
           var riderAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (riderAppleIcon) riderAppleIcon.setAttribute('href', '/icons/rider-apple-touch-icon-180x180.png?v=2027rider1');
+          if (riderAppleIcon) riderAppleIcon.setAttribute('href', '/icons/rider-apple-touch-icon-180x180.png?v=2027rider2');
+          var riderPreload = document.createElement('link');
+          riderPreload.rel = 'preload';
+          riderPreload.as = 'image';
+          riderPreload.href = '/assets/clean/logo_rider_portal.png?v=2027rider2';
+          document.head.appendChild(riderPreload);
         } catch (e) {}
       })();
     </script>
@@ -501,6 +510,15 @@
           }
         }
 
+        // Swap launch splash logo to Mini Rider logo when opening Rider Portal
+        if (window.__MINISHOP_PORTAL__ === 'rider') {
+          var riderSplashImg = splash.querySelector('.ms-splash-logo-img');
+          if (riderSplashImg) {
+            riderSplashImg.setAttribute('src', '/assets/clean/logo_rider_portal.png?v=2027rider2');
+            riderSplashImg.setAttribute('alt', 'Mini Shop Rider');
+          }
+        }
+
         // Dedicated 3-second New Orbital-Gear Admin Logo Splash Animation (Admin Portal ONLY)
         if (window.__MINISHOP_PORTAL__ === 'admin') {
           splash.innerHTML =
@@ -590,7 +608,7 @@
                   : window.__MINISHOP_PORTAL__ === 'shop'
                   ? '/manifest-shop.json?v=2027shop2&t=' + Date.now()
                   : window.__MINISHOP_PORTAL__ === 'rider'
-                  ? '/manifest-rider.json?v=2027rider1&t=' + Date.now()
+                  ? '/manifest-rider.json?v=2027rider2&t=' + Date.now()
                   : '/manifest.json?v=2027mn2&t=' + Date.now();
               manifestLink.setAttribute('href', manifestUrl);
             }
