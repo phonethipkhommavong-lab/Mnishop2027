@@ -260,32 +260,23 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
               : 'bg-white/95 border-sky-200/90 shadow-[0_24px_60px_-16px_rgba(3,105,161,0.22)]'
           }`}
         >
-          {/* Header Banner with Uncropped Transparent 2027 Logo + Admin Emblem */}
+          {/* Header Banner with Transparent AD Mshop Admin Logo */}
           <div className="bg-gradient-to-r from-[#082F49] via-[#0C4A6E] to-[#0284C7] px-6 py-6 text-white relative">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-16 h-16 shrink-0 flex items-center justify-center overflow-visible">
-                  <img
-                    src="/assets/clean/minishop_logo_2027.png?v=2027b"
-                    alt="Mini Shop 2027"
-                    className="w-16 h-16 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)]"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="font-display text-lg sm:text-xl font-extrabold leading-tight">
-                    {copy.title}
-                  </h1>
-                  <p className="text-[11px] sm:text-xs text-sky-100/90 mt-1 leading-relaxed">
-                    {copy.subtitle}
-                  </p>
-                </div>
-              </div>
-              <div className="w-11 h-11 shrink-0 rounded-2xl bg-white/12 border border-white/25 flex items-center justify-center p-1.5">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-16 h-16 shrink-0 flex items-center justify-center overflow-visible">
                 <img
-                  src="/assets/clean/logo_admin_panel.png"
-                  alt="Admin Portal Emblem"
-                  className="w-full h-full object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                  src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                  alt="AD Mshop Admin"
+                  className="w-16 h-16 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.35)]"
                 />
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold leading-tight">
+                  {copy.title}
+                </h1>
+                <p className="text-[11px] sm:text-xs text-sky-100/90 mt-1 leading-relaxed">
+                  {copy.subtitle}
+                </p>
               </div>
             </div>
           </div>

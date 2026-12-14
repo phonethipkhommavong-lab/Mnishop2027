@@ -6,7 +6,6 @@ import {
   KeyRound,
   Lock,
   Phone,
-  Shield,
   ShieldCheck,
   Store,
   X,
@@ -112,11 +111,21 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <div
+              className={`w-11 h-11 flex items-center justify-center shrink-0 ${
+                isShopOwnerMode
+                  ? 'rounded-2xl bg-white/15 border border-white/25'
+                  : 'bg-transparent overflow-visible'
+              }`}
+            >
               {isShopOwnerMode ? (
                 <Store className="w-5 h-5 text-white" />
               ) : (
-                <Shield className="w-5 h-5 text-white" />
+                <img
+                  src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                  alt="AD Mshop Admin"
+                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+                />
               )}
             </div>
             <div className="min-w-0">

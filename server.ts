@@ -1282,8 +1282,10 @@ async function sendPushToAdminDevices(params: {
   return dispatchWebPushToDevices(adminDevices, {
     title: params.title,
     body: params.body,
-    url: params.url || '/',
+    url: params.url || '/admin',
     tag: params.tag,
+    icon: '/icons/admin-icon-192x192.png?v=2027admin2',
+    badge: '/icons/admin-icon-192x192.png?v=2027admin2',
     data: params.data,
   });
 }

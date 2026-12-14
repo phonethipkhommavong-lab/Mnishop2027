@@ -6,6 +6,7 @@ interface MiniShopPreloaderProps {
   loadingText?: string;
   logoSize?: number;
   dropletCount?: number;
+  logoSrc?: string;
   onComplete?: () => void;
 }
 
@@ -30,6 +31,7 @@ function easeInOutCubic(t: number): number {
 export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
   logoSize = 120,
   dropletCount = 7,
+  logoSrc,
   onComplete,
 }) => {
   const rawId = useId();
@@ -298,8 +300,8 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
           }}
         >
           <img
-            src={STORE_LOGO_URL}
-            alt="Mini Shop"
+            src={logoSrc || STORE_LOGO_URL}
+            alt={logoSrc ? 'AD Mshop Admin' : 'Mini Shop'}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain block"
           />

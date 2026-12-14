@@ -36,21 +36,21 @@
             /[?&]portal=admin(?:&|$)/i.test(search);
           if (isAdminPortal) {
             window.__MINISHOP_PORTAL__ = 'admin';
-            document.title = 'Mini Shop Admin — ລະບົບຈັດການແອັດມິນ';
+            document.title = 'AD Mshop Admin — ລະບົບຈັດການແອັດມິນ';
             var manifestLink = document.querySelector('link[rel="manifest"]');
             if (manifestLink) {
-              manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin1');
+              manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin2');
             }
             var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-            if (appleTitle) appleTitle.setAttribute('content', 'Mini Admin');
+            if (appleTitle) appleTitle.setAttribute('content', 'AD Mshop');
             var themeMeta = document.querySelector('meta[name="theme-color"]');
             if (themeMeta) themeMeta.setAttribute('content', '#0C4A6E');
             var iconLink = document.querySelector('link[rel="icon"]');
-            if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin1');
+            if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin2');
             var shortcutLink = document.querySelector('link[rel="shortcut icon"]');
-            if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin1');
+            if (shortcutLink) shortcutLink.setAttribute('href', '/icons/admin-icon-192x192.png?v=2027admin2');
             var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-            if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin1');
+            if (appleIcon) appleIcon.setAttribute('href', '/icons/admin-apple-touch-icon-180x180.png?v=2027admin2');
             return;
           }
           var isShopPortal =
@@ -224,8 +224,22 @@
         50% { transform: translate3d(0, 0, 0) scale(1.3) rotate(45deg); opacity: 1; }
         100% { transform: translate3d(0, 0, 0) scale(0) rotate(90deg); opacity: 0; }
       }
+      .ms-admin-splash-logo {
+        width: min(56vw, 210px);
+        height: min(56vw, 210px);
+        object-fit: contain;
+        display: block;
+        opacity: 0;
+        will-change: transform, opacity;
+        animation: msAdminLogoPop 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      @keyframes msAdminLogoPop {
+        0% { transform: translate3d(0, 18px, 0) scale(0.55); opacity: 0; }
+        68% { transform: translate3d(0, -3px, 0) scale(1.05); opacity: 1; }
+        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .ms-svg-piece, .ms-magic-swirl, .ms-sparkle {
+        .ms-svg-piece, .ms-magic-swirl, .ms-sparkle, .ms-admin-splash-logo {
           animation: none !important;
           opacity: 1 !important;
           transform: none !important;
@@ -366,6 +380,19 @@
         var splash = document.getElementById('minishop-preloader');
         if (!splash) return;
 
+        if (window.__MINISHOP_PORTAL__ === 'admin') {
+          var stage = splash.querySelector('.ms-logo-svg-stage');
+          if (stage) {
+            var oldSvg = stage.querySelector('svg');
+            if (oldSvg) oldSvg.remove();
+            var adminImg = document.createElement('img');
+            adminImg.src = '/assets/clean/logo_admin_mshop.png?v=2027admin2';
+            adminImg.alt = 'AD Mshop Admin Logo';
+            adminImg.className = 'ms-admin-splash-logo';
+            stage.insertBefore(adminImg, stage.firstChild);
+          }
+        }
+
         var removed = false;
         function clearBootBg() {
           try {
@@ -420,9 +447,11 @@
             if (manifestLink) {
               var manifestUrl =
                 window.__MINISHOP_PORTAL__ === 'admin'
-                  ? '/manifest-admin.json?v=2027admin1&t=' + Date.now()
+                  ? '/manifest-admin.json?v=2027admin2&t=' + Date.now()
                   : window.__MINISHOP_PORTAL__ === 'shop'
                   ? '/manifest-shop.json?v=2027shop1&t=' + Date.now()
+                  : window.__MINISHOP_PORTAL__ === 'rider'
+                  ? '/manifest-rider.json?v=2027rider1&t=' + Date.now()
                   : '/manifest.json?v=2027c&t=' + Date.now();
               manifestLink.setAttribute('href', manifestUrl);
             }

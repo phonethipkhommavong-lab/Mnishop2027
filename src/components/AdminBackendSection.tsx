@@ -608,26 +608,37 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
         {/* Desktop Sticky Left Sidebar Navigation (w-64 / xl:w-72) — 3D Frosted Glass */}
         <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 bg-gradient-to-b from-white/84 via-[#EAF5FF]/78 to-[#D8EBFF]/74 backdrop-blur-2xl border-r border-white/90 shadow-[12px_0_36px_-14px_rgba(7,37,79,0.22)] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="p-5 border-b border-white/40 bg-gradient-to-br from-[#0A2540] via-[#0369A1] to-[#0284C7] text-white space-y-2.5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.2)]">
-            <div>
-              <p className="text-[11px] font-bold text-sky-200 uppercase tracking-wider">
-                {isEffectiveShopOwner
-                  ? 'SHOP OWNER MODE'
-                  : adminRole === 'super_admin'
-                  ? 'SUPER ADMIN'
-                  : t.controlCenterLabel}
-              </p>
-              <h2 className="font-display text-lg font-extrabold tracking-tight leading-snug mt-0.5">
-                {isEffectiveShopOwner
-                  ? effectiveStoreName || 'ລະບົບຈັດການຮ້ານຄ້າ'
-                  : t.controlCenterTitle}
-              </h2>
-              {(impersonatingOwner?.displayName || adminDisplayName) && (
-                <p className="text-xs text-sky-100/90 mt-1 truncate">
-                  {impersonatingOwner
-                    ? `ຄວບຄຸມໂດຍແອັດມິນ · ${impersonatingOwner.displayName}`
-                    : adminDisplayName}
-                </p>
+            <div className="flex items-center gap-3">
+              {!isEffectiveShopOwner && (
+                <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
+                  <img
+                    src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                    alt="AD Mshop Admin"
+                    className="w-12 h-12 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)]"
+                  />
+                </div>
               )}
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-sky-200 uppercase tracking-wider">
+                  {isEffectiveShopOwner
+                    ? 'SHOP OWNER MODE'
+                    : adminRole === 'super_admin'
+                    ? 'SUPER ADMIN'
+                    : t.controlCenterLabel}
+                </p>
+                <h2 className="font-display text-lg font-extrabold tracking-tight leading-snug mt-0.5 truncate">
+                  {isEffectiveShopOwner
+                    ? effectiveStoreName || 'ລະບົບຈັດການຮ້ານຄ້າ'
+                    : t.controlCenterTitle}
+                </h2>
+                {(impersonatingOwner?.displayName || adminDisplayName) && (
+                  <p className="text-xs text-sky-100/90 mt-1 truncate">
+                    {impersonatingOwner
+                      ? `ຄວບຄຸມໂດຍແອັດມິນ · ${impersonatingOwner.displayName}`
+                      : adminDisplayName}
+                  </p>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] font-mono-tabular">
               <div className="px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
@@ -700,13 +711,24 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
           {/* Mobile / Tablet Admin Header Banner & Horizontal Tabs */}
           <div className="lg:hidden space-y-4">
             <div className="rounded-3xl bg-gradient-to-r from-[#0A2540] via-[#0369A1] to-[#0284C7] border border-white/50 p-5 text-white shadow-[0_18px_40px_-14px_rgba(7,37,79,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold text-sky-200 uppercase tracking-wider mb-1">
-                  {t.controlCenterLabel} {adminDisplayName ? `· ${adminDisplayName}` : ''}
-                </p>
-                <h2 className="font-display text-2xl font-extrabold tracking-tight">
-                  {t.controlCenterTitle}
-                </h2>
+              <div className="flex items-center gap-3.5 min-w-0">
+                {!isEffectiveShopOwner && (
+                  <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
+                    <img
+                      src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                      alt="AD Mshop Admin"
+                      className="w-12 h-12 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)]"
+                    />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-sky-200 uppercase tracking-wider mb-1 truncate">
+                    {t.controlCenterLabel} {adminDisplayName ? `· ${adminDisplayName}` : ''}
+                  </p>
+                  <h2 className="font-display text-2xl font-extrabold tracking-tight truncate">
+                    {t.controlCenterTitle}
+                  </h2>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">

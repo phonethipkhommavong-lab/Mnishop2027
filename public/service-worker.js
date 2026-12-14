@@ -1,16 +1,19 @@
-const CACHE_NAME = 'minishop-pwa-v15';
+const CACHE_NAME = 'minishop-pwa-v16';
 const ICON_VERSION = '2027b';
+const ADMIN_ICON_VERSION = '2027admin2';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json?v=2027c',
-  '/manifest-admin.json?v=2027admin1',
+  `/manifest-admin.json?v=${ADMIN_ICON_VERSION}`,
   '/manifest-shop.json?v=2027shop1',
   '/manifest-rider.json?v=2027rider1',
   '/icons/splash-ios.png?v=2027c',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,
+  `/icons/admin-icon-192x192.png?v=${ADMIN_ICON_VERSION}`,
   `/assets/clean/minishop_logo_2027.png?v=${ICON_VERSION}`,
+  `/assets/clean/logo_admin_mshop.png?v=${ADMIN_ICON_VERSION}`,
   '/assets/sounds/notification_tritone.mp3',
 ];
 
@@ -146,6 +149,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/manifest-admin.json' ||
     url.pathname === '/manifest-shop.json' ||
     url.pathname === '/manifest-rider.json' ||
+    url.pathname === '/assets/clean/logo_admin_mshop.png' ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/favicon.ico'
   ) {

@@ -9199,6 +9199,9 @@ export default function App() {
     <MiniShopPreloader
       key={pageLoader.runId}
       fading={pageLoader.fading}
+      logoSrc={
+        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin2' : undefined
+      }
       onComplete={() => {
         clearPageLoaderTimers();
         setPageLoader((prev) => ({ ...prev, active: false, fading: false }));
@@ -9303,16 +9306,9 @@ export default function App() {
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
                 <img
-                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
-                  alt="Mini Shop 2027"
-                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(2,132,199,0.28)]"
-                />
-              </div>
-              <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center p-1 shrink-0">
-                <img
-                  src="/assets/clean/logo_admin_panel.png"
-                  alt="Admin Portal"
-                  className="w-full h-full object-contain"
+                  src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                  alt="AD Mshop Admin"
+                  className="w-11 h-11 object-contain drop-shadow-[0_3px_8px_rgba(2,132,199,0.3)]"
                 />
               </div>
               <div className="min-w-0">
@@ -9322,7 +9318,7 @@ export default function App() {
                       isDarkPortal ? 'text-white' : 'text-[#0A2540]'
                     }`}
                   >
-                    Mini Shop Admin
+                    AD Mshop Admin
                   </p>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shrink-0">
                     {adminPortalRoleLabel}
@@ -10302,13 +10298,26 @@ export default function App() {
         <AmbientGlassBackground />
         <header className="sticky top-0 z-30 w-full h-16 bg-gradient-to-r from-white/86 via-[#EDF6FF]/86 to-[#DCF0FF]/86 backdrop-blur-2xl border-b border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]">
           <div className="w-full h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-display text-sm sm:text-base font-extrabold text-[#0A2540] truncate">
-                Mini Shop · ໂໝດແອັດມິນຫຼັກ
-              </p>
-              <p className="text-[11px] sm:text-xs text-[#3C5675] truncate">
-                ID: {adminSession.adminId || OWNER_ADMIN_ID} · ໂທ {adminSession.phone || '02097315462'}
-              </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {getEffectiveSessionRole(adminSession) !== 'shop_owner' && (
+                <div className="w-10 h-10 shrink-0 flex items-center justify-center overflow-visible">
+                  <img
+                    src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                    alt="AD Mshop Admin"
+                    className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(2,132,199,0.3)]"
+                  />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-display text-sm sm:text-base font-extrabold text-[#0A2540] truncate">
+                  {getEffectiveSessionRole(adminSession) === 'shop_owner'
+                    ? `Mini Shop · ${adminSession.storeName || 'ໂໝດເຈົ້າຂອງຮ້ານ'}`
+                    : 'AD Mshop · ໂໝດແອັດມິນຫຼັກ'}
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#3C5675] truncate">
+                  ID: {adminSession.adminId || OWNER_ADMIN_ID} · ໂທ {adminSession.phone || '02097315462'}
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

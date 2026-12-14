@@ -367,13 +367,21 @@ export async function sendTestPushToCurrentDevice(
   }
 
   // Fallback: directly show notification via Service Worker
+  const isAdminOrigin =
+    typeof window !== 'undefined' &&
+    ((window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ === 'admin' ||
+      window.location.pathname === '/admin' ||
+      window.location.pathname.startsWith('/admin/'));
+  const iconUrl = isAdminOrigin
+    ? '/icons/admin-icon-192x192.png?v=2027admin2'
+    : '/icons/icon-192x192.png?v=2027b';
   try {
     await reg.showNotification(title, {
       body,
-      icon: '/icons/icon-192x192.png?v=2027b',
-      badge: '/icons/icon-192x192.png?v=2027b',
+      icon: iconUrl,
+      badge: iconUrl,
       tag: 'minishop-test-push',
-      data: { url: '/' },
+      data: { url: isAdminOrigin ? '/admin' : '/' },
     });
     return true;
   } catch {
@@ -422,16 +430,24 @@ export async function showLocalDeviceNotification(params: {
   if (Notification.permission !== 'granted') return;
   const reg = await getReadyServiceWorkerRegistration();
   if (!reg) return;
+  const isAdminOrigin =
+    typeof window !== 'undefined' &&
+    ((window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ === 'admin' ||
+      window.location.pathname === '/admin' ||
+      window.location.pathname.startsWith('/admin/'));
+  const iconUrl = isAdminOrigin
+    ? '/icons/admin-icon-192x192.png?v=2027admin2'
+    : '/icons/icon-192x192.png?v=2027b';
   try {
     const cleanTag = params.tag
       ? params.tag.replace(/-\d{12,15}$/, '')
       : `minishop-local-${Date.now()}`;
     await reg.showNotification(params.title, {
       body: params.body,
-      icon: '/icons/icon-192x192.png?v=2027b',
-      badge: '/icons/icon-192x192.png?v=2027b',
+      icon: iconUrl,
+      badge: iconUrl,
       tag: cleanTag,
-      data: { url: params.url || '/' },
+      data: { url: params.url || (isAdminOrigin ? '/admin' : '/') },
     });
   } catch {
     // ignore
