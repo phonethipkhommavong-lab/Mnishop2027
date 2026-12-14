@@ -1,5 +1,5 @@
-const CACHE_NAME = 'minishop-pwa-v20';
-const ICON_VERSION = '2027mn1';
+const CACHE_NAME = 'minishop-pwa-v21';
+const ICON_VERSION = '2027mn2';
 const ADMIN_ICON_VERSION = '2027admin4';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [

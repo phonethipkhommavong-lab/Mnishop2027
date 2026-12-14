@@ -19,7 +19,7 @@ import { SYSTEM_FEE_PER_ITEM } from '../data/pricing';
 import { PageNavBar } from './PageNavBar';
 import { useCurrency } from '../context/CurrencyContext';
 
-export const RECEIPT_STORE_LOGO_URL = '/assets/clean/minishop_logo_2027.png?v=2027mn1';
+export const RECEIPT_STORE_LOGO_URL = '/assets/clean/minishop_logo_2027.png?v=2027mn2';
 export const RECEIPT_PAID_STAMP_URL = '/assets/aistudio/image_9378a63e.png';
 
 interface StoreReceiptModalProps {
