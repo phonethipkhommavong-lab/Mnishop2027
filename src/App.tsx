@@ -60,6 +60,8 @@ import {
   deleteStoreProfile,
   getAllStores,
   getProductStoreMeta,
+  isSampleOrVirtualStoreId,
+  recoverMissingUserStores,
   REMOVED_SAMPLE_STORE_IDS,
   saveStoreProfile,
   STORES_UPDATED_EVENT,
@@ -1465,6 +1467,7 @@ export default function App() {
   }, [adminSession.authenticated]);
 
   const sharedSnapshotDigestRef = useRef<Record<string, string>>({});
+  const coldStartStorefrontResyncedRef = useRef(false);
 
   const applySharedStorefrontSnapshot = useCallback(
     (shared?: SharedStorefrontSnapshot) => {
@@ -1481,15 +1484,17 @@ export default function App() {
         }
       };
 
-      if (Array.isArray(shared.stores) && shared.stores.length > 0) {
-        const mergedStores = applyRemoteStores(shared.stores);
+      const remoteStores = Array.isArray(shared.stores) ? shared.stores : [];
+      if (remoteStores.length > 0) {
+        const mergedStores = applyRemoteStores(remoteStores);
         if (shouldUpdate('stores', mergedStores)) {
           setStores(mergedStores);
         }
       }
-      if (Array.isArray(shared.products) && shared.products.length > 0) {
+      const remoteProducts = Array.isArray(shared.products) ? shared.products : [];
+      if (remoteProducts.length > 0) {
         const defaultById = new Map(DEFAULT_PRODUCTS.map((p) => [p.id, p]));
-        const cleanedRemote = shared.products
+        const cleanedRemote = remoteProducts
           .filter(
             (p) => p.isAdminCreated || !REMOVED_SAMPLE_PRODUCT_IDS.has(p.id)
           )
@@ -1504,6 +1509,30 @@ export default function App() {
           });
         if (shouldUpdate('products', cleanedRemote)) {
           setProducts(cleanedRemote);
+        }
+      }
+
+      // If Vercel serverless cold-started empty while this authenticated Admin/Shop device holds real custom stores or products,
+      // re-push them once so all devices & portals immediately receive the real stores/products again.
+      if (adminAuthenticatedRef.current && !coldStartStorefrontResyncedRef.current) {
+        const localAllStores = getAllStores();
+        const localCustomStores = localAllStores.filter(
+          (s) => !isSampleOrVirtualStoreId(s.id)
+        );
+        const remoteStoreIds = new Set(
+          remoteStores.map((s) => s?.id).filter((id): id is string => Boolean(id))
+        );
+        const missingCustomStoresOnServer = localCustomStores.some(
+          (s) => !remoteStoreIds.has(s.id)
+        );
+        const missingProductsOnServer =
+          remoteProducts.length === 0 && productsRef.current.length > 0;
+        if (missingCustomStoresOnServer || missingProductsOnServer) {
+          coldStartStorefrontResyncedRef.current = true;
+          const payload: { stores?: StoreProfile[]; products?: Product[] } = {};
+          if (missingCustomStoresOnServer) payload.stores = localAllStores;
+          if (missingProductsOnServer) payload.products = productsRef.current;
+          void syncAdminStorefrontToServer(payload);
         }
       }
       if (shared.bankSettings) {
@@ -4631,6 +4660,70 @@ export default function App() {
     },
     [showToast]
   );
+
+  const handleRecoverMissingStores = useCallback((): number => {
+    const result = recoverMissingUserStores({
+      products: productsRef.current,
+      shopApplications,
+      orders: ordersRef.current,
+      promoAds,
+      gameTopUps: gameTopUpsRef.current,
+      activeShopSession: adminSession.authenticated ? adminSession : null,
+      forceUnblockActiveProductStores: true,
+    });
+    if (result.recoveredStores.length > 0) {
+      setStores(result.stores);
+      if (adminAuthenticatedRef.current) {
+        void syncAdminStorefrontToServer({ stores: result.stores });
+      }
+      if (isAppAdminUser(firebaseUserRef.current)) {
+        result.recoveredStores.forEach((restored) => {
+          saveStoreToCloud(restored).catch(() => {});
+        });
+      }
+      showToast(
+        language === 'th'
+          ? `กู้คืนร้านค้าที่เพิ่มเองกลับมาแล้ว ${result.recoveredStores.length} ร้าน!`
+          : language === 'en'
+          ? `Restored ${result.recoveredStores.length} missing custom store(s)!`
+          : language === 'zh'
+          ? `已成功找回 ${result.recoveredStores.length} 家自定义店铺！`
+          : `ກູ້ຄືນຮ້ານຄ້າທີ່ເພີ່ມເອງກັບມາແລ້ວ ${result.recoveredStores.length} ຮ້ານ!`
+      );
+      return result.recoveredStores.length;
+    }
+    showToast(
+      language === 'th'
+        ? 'ไม่พบร้านค้าที่หายไปเพิ่มเติม (ทุกร้านที่มีสินค้าแสดงครบแล้ว)'
+        : language === 'en'
+        ? 'No missing custom stores found.'
+        : 'ບໍ່ພົບຮ້ານຄ້າທີ່ຫາຍໄປເພີ່ມເຕີມ (ທຸກຮ້ານທີ່ມີສິນຄ້າສະແດງຄົບແລ້ວ)'
+    );
+    return 0;
+  }, [adminSession, language, promoAds, shopApplications, showToast]);
+
+  // Auto-recover any real user/admin-created stores that disappeared while their products/apps/orders still exist
+  useEffect(() => {
+    const result = recoverMissingUserStores({
+      products,
+      shopApplications,
+      orders,
+      promoAds,
+      gameTopUps,
+      activeShopSession: adminSession.authenticated ? adminSession : null,
+      forceUnblockActiveProductStores: false,
+    });
+    if (result.recoveredStores.length === 0) return;
+    setStores(result.stores);
+    if (adminAuthenticatedRef.current) {
+      void syncAdminStorefrontToServer({ stores: result.stores });
+    }
+    if (isAppAdminUser(firebaseUserRef.current)) {
+      result.recoveredStores.forEach((restored) => {
+        saveStoreToCloud(restored).catch(() => {});
+      });
+    }
+  }, [adminSession, gameTopUps, orders, products, promoAds, shopApplications]);
 
   const handleSaveVoucher = useCallback(
     (voucher: DiscountVoucher) => {
@@ -9531,6 +9624,7 @@ export default function App() {
               stores={stores}
               onSaveStore={handleSaveStore}
               onDeleteStore={handleDeleteStore}
+              onRecoverMissingStores={handleRecoverMissingStores}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}
@@ -9986,6 +10080,7 @@ export default function App() {
               }
               stores={stores}
               onSaveStore={handleSaveStore}
+              onRecoverMissingStores={handleRecoverMissingStores}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}
@@ -10423,6 +10518,7 @@ export default function App() {
               stores={stores}
               onSaveStore={handleSaveStore}
               onDeleteStore={handleDeleteStore}
+              onRecoverMissingStores={handleRecoverMissingStores}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}

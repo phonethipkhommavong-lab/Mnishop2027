@@ -99,6 +99,7 @@ interface AdminBackendSectionProps {
   stores: StoreProfile[];
   onSaveStore: (store: StoreProfile) => void;
   onDeleteStore?: (storeId: string) => void;
+  onRecoverMissingStores?: () => number;
   products: Product[];
   onSaveProductEdit: (product: Product) => void;
   onAddProductToStore: (product: Product) => void;
@@ -234,6 +235,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
   stores,
   onSaveStore,
   onDeleteStore,
+  onRecoverMissingStores,
   products,
   onSaveProductEdit,
   onAddProductToStore,
@@ -1125,6 +1127,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             products={products}
             onSaveStore={onSaveStore}
             onDeleteStore={isEffectiveShopOwner ? undefined : onDeleteStore}
+            onRecoverMissingStores={onRecoverMissingStores}
             onSaveProductEdit={onSaveProductEdit}
             onAddProductToStore={onAddProductToStore}
             onDeleteProduct={onDeleteProduct}

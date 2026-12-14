@@ -46,7 +46,10 @@ import {
   STANDARD_PRODUCT_COLORS,
   standardColorToVariant,
 } from '../../data/standardColors';
-import { getStoreIdForProduct } from '../../data/storeReviews';
+import {
+  getStoreIdForProduct,
+  isSampleOrVirtualStoreId,
+} from '../../data/storeReviews';
 import { ADMIN_I18N, AdminTranslations } from '../../i18n/adminTranslations';
 import {
   getLocalizedCategoryLabel,
@@ -83,6 +86,7 @@ interface AdminStoreManagerTabProps {
   products: Product[];
   onSaveStore: (store: StoreProfile) => void;
   onDeleteStore?: (storeId: string) => void;
+  onRecoverMissingStores?: () => number;
   onSaveProductEdit: (product: Product) => void;
   onAddProductToStore: (product: Product) => void;
   onDeleteProduct?: (productId: string) => void;
@@ -1038,6 +1042,7 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
   products,
   onSaveStore,
   onDeleteStore,
+  onRecoverMissingStores,
   onSaveProductEdit,
   onAddProductToStore,
   onDeleteProduct,
@@ -1054,6 +1059,17 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
         : stores,
     [stores, isShopOwnerView, scopedStoreId]
   );
+  const orphanedCustomStoreCount = useMemo(() => {
+    const existingIds = new Set(stores.map((s) => s.id));
+    const missing = new Set<string>();
+    products.forEach((p) => {
+      const sid = (p.storeId || '').trim();
+      if (sid && !isSampleOrVirtualStoreId(sid) && !existingIds.has(sid)) {
+        missing.add(sid);
+      }
+    });
+    return missing.size;
+  }, [products, stores]);
   const [storeQuery, setStoreQuery] = useState('');
   const [selectedStoreId, setSelectedStoreId] = useState<string>(
     (isShopOwnerView && scopedStoreId) || stores[0]?.id || ''
@@ -2124,6 +2140,37 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
               </button>
             </div>
           )}
+          {onRecoverMissingStores &&
+            (orphanedCustomStoreCount > 0 ||
+              (!isShopOwnerView &&
+                visibleStores.filter((s) => s.shopType !== 'game_topup').length === 0)) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const restored = onRecoverMissingStores();
+                  if (restored > 0) {
+                    setStoreFeedback(
+                      language === 'th'
+                        ? `กู้คืนร้านค้าที่เพิ่มเองกลับมาแล้ว ${restored} ร้าน`
+                        : `ກູ້ຄືນຮ້ານຄ້າທີ່ເພີ່ມເອງກັບມາແລ້ວ ${restored} ຮ້ານ`
+                    );
+                    window.setTimeout(() => setStoreFeedback(null), 4000);
+                  }
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Store className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>
+                  {orphanedCustomStoreCount > 0
+                    ? language === 'th'
+                      ? `ดึงร้านค้าที่เพิ่มเองคืนจากสินค้า (${orphanedCustomStoreCount} ร้าน)`
+                      : `ກູ້ຄືນຮ້ານຄ້າທີ່ເພີ່ມເອງຈາກສິນຄ້າ (${orphanedCustomStoreCount} ຮ້ານ)`
+                    : language === 'th'
+                    ? 'ตรวจสอบและดึงร้านค้าที่เพิ่มเองคืน'
+                    : 'ກວດສອບ ແລະ ກູ້ຄືນຮ້ານຄ້າທີ່ເພີ່ມເອງ'}
+                </span>
+              </button>
+            )}
         </div>
 
         {!isShopOwnerView && showCreateStoreForm && (

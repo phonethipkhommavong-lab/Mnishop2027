@@ -2842,7 +2842,169 @@ export function createApiApp(): express.Express {
     });
   });
 
+  function isServerSampleStoreId(storeId: unknown): boolean {
+    const clean = typeof storeId === 'string' ? storeId.trim() : '';
+    if (!clean || clean === 'minishop-official' || clean === 'store_game_vip_01') {
+      return true;
+    }
+    return /^st-(?:0[1-9]|[12][0-9]|3[0-6])$/i.test(clean);
+  }
+
+  function ensureUserStoresFromServerRecords(): void {
+    const existingStores = Array.isArray(persistentDb.shared.stores)
+      ? (persistentDb.shared.stores as Array<Record<string, unknown>>)
+      : [];
+    const existingIds = new Set(
+      existingStores
+        .map((s) => (s && typeof s.id === 'string' ? s.id.trim() : ''))
+        .filter(Boolean)
+    );
+
+    const metaById = new Map<
+      string,
+      {
+        name?: string;
+        logoUrl?: string;
+        bannerUrl?: string;
+        province?: string;
+        shopType?: 'general' | 'game_topup';
+        shopCode?: string;
+        ownerEmail?: string;
+      }
+    >();
+
+    const touch = (rawId: unknown) => {
+      const id = typeof rawId === 'string' ? rawId.trim() : '';
+      if (!id || existingIds.has(id) || isServerSampleStoreId(id)) return null;
+      let meta = metaById.get(id);
+      if (!meta) {
+        meta = {};
+        metaById.set(id, meta);
+      }
+      return meta;
+    };
+
+    Object.values(persistentDb.shopApplications || {}).forEach((app) => {
+      if (!app || app.status !== 'approved' || !app.approvedStoreId) return;
+      const meta = touch(app.approvedStoreId);
+      if (!meta) return;
+      if (typeof app.storeName === 'string' && app.storeName.trim()) meta.name = app.storeName.trim();
+      if (typeof app.logoUrl === 'string' && app.logoUrl) meta.logoUrl = app.logoUrl;
+      if (typeof app.bannerUrl === 'string' && app.bannerUrl) meta.bannerUrl = app.bannerUrl;
+      if (typeof app.province === 'string' && app.province.trim()) meta.province = app.province.trim();
+      if (app.shopType === 'game_topup' || app.shopType === 'general') meta.shopType = app.shopType;
+      if (typeof app.approvedShopCode === 'string' && app.approvedShopCode) meta.shopCode = app.approvedShopCode;
+      if (typeof app.email === 'string' && app.email) meta.ownerEmail = app.email;
+    });
+
+    Object.values(persistentDb.managedAdmins || {}).forEach((acc) => {
+      if (!acc || acc.role !== 'shop_owner' || !acc.storeId) return;
+      const meta = touch(acc.storeId);
+      if (!meta) return;
+      if (!meta.name && typeof acc.storeName === 'string' && acc.storeName.trim()) {
+        meta.name = acc.storeName.trim();
+      }
+      if (!meta.shopType && (acc.shopType === 'game_topup' || acc.shopType === 'general')) {
+        meta.shopType = acc.shopType;
+      }
+      if (!meta.shopCode && typeof acc.adminId === 'string' && acc.adminId.trim()) {
+        meta.shopCode = acc.adminId.trim();
+      }
+    });
+
+    Object.values(persistentDb.orders || {}).forEach((ord) => {
+      const items = Array.isArray((ord as Record<string, unknown>)?.items)
+        ? ((ord as Record<string, unknown>).items as Array<Record<string, unknown>>)
+        : [];
+      items.forEach((item) => {
+        const meta = touch(item?.storeId);
+        if (!meta) return;
+        if (
+          !meta.name &&
+          typeof item?.storeName === 'string' &&
+          item.storeName.trim() &&
+          item.storeName.trim() !== 'Mini Shop'
+        ) {
+          meta.name = item.storeName.trim();
+        }
+      });
+    });
+
+    const ads = Array.isArray(persistentDb.shared.ads)
+      ? persistentDb.shared.ads
+      : [];
+    ads.forEach((ad) => {
+      const meta = touch(ad?.storeId);
+      if (!meta) return;
+      if (!meta.name && typeof ad?.storeName === 'string' && ad.storeName.trim()) {
+        meta.name = ad.storeName.trim();
+      }
+      if (!meta.logoUrl && typeof ad?.storeLogoUrl === 'string' && ad.storeLogoUrl) {
+        meta.logoUrl = ad.storeLogoUrl;
+      }
+      if (!meta.shopType && (ad?.shopType === 'game_topup' || ad?.shopType === 'general')) {
+        meta.shopType = ad.shopType;
+      }
+    });
+
+    const games = Array.isArray(persistentDb.shared.gameTopUps)
+      ? (persistentDb.shared.gameTopUps as Array<Record<string, unknown>>)
+      : [];
+    games.forEach((g) => {
+      const meta = touch(g?.storeId);
+      if (!meta) return;
+      if (!meta.name && typeof g?.storeName === 'string' && g.storeName.trim()) {
+        meta.name = g.storeName.trim();
+      }
+      if (!meta.logoUrl && typeof g?.storeLogoUrl === 'string' && g.storeLogoUrl) {
+        meta.logoUrl = g.storeLogoUrl;
+      }
+      meta.shopType = 'game_topup';
+    });
+
+    const prods = Array.isArray(persistentDb.shared.products)
+      ? (persistentDb.shared.products as Array<Record<string, unknown>>)
+      : [];
+    prods.forEach((p) => {
+      const meta = touch(p?.storeId);
+      if (!meta) return;
+      if (!meta.bannerUrl && typeof p?.bannerImageUrl === 'string' && p.bannerImageUrl) {
+        meta.bannerUrl = p.bannerImageUrl;
+      }
+    });
+
+    if (metaById.size === 0) return;
+
+    const restored: Array<Record<string, unknown>> = [];
+    let seq = 1;
+    metaById.forEach((meta, storeId) => {
+      const inferredGame = meta.shopType === 'game_topup' || /^store[_-]game/i.test(storeId);
+      const shortSuffix = storeId.replace(/^store-(?:custom-)?/i, '').slice(-4).toUpperCase();
+      const cityLabel = meta.province || 'ນະຄອນຫຼວງວຽງຈັນ';
+      restored.push({
+        id: storeId,
+        name:
+          meta.name ||
+          (inferredGame
+            ? `ຮ້ານເຕີມເກມ #${shortSuffix || seq}`
+            : `ຮ້ານຄ້າຂອງຂ້ອຍ #${shortSuffix || seq}`),
+        city: { lo: cityLabel, th: cityLabel, en: cityLabel, zh: cityLabel },
+        ...(meta.logoUrl ? { logoUrl: meta.logoUrl } : {}),
+        ...(meta.bannerUrl ? { bannerUrl: meta.bannerUrl } : {}),
+        shopType: inferredGame ? 'game_topup' : 'general',
+        ...(meta.shopCode ? { shopCode: meta.shopCode } : {}),
+        ...(meta.ownerEmail ? { ownerEmail: meta.ownerEmail } : {}),
+        isCustom: true,
+      });
+      seq += 1;
+    });
+
+    persistentDb.shared.stores = [...restored, ...existingStores].slice(0, 200);
+    savePersistentDb();
+  }
+
   app.get('/api/storefront/public', (_req, res) => {
+    ensureUserStoresFromServerRecords();
     const publicShared = sanitizeSharedForViewer(persistentDb.shared, {
       viewerType: 'public',
     });
@@ -5013,6 +5175,8 @@ export function createApiApp(): express.Express {
           (a, b) => (b.createdTimestamp || 0) - (a.createdTimestamp || 0)
         );
 
+    ensureUserStoresFromServerRecords();
+
     res.json({
       customers,
       orders,
@@ -5338,6 +5502,9 @@ export function createApiApp(): express.Express {
     }
     if (Array.isArray(body.products)) {
       persistentDb.shared.products = body.products.slice(0, 500);
+      if (!Array.isArray(body.stores)) {
+        ensureUserStoresFromServerRecords();
+      }
     }
     if (body.bankSettings && typeof body.bankSettings === 'object') {
       const rawBank = body.bankSettings as Record<string, unknown>;
