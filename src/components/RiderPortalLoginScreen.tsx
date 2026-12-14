@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   Bike,
+  Camera,
   Car,
   Check,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Globe,
   KeyRound,
   Lock,
@@ -23,11 +25,13 @@ import {
 } from 'lucide-react';
 import {
   AppLanguage,
+  KycDocumentType,
   RiderAccountProfile,
   RiderSessionState,
   RiderVehicleType,
 } from '../types/shop';
 import { AppThemeMode } from './SettingsView';
+import { LiveCameraCaptureModal } from './LiveCameraCaptureModal';
 import { LAO_PROVINCE_DISTRICTS } from '../data/laoShipping';
 import {
   loginRiderWithCredentials,
@@ -54,6 +58,8 @@ const LANG_OPTIONS: Array<{ code: AppLanguage; label: string }> = [
   { code: 'zh', label: '中文' },
 ];
 
+type RiderCaptureTarget = 'docFront' | 'face' | 'vehicle';
+
 export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
   language,
   onChangeLanguage,
@@ -71,7 +77,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Register form state
+  // Register form state (persisted permanently to Firebase Auth + Cloud Firestore)
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
@@ -81,6 +87,14 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
   const [regProvince, setRegProvince] = useState(
     LAO_PROVINCE_DISTRICTS[0]?.province || ''
   );
+  const [regDocType, setRegDocType] = useState<KycDocumentType>('driver_license');
+  const [regDocNumber, setRegDocNumber] = useState('');
+  const [regDocFrontUrl, setRegDocFrontUrl] = useState('');
+  const [regFaceUrl, setRegFaceUrl] = useState('');
+  const [regVehiclePhotoUrl, setRegVehiclePhotoUrl] = useState('');
+  const [activeCameraTarget, setActiveCameraTarget] =
+    useState<RiderCaptureTarget | null>(null);
+
   const [regSubmitting, setRegSubmitting] = useState(false);
   const [regSubmitted, setRegSubmitted] = useState(false);
   const [regResult, setRegResult] = useState<{
@@ -129,6 +143,39 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
     ];
   }, [language]);
 
+  const docTypeOptions = useMemo<Array<{ value: KycDocumentType; label: string }>>(() => {
+    if (language === 'th') {
+      return [
+        { value: 'driver_license', label: 'ใบขับขี่' },
+        { value: 'id_card', label: 'บัตรประจำตัวประชาชน' },
+        { value: 'passport', label: 'หนังสือเดินทาง (Passport)' },
+        { value: 'family_book', label: 'สำเนาทะเบียนบ้าน' },
+      ];
+    }
+    if (language === 'en') {
+      return [
+        { value: 'driver_license', label: 'Driver License' },
+        { value: 'id_card', label: 'National ID Card' },
+        { value: 'passport', label: 'Passport' },
+        { value: 'family_book', label: 'Family Book' },
+      ];
+    }
+    if (language === 'zh') {
+      return [
+        { value: 'driver_license', label: '驾驶证' },
+        { value: 'id_card', label: '身份证' },
+        { value: 'passport', label: '护照' },
+        { value: 'family_book', label: '户口本' },
+      ];
+    }
+    return [
+      { value: 'driver_license', label: 'ໃບຂັບຂີ່' },
+      { value: 'id_card', label: 'ບັດປະຈຳຕົວ' },
+      { value: 'passport', label: 'ໜັງສືຜ່ານແດນ (Passport)' },
+      { value: 'family_book', label: 'ປຶ້ມສຳມະໂນຄົວ' },
+    ];
+  }, [language]);
+
   const copy =
     language === 'th'
       ? {
@@ -141,17 +188,29 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           phoneLabel: 'เบอร์โทรศัพท์ไรเดอร์ (Phone Number) *',
           idLabel: 'รหัสประจำตัวไรเดอร์ (Rider ID) *',
           passLabel: 'รหัสผ่าน (Password) *',
+          regPassLabel: 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *',
           idPlaceholder: 'เช่น RIDER-1024',
           submit: 'เข้าสู่ระบบรับงานไรเดอร์',
           submitting: 'กำลังตรวจสอบสิทธิ์ไรเดอร์...',
           regNameLabel: 'ชื่อ-นามสกุลไรเดอร์ *',
           regNamePlaceholder: 'ระบุชื่อ-นามสกุลจริง',
           regVehicleLabel: 'ประเภทยานพาหนะ *',
-          regPlateLabel: 'ทะเบียนรถ (ถ้ามี)',
+          regPlateLabel: 'ทะเบียนรถ *',
           regPlatePlaceholder: 'เช่น กข 1234',
           regProvinceLabel: 'แขวง/พื้นที่ให้บริการ',
-          regSubmit: 'ส่งคำขอสมัครไรเดอร์',
-          regSubmitting: 'กำลังส่งคำขอสมัคร...',
+          kycSectionTitle: 'ยืนยันตัวตนด้วยกล้องสดเท่านั้น (บันทึกถาวรบน Cloud)',
+          docTypeLabel: 'ประเภทเอกสารยืนยันตัวตน *',
+          docNumberLabel: 'เลขที่บัตร / ใบขับขี่ *',
+          docNumberPlaceholder: 'ระบุเลขที่เอกสาร',
+          photoDocBtn: '1. ถ่ายรูปเอกสาร (กล้องหลัง)',
+          photoFaceBtn: '2. ถ่ายใบหน้าไรเดอร์ (กล้องหน้า)',
+          photoVehicleBtn: '3. ถ่ายรูปรถและป้ายทะเบียน',
+          retake: 'ถ่ายใหม่',
+          captured: 'ถ่ายแล้ว',
+          missingPhotosErr:
+            'กรุณากรอกเลขเอกสาร ทะเบียนรถ และถ่ายรูปยืนยันด้วยกล้องสดให้ครบทั้ง 3 รูป (เอกสาร, ใบหน้า, รถ)',
+          regSubmit: 'ส่งคำขอสมัครไรเดอร์ (บันทึกถาวร)',
+          regSubmitting: 'กำลังบันทึกข้อมูลลง Cloud...',
           regSavedBtn: 'ส่งคำขอสมัครแล้ว (รออนุมัติ)',
           regSuccessTitle: 'ส่งคำขอสมัครไรเดอร์สำเร็จแล้ว!',
           regIdHint: 'บันทึกรหัสไรเดอร์ของคุณไว้ใช้เข้าสู่ระบบหลังแอดมินอนุมัติ:',
@@ -159,7 +218,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           copiedBtn: 'คัดลอกแล้ว',
           goLoginWithId: 'นำรหัสนี้ไปหน้าเข้าสู่ระบบ',
           footerNote:
-            'เฉพาะไรเดอร์ที่ผ่านการอนุมัติจากแอดมิน · จดจำสถานะการเข้าสู่ระบบอัตโนมัติ 7 วัน',
+            'บัญชีไรเดอร์บันทึกถาวรบน Cloud Firestore · จดจำสถานะการเข้าสู่ระบบ 7 วัน',
           openStorefront: 'หน้าร้านค้าลูกค้า',
           openAdmin: 'พอร์ทัลแอดมิน',
           openShop: 'พอร์ทัลร้านค้า',
@@ -175,17 +234,29 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           phoneLabel: 'Rider Phone Number *',
           idLabel: 'Rider ID *',
           passLabel: 'Password *',
+          regPassLabel: 'Password (min 6 characters) *',
           idPlaceholder: 'e.g. RIDER-1024',
           submit: 'Sign In to Rider Portal',
           submitting: 'Verifying rider credentials...',
           regNameLabel: 'Rider Full Name *',
           regNamePlaceholder: 'Enter full name',
           regVehicleLabel: 'Vehicle Type *',
-          regPlateLabel: 'License Plate (Optional)',
+          regPlateLabel: 'License Plate *',
           regPlatePlaceholder: 'e.g. ກຂ 1234',
           regProvinceLabel: 'Service Province',
-          regSubmit: 'Submit Rider Application',
-          regSubmitting: 'Submitting application...',
+          kycSectionTitle: 'Live-Camera-Only KYC (Permanent Cloud Storage)',
+          docTypeLabel: 'ID Document Type *',
+          docNumberLabel: 'Document Number *',
+          docNumberPlaceholder: 'Enter ID / License number',
+          photoDocBtn: '1. Capture ID / License (Rear)',
+          photoFaceBtn: '2. Live Selfie (Front)',
+          photoVehicleBtn: '3. Capture Vehicle & Plate',
+          retake: 'Retake',
+          captured: 'Captured',
+          missingPhotosErr:
+            'Please fill in license plate, document number, and capture all 3 live-camera photos (ID, Selfie, Vehicle).',
+          regSubmit: 'Submit Permanent Rider Application',
+          regSubmitting: 'Saving to Cloud Firestore...',
           regSavedBtn: 'Application Submitted (Pending Approval)',
           regSuccessTitle: 'Rider Application Submitted!',
           regIdHint: 'Save your Rider ID to sign in once approved by Admin:',
@@ -193,7 +264,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           copiedBtn: 'Copied',
           goLoginWithId: 'Use This ID to Sign In',
           footerNote:
-            'Approved Riders only · Session stays signed in securely for 7 days',
+            'Permanent Cloud Firestore Rider Accounts · Session stays signed in for 7 days',
           openStorefront: 'Customer Store',
           openAdmin: 'Admin Portal',
           openShop: 'Shop Portal',
@@ -208,24 +279,35 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           phoneLabel: '骑手手机号 (Phone Number) *',
           idLabel: '骑手编号 (Rider ID) *',
           passLabel: '登录密码 (Password) *',
+          regPassLabel: '登录密码（至少 6 位）*',
           idPlaceholder: '例如 RIDER-1024',
           submit: '登录骑手端接单',
           submitting: '正在验证骑手权限...',
           regNameLabel: '骑手姓名 *',
           regNamePlaceholder: '请输入真实姓名',
           regVehicleLabel: '配送车辆类型 *',
-          regPlateLabel: '车牌号（选填）',
+          regPlateLabel: '车牌号 *',
           regPlatePlaceholder: '例如 ກຂ 1234',
           regProvinceLabel: '服务省份',
-          regSubmit: '提交骑手申请',
-          regSubmitting: '正在提交申请...',
+          kycSectionTitle: '仅限实时相机实名认证（永久保存至云端）',
+          docTypeLabel: '证件类型 *',
+          docNumberLabel: '证件号码 *',
+          docNumberPlaceholder: '输入证件或驾驶证号',
+          photoDocBtn: '1. 拍摄证件照（后置）',
+          photoFaceBtn: '2. 骑手人脸自拍（前置）',
+          photoVehicleBtn: '3. 拍摄车辆与车牌',
+          retake: '重拍',
+          captured: '已拍摄',
+          missingPhotosErr: '请填写车牌号、证件号并完成全部 3 张实时相机照片（证件、人脸、车辆）。',
+          regSubmit: '提交骑手申请（云端永久保存）',
+          regSubmitting: '正在保存至云端...',
           regSavedBtn: '已提交申请（待审核）',
           regSuccessTitle: '骑手申请提交成功！',
           regIdHint: '请保存您的骑手编号，管理员审核通过后即可登录：',
           copyBtn: '复制',
           copiedBtn: '已复制',
           goLoginWithId: '使用此编号去登录',
-          footerNote: '仅限已审核通过的骑手 · 安全保持登录状态 7 天',
+          footerNote: '骑手账号永久保存于 Cloud Firestore · 安全保持登录状态 7 天',
           openStorefront: '客户商城',
           openAdmin: '管理员后台',
           openShop: '商家后台',
@@ -240,17 +322,29 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           phoneLabel: 'ເບີໂທລະສັບໄຣເດີ້ (Phone Number) *',
           idLabel: 'ລະຫັດປະຈຳຕົວໄຣເດີ້ (Rider ID) *',
           passLabel: 'ລະຫັດຜ່ານ (Password) *',
+          regPassLabel: 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ) *',
           idPlaceholder: 'ເຊັ່ນ RIDER-1024',
           submit: 'ເຂົ້າສູ່ລະບົບຮັບງານໄຣເດີ້',
           submitting: 'ກຳລັງກວດສອບສິດໄຣເດີ້...',
           regNameLabel: 'ຊື່-ນາມສະກຸນໄຣເດີ້ *',
           regNamePlaceholder: 'ປ້ອນຊື່-ນາມສະກຸນແທ້',
           regVehicleLabel: 'ປະເພດພາຫະນະຈັດສົ່ງ *',
-          regPlateLabel: 'ປ້າຍທະບຽນລົດ (ຖ້າມີ)',
+          regPlateLabel: 'ປ້າຍທະບຽນລົດ *',
           regPlatePlaceholder: 'ເຊັ່ນ ກຂ 1234',
           regProvinceLabel: 'ແຂວງ / ພື້ນທີ່ໃຫ້ບໍລິການ',
-          regSubmit: 'ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້',
-          regSubmitting: 'ກຳລັງສົ່ງຄຳຂໍສະໝັກ...',
+          kycSectionTitle: 'ຢືນຢັນຕົວຕົນດ້ວຍກ້ອງສົດເທົ່ານັ້ນ (ບັນທຶກຖາວອນເທິງ Cloud)',
+          docTypeLabel: 'ປະເພດເອກະສານຢືນຢັນຕົວຕົນ *',
+          docNumberLabel: 'ເລກທີ່ບັດ / ໃບຂັບຂີ່ *',
+          docNumberPlaceholder: 'ປ້ອນເລກທີ່ເອກະສານ',
+          photoDocBtn: '1. ຖ່າຍຮູບເອກະສານ (ກ້ອງຫຼັງ)',
+          photoFaceBtn: '2. ຖ່າຍໃບໜ້າໄຣເດີ້ສົດ (ກ້ອງໜ້າ)',
+          photoVehicleBtn: '3. ຖ່າຍຮູບລົດ ແລະ ປ້າຍທະບຽນ',
+          retake: 'ຖ່າຍໃໝ່',
+          captured: 'ຖ່າຍແລ້ວ',
+          missingPhotosErr:
+            'ກະລຸນາປ້ອນປ້າຍທະບຽນ, ເລກເອກະສານ ແລະ ຖ່າຍຮູບກ້ອງສົດໃຫ້ຄົບທັງ 3 ຮູບ (ເອກະສານ, ໃບໜ້າ, ລົດ)',
+          regSubmit: 'ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ (ບັນທຶກຖາວອນ)',
+          regSubmitting: 'ກຳລັງບັນທຶກຂໍ້ມູນລົງ Cloud...',
           regSavedBtn: 'ສົ່ງຄຳຂໍສະໝັກແລ້ວ (ລໍຖ້າອະນຸມັດ)',
           regSuccessTitle: 'ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດແລ້ວ!',
           regIdHint:
@@ -259,7 +353,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           copiedBtn: 'ຄັດລອກແລ້ວ',
           goLoginWithId: 'ນຳລະຫັດນີ້ໄປໜ້າເຂົ້າສູ່ລະບົບ',
           footerNote:
-            'ສະເພາະໄຣເດີ້ທີ່ຜ່ານການອະນຸມັດຈາກແອັດມິນ · ຈື່ສະຖານະການເຂົ້າລະບົບອັດຕະໂນມັດ 7 ວັນ',
+            'ບັນຊີໄຣເດີ້ບັນທຶກຖາວອນເທິງ Cloud Firestore · ຈື່ສະຖານະການເຂົ້າລະບົບ 7 ວັນ',
           openStorefront: 'ໜ້າຮ້ານຄ້າລູກຄ້າ',
           openAdmin: 'ພໍທັລແອັດມິນ',
           openShop: 'ພໍທັລຮ້ານຄ້າ',
@@ -294,6 +388,18 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
     e.preventDefault();
     if (regSubmitted || regSubmitting) return;
     setError(null);
+
+    if (
+      !regPlate.trim() ||
+      !regDocNumber.trim() ||
+      !regDocFrontUrl ||
+      !regFaceUrl ||
+      !regVehiclePhotoUrl
+    ) {
+      setError(copy.missingPhotosErr);
+      return;
+    }
+
     setRegSubmitting(true);
     try {
       const res = await registerRiderApplication({
@@ -303,6 +409,11 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
         vehicleType: regVehicle,
         plateNumber: regPlate.trim(),
         serviceProvince: regProvince,
+        docType: regDocType,
+        docNumber: regDocNumber.trim(),
+        docFrontImageUrl: regDocFrontUrl,
+        riderFaceImageUrl: regFaceUrl,
+        vehiclePhotoUrl: regVehiclePhotoUrl,
       });
       setRegResult(res);
       setRegSubmitted(true);
@@ -331,6 +442,40 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
       // ignore clipboard errors
     }
   };
+
+  const cameraMeta = useMemo(() => {
+    if (activeCameraTarget === 'docFront') {
+      return {
+        title: copy.photoDocBtn,
+        instruction:
+          language === 'th'
+            ? 'วางบัตรประชาชนหรือใบขับขี่ให้อยู่ในกรอบให้เห็นตัวหนังสือชัดเจน (กล้องสดเท่านั้น)'
+            : 'ວາງບັດປະຈຳຕົວ ຫຼື ໃບຂັບຂີ່ໃຫ້ຢູ່ໃນກອບເຫັນຕົວໜັງສືຊັດເຈນ (ກ້ອງສົດເທົ່ານັ້ນ)',
+        guideType: 'card' as const,
+        facing: 'environment' as const,
+      };
+    }
+    if (activeCameraTarget === 'face') {
+      return {
+        title: copy.photoFaceBtn,
+        instruction:
+          language === 'th'
+            ? 'มองตรงกล้องหน้าในที่สว่าง ให้ใบหน้าอยู่ในกรอบวงรีชัดเจน (กล้องสดเท่านั้น)'
+            : 'ເບິ່ງກ້ອງໜ້າໃນບ່ອນແຈ້ງ ໃຫ້ໃບໜ້າຢູ່ໃນກອບວົງມົນຊັດເຈນ (ກ້ອງສົດເທົ່ານັ້ນ)',
+        guideType: 'face' as const,
+        facing: 'user' as const,
+      };
+    }
+    return {
+      title: copy.photoVehicleBtn,
+      instruction:
+        language === 'th'
+          ? 'ถ่ายภาพรถที่ใช้จัดส่งให้เห็นตัวรถและป้ายทะเบียนชัดเจน (กล้องสดเท่านั้น)'
+          : 'ຖ່າຍຮູບລົດທີ່ໃຊ້ຈັດສົ່ງໃຫ້ເຫັນຕົວລົດ ແລະ ປ້າຍທະບຽນຊັດເຈນ (ກ້ອງສົດເທົ່ານັ້ນ)',
+      guideType: 'proof' as const,
+      facing: 'environment' as const,
+    };
+  }, [activeCameraTarget, copy.photoDocBtn, copy.photoFaceBtn, copy.photoVehicleBtn, language]);
 
   return (
     <div
@@ -416,7 +561,9 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
       {/* Center Auth Card */}
       <main className="flex-1 flex items-center justify-center px-4 py-6 sm:py-10">
         <div
-          className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${
+          className={`w-full ${
+            mode === 'register' ? 'max-w-lg' : 'max-w-md'
+          } rounded-3xl border shadow-2xl overflow-hidden transition-all ${
             isDark
               ? 'bg-[#07231B]/95 border-emerald-500/30 shadow-black/60'
               : 'bg-white/96 border-emerald-200/90 shadow-emerald-900/12'
@@ -697,7 +844,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
                         {copy.phoneLabel}
                       </label>
                       <div className="relative">
-                        <Phone className="w-4 h-4 text-emerald-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Phone className="w-4 h-4 text-emerald-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="tel"
                           inputMode="tel"
@@ -723,14 +870,14 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
                           isDark ? 'text-emerald-100' : 'text-[#064E3B]'
                         }`}
                       >
-                        {copy.passLabel}
+                        {copy.regPassLabel}
                       </label>
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-emerald-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Lock className="w-4 h-4 text-emerald-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type={showRegPass ? 'text' : 'password'}
                           required
-                          minLength={4}
+                          minLength={6}
                           value={regPassword}
                           onChange={(e) => {
                             setRegPassword(e.target.value);
@@ -801,6 +948,7 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
                       </label>
                       <input
                         type="text"
+                        required
                         value={regPlate}
                         onChange={(e) => {
                           setRegPlate(e.target.value);
@@ -844,6 +992,132 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
                           ))}
                         </select>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Live-Camera-Only KYC Section */}
+                  <div
+                    className={`p-3.5 rounded-2xl border space-y-3 ${
+                      isDark
+                        ? 'bg-emerald-950/55 border-emerald-500/25'
+                        : 'bg-emerald-50/70 border-emerald-200'
+                    }`}
+                  >
+                    <p className="text-xs font-extrabold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-300">
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>{copy.kycSectionTitle}</span>
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold mb-1 opacity-90">
+                          {copy.docTypeLabel}
+                        </label>
+                        <select
+                          value={regDocType}
+                          onChange={(e) => {
+                            setRegDocType(e.target.value as KycDocumentType);
+                            markRegDirty();
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+                            isDark
+                              ? 'bg-emerald-950 border-emerald-500/30 text-white'
+                              : 'bg-white border-emerald-200 text-slate-900'
+                          }`}
+                        >
+                          {docTypeOptions.map((d) => (
+                            <option key={d.value} value={d.value}>
+                              {d.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold mb-1 opacity-90">
+                          {copy.docNumberLabel}
+                        </label>
+                        <div className="relative">
+                          <FileText className="w-3.5 h-3.5 text-emerald-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            required
+                            value={regDocNumber}
+                            onChange={(e) => {
+                              setRegDocNumber(e.target.value);
+                              markRegDirty();
+                            }}
+                            placeholder={copy.docNumberPlaceholder}
+                            className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+                              isDark
+                                ? 'bg-emerald-950 border-emerald-500/30 text-white placeholder:text-emerald-400/50'
+                                : 'bg-white border-emerald-200 text-slate-900 placeholder:text-slate-400'
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3 Live-Camera-Only Capture Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          {
+                            key: 'docFront' as const,
+                            label: copy.photoDocBtn,
+                            url: regDocFrontUrl,
+                          },
+                          {
+                            key: 'face' as const,
+                            label: copy.photoFaceBtn,
+                            url: regFaceUrl,
+                          },
+                          {
+                            key: 'vehicle' as const,
+                            label: copy.photoVehicleBtn,
+                            url: regVehiclePhotoUrl,
+                          },
+                        ] as const
+                      ).map((slot) => (
+                        <button
+                          key={slot.key}
+                          type="button"
+                          onClick={() => setActiveCameraTarget(slot.key)}
+                          className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 cursor-pointer ${
+                            slot.url
+                              ? isDark
+                                ? 'bg-emerald-900/50 border-emerald-400/60'
+                                : 'bg-white border-emerald-400 shadow-xs'
+                              : isDark
+                              ? 'bg-emerald-950/80 border-dashed border-emerald-500/40 hover:border-emerald-400'
+                              : 'bg-white/85 border-dashed border-emerald-300 hover:border-emerald-500'
+                          }`}
+                        >
+                          {slot.url ? (
+                            <img
+                              src={slot.url}
+                              alt={slot.label}
+                              className="w-full h-20 object-cover rounded-lg border border-emerald-500/30"
+                            />
+                          ) : (
+                            <div className="w-full h-20 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                              <Camera className="w-6 h-6" />
+                            </div>
+                          )}
+                          <div>
+                            <p className="text-[11px] font-bold leading-snug line-clamp-2">
+                              {slot.label}
+                            </p>
+                            <p
+                              className={`text-[10px] font-extrabold mt-0.5 ${
+                                slot.url ? 'text-emerald-500' : 'opacity-70'
+                              }`}
+                            >
+                              {slot.url ? `✓ ${copy.captured} · ${copy.retake}` : 'Camera Only'}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -909,6 +1183,25 @@ export const RiderPortalLoginScreen: React.FC<RiderPortalLoginScreenProps> = ({
           <span>{copy.openAdmin}</span>
         </a>
       </footer>
+
+      {/* Strictly Live-Camera-Only KYC Capture Modal (allowFileUpload={false}) */}
+      <LiveCameraCaptureModal
+        isOpen={Boolean(activeCameraTarget)}
+        title={cameraMeta.title}
+        instructionText={cameraMeta.instruction}
+        guideType={cameraMeta.guideType}
+        initialFacingMode={cameraMeta.facing}
+        allowCameraSwitch={activeCameraTarget !== 'face'}
+        allowFileUpload={false}
+        onCapture={(dataUrl) => {
+          if (activeCameraTarget === 'docFront') setRegDocFrontUrl(dataUrl);
+          else if (activeCameraTarget === 'face') setRegFaceUrl(dataUrl);
+          else if (activeCameraTarget === 'vehicle') setRegVehiclePhotoUrl(dataUrl);
+          markRegDirty();
+          setActiveCameraTarget(null);
+        }}
+        onClose={() => setActiveCameraTarget(null)}
+      />
     </div>
   );
 };

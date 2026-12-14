@@ -52,6 +52,20 @@ service cloud.firestore {
       );
     }
 
+    // Dedicated Rider auth via Firebase Email/Password (r.<phone>@rider.minishop.app)
+    function isRiderAuth() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email is string &&
+        request.auth.token.email.matches('^r\\.[0-9]{8,15}@rider\\.minishop\\.app$');
+    }
+
+    function isActiveRider() {
+      return isRiderAuth() &&
+        exists(/databases/$(database)/documents/riders/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/riders/$(request.auth.uid)).data.status == 'active';
+    }
+
     function isValidId(id) {
       return id is string &&
         id.size() >= 1 &&
@@ -212,6 +226,7 @@ service cloud.firestore {
           'shippingBillImageUrl', 'shippingBillUploadedAt',
           'packingProofImageUrl', 'packingProofAt',
           'deliveryProofImageUrl', 'deliveryProofAt',
+          'riderId', 'riderAccountId', 'riderName', 'riderPhone', 'riderAssignedAt', 'riderPickedUpAt',
           'outOfStockRefunded', 'outOfStockRefundAmount',
           'cancelRefundedToCredit', 'cancelRefundAmount', 'cancelReason', 'cancelledFromStage',
           'review',
@@ -283,6 +298,12 @@ service cloud.firestore {
         isValidOptionalString(data, 'packingProofAt', 64) &&
         isValidOptionalString(data, 'deliveryProofImageUrl', 350000) &&
         isValidOptionalString(data, 'deliveryProofAt', 64) &&
+        isValidOptionalString(data, 'riderId', 64) &&
+        isValidOptionalString(data, 'riderAccountId', 128) &&
+        isValidOptionalString(data, 'riderName', 120) &&
+        isValidOptionalString(data, 'riderPhone', 32) &&
+        isValidOptionalString(data, 'riderAssignedAt', 64) &&
+        isValidOptionalString(data, 'riderPickedUpAt', 64) &&
         isValidOptionalBool(data, 'outOfStockRefunded') &&
         isValidOptionalNumber(data, 'outOfStockRefundAmount') &&
         isValidOptionalBool(data, 'cancelRefundedToCredit') &&
@@ -294,6 +315,52 @@ service cloud.firestore {
         data.trackingStatus in ['ຮ້ານຄ້າຮັບອໍເດີ້ແລ້ວ', 'ກຳລັງກຽມອໍເດີ້', 'ຝາກອໍເດີ້ແລ້ວ', 'ກຳລັງຢູ່ໃນການຈັດສົ່ງ', 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ'] &&
         isValidOptionalBool(data, 'syncedToSheet') &&
         isValidOptionalBool(data, 'gmailAlertSent') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRiderProfile(data, riderUid) {
+      return data.keys().hasAll([
+          'uid', 'id', 'riderId', 'displayName', 'phone',
+          'vehicleType', 'isOnline', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'id', 'riderId', 'displayName', 'phone',
+          'vehicleType', 'plateNumber', 'serviceProvince',
+          'docType', 'docNumber', 'docFrontImageUrl', 'riderFaceImageUrl', 'vehiclePhotoUrl',
+          'isOnline', 'status', 'approvedBy', 'approvedAt', 'rejectionReason',
+          'createdAtMs', 'updatedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == riderUid &&
+        isValidId(data.id) &&
+        data.riderId is string &&
+        data.riderId.size() >= 4 &&
+        data.riderId.size() <= 32 &&
+        data.riderId.matches('^[A-Za-z0-9_\\-]+$') &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 120 &&
+        data.phone is string &&
+        data.phone.size() >= 6 &&
+        data.phone.size() <= 32 &&
+        data.vehicleType is string &&
+        data.vehicleType in ['motorcycle', 'car', 'van', 'tuk_tuk'] &&
+        isValidOptionalString(data, 'plateNumber', 48) &&
+        isValidOptionalString(data, 'serviceProvince', 120) &&
+        (!('docType' in data) || (data.docType is string && data.docType in ['id_card', 'passport', 'family_book', 'driver_license'])) &&
+        isValidOptionalString(data, 'docNumber', 64) &&
+        isValidOptionalString(data, 'docFrontImageUrl', 350000) &&
+        isValidOptionalString(data, 'riderFaceImageUrl', 350000) &&
+        isValidOptionalString(data, 'vehiclePhotoUrl', 350000) &&
+        data.isOnline is bool &&
+        data.status is string &&
+        data.status in ['pending_approval', 'active', 'suspended'] &&
+        isValidOptionalString(data, 'approvedBy', 64) &&
+        isValidOptionalNumber(data, 'approvedAt') &&
+        isValidOptionalString(data, 'rejectionReason', 300) &&
+        isValidOptionalNumber(data, 'createdAtMs') &&
+        isValidOptionalNumber(data, 'updatedAtMs') &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -677,10 +744,14 @@ service cloud.firestore {
     // 3. Orders (Owner-scoped + Tiered Action-Based Updates + Terminal State Lock + Admin Controls)
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (
-        (isAuthenticatedCustomer() && existing().ownerUid == request.auth.uid) || isAdmin()
+        (isAuthenticatedCustomer() && existing().ownerUid == request.auth.uid) ||
+        isAdmin() ||
+        (isActiveRider() && existing().paymentStatus == 'ຈ່າຍແລ້ວ')
       );
       allow list: if isRootAdmin() || (
         isAuthenticatedCustomer() && resource.data.ownerUid == request.auth.uid
+      ) || (
+        isActiveRider() && resource.data.paymentStatus == 'ຈ່າຍແລ້ວ'
       );
       allow create: if isAuthenticatedCustomer() &&
         isValidId(orderId) &&
@@ -706,7 +777,7 @@ service cloud.firestore {
             )
           )
         );
-      allow update: if isAuthenticatedCustomer() &&
+      allow update: if (isAuthenticatedCustomer() || isActiveRider()) &&
         isValidId(orderId) &&
         isValidOrder(incoming(), orderId) &&
         incoming().orderId == existing().orderId &&
@@ -717,6 +788,7 @@ service cloud.firestore {
           // Tier 1: Admin full operational override (approve/reject payment, update tracking, upload shipping bill, retro outcome)
           isAdmin() || (
             // Tier 2: Owner Action-Based Updates (Strictly non-terminal & non-payment-approval)
+            isAuthenticatedCustomer() &&
             existing().ownerUid == request.auth.uid && (
               // Action A: Attach payment slip or re-request Admin approval while pending_payment
               (
@@ -746,6 +818,39 @@ service cloud.firestore {
                 !('review' in existing()) &&
                 incoming().fulfillmentStage == 'delivered' &&
                 incoming().diff(existing()).affectedKeys().hasOnly(['review', 'updatedAt'])
+              )
+            )
+          ) || (
+            // Tier 3: Active Rider strictly forward-only delivery actions (Accept -> Shipping -> Delivered with live proof)
+            isActiveRider() &&
+            existing().paymentStatus == 'ຈ່າຍແລ້ວ' &&
+            incoming().paymentStatus == 'ຈ່າຍແລ້ວ' && (
+              // Rider Action A: Accept/pickup paid, packing, or unassigned shipping order
+              (
+                existing().fulfillmentStage in ['paid', 'packing', 'shipping'] &&
+                (!('riderAccountId' in existing()) || existing().riderAccountId == request.auth.uid) &&
+                incoming().fulfillmentStage == 'shipping' &&
+                incoming().trackingStatus == 'ກຳລັງຢູ່ໃນການຈັດສົ່ງ' &&
+                incoming().riderAccountId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'fulfillmentStage', 'trackingStatus',
+                  'riderId', 'riderAccountId', 'riderName', 'riderPhone',
+                  'riderAssignedAt', 'riderPickedUpAt', 'adminStatusNote', 'updatedAt'
+                ])
+              ) ||
+              // Rider Action B: Complete delivery with mandatory live-camera proof (permanently locked)
+              (
+                existing().fulfillmentStage == 'shipping' &&
+                existing().riderAccountId == request.auth.uid &&
+                !('deliveryProofImageUrl' in existing()) &&
+                incoming().fulfillmentStage == 'delivered' &&
+                incoming().trackingStatus == 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ' &&
+                incoming().deliveryProofImageUrl is string &&
+                incoming().deliveryProofImageUrl.size() > 20 &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'fulfillmentStage', 'trackingStatus', 'deliveredAt',
+                  'deliveryProofImageUrl', 'deliveryProofAt', 'adminStatusNote', 'updatedAt'
+                ])
               )
             )
           )
@@ -922,6 +1027,44 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time;
       allow delete: if isRootAdmin() && isValidSha256Hex(keyHash);
+    }
+
+    // 11. Dedicated Rider Accounts & KYC Registration Profiles (Permanent Cloud Firestore store)
+    match /riders/{riderUid} {
+      allow get: if isValidId(riderUid) && (
+        isAdmin() || (isRiderAuth() && request.auth.uid == riderUid)
+      );
+      allow list: if isRootAdmin() || isAdmin();
+      allow create: if isValidId(riderUid) &&
+        isValidRiderProfile(incoming(), riderUid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isRiderAuth() &&
+            request.auth.uid == riderUid &&
+            incoming().status == 'pending_approval' &&
+            !('approvedBy' in incoming()) &&
+            !('approvedAt' in incoming())
+          )
+        );
+      allow update: if isValidId(riderUid) &&
+        isValidRiderProfile(incoming(), riderUid) &&
+        incoming().uid == existing().uid &&
+        incoming().id == existing().id &&
+        incoming().riderId == existing().riderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isRiderAuth() &&
+            request.auth.uid == riderUid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isOnline', 'vehicleType', 'plateNumber', 'serviceProvince',
+              'updatedAtMs', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(riderUid);
     }
   }
 }

@@ -1,10 +1,19 @@
 import {
+  KycDocumentType,
   OrderRecord,
   RiderAccountProfile,
   RiderSessionState,
   RiderVehicleType,
   StoreProfile,
 } from '../types/shop';
+import {
+  acceptRiderOrderInFirestore,
+  deliverRiderOrderInFirestore,
+  loginRiderWithFirestore,
+  registerRiderInFirestore,
+  signOutRiderFirebase,
+  updateRiderDutyInFirestore,
+} from './riderFirestoreService';
 
 export const RIDER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -140,6 +149,79 @@ export async function loginRiderWithCredentials(params: {
     );
   }
 
+  // 1) Try Firebase Auth + Cloud Firestore permanent Rider login first
+  try {
+    const { profile, idToken } = await loginRiderWithFirestore({
+      phone: cleanPhone,
+      riderId: cleanRiderId,
+      password: cleanPass,
+    });
+
+    // Exchange verified Firebase ID Token for signed 7-day HttpOnly Express cookie
+    const exchangeRes = await fetch('/api/rider/firebase-session', {
+      method: 'POST',
+      credentials: 'include',
+      headers: getRiderAuthHeaders(true),
+      body: JSON.stringify({ idToken, riderId: cleanRiderId }),
+    });
+    const exchangeData = (await exchangeRes.json().catch(() => ({}))) as RiderSessionState & {
+      token?: string;
+      error?: string;
+    };
+    if (exchangeRes.ok && isValidRiderSession(exchangeData)) {
+      if (typeof exchangeData.token === 'string' && exchangeData.token) {
+        inMemoryRiderToken = exchangeData.token;
+      }
+      const session: RiderSessionState = {
+        authenticated: true,
+        accountId: exchangeData.accountId || profile.id,
+        riderId: exchangeData.riderId || profile.riderId,
+        phone: exchangeData.phone || profile.phone,
+        displayName: exchangeData.displayName || profile.displayName,
+        vehicleType: exchangeData.vehicleType || profile.vehicleType,
+        plateNumber: exchangeData.plateNumber || profile.plateNumber,
+        serviceProvince: exchangeData.serviceProvince || profile.serviceProvince,
+        isOnline: exchangeData.isOnline !== false,
+        expiresAt: exchangeData.expiresAt || Date.now() + RIDER_SESSION_TTL_MS,
+      };
+      inMemoryRiderSession = session;
+      return session;
+    }
+
+    // If Express rejected status (403 pending/suspended), bubble up that exact error
+    if (exchangeRes.status === 403 && exchangeData.error) {
+      throw new Error(exchangeData.error);
+    }
+
+    // Fallback: valid active Cloud Firestore profile even if Express exchange endpoint is temporarily unavailable
+    const cloudSession: RiderSessionState = {
+      authenticated: true,
+      accountId: profile.firebaseUid || profile.id,
+      riderId: profile.riderId,
+      phone: profile.phone,
+      displayName: profile.displayName,
+      vehicleType: profile.vehicleType,
+      plateNumber: profile.plateNumber,
+      serviceProvince: profile.serviceProvince,
+      isOnline: profile.isOnline,
+      expiresAt: Date.now() + RIDER_SESSION_TTL_MS,
+    };
+    inMemoryRiderSession = cloudSession;
+    return cloudSession;
+  } catch (cloudErr) {
+    // If Firebase Auth explicitly detected pending_approval, suspended, or mismatched Rider ID, throw immediately
+    const msg = cloudErr instanceof Error ? cloudErr.message : '';
+    if (
+      msg.includes('ລໍຖ້າການອະນຸມັດ') ||
+      msg.includes('ລະງັບການໃຊ້ງານ') ||
+      msg.includes('ບໍ່ຕົງກັບບັນຊີ')
+    ) {
+      throw cloudErr;
+    }
+    // Otherwise fall through to Express /api/rider/login (supports env bootstrap or admin-created riders)
+  }
+
+  // 2) Fallback: Express /api/rider/login
   const res = await fetch('/api/rider/login', {
     method: 'POST',
     credentials: 'include',
@@ -192,38 +274,60 @@ export async function registerRiderApplication(payload: {
   vehicleType: RiderVehicleType;
   plateNumber?: string;
   serviceProvince?: string;
-}): Promise<{ rider: RiderAccountProfile; message: string }> {
-  const res = await fetch('/api/rider/register', {
-    method: 'POST',
-    credentials: 'include',
-    headers: getRiderAuthHeaders(true),
-    body: JSON.stringify({
-      displayName: payload.displayName.trim(),
-      phone: normalizePhoneDigits(payload.phone),
-      password: normalizePasswordInput(payload.password),
-      vehicleType: payload.vehicleType,
-      plateNumber: payload.plateNumber?.trim() || '',
-      serviceProvince: payload.serviceProvince?.trim() || '',
-    }),
+  docType?: KycDocumentType;
+  docNumber?: string;
+  docFrontImageUrl?: string;
+  riderFaceImageUrl?: string;
+  vehiclePhotoUrl?: string;
+}): Promise<{ rider: RiderAccountProfile; message: string; firestoreSaved: boolean }> {
+  const cleanPhone = normalizePhoneDigits(payload.phone);
+  const cleanPass = normalizePasswordInput(payload.password);
+
+  // 1) Permanently register in Firebase Auth + Cloud Firestore (`riders/{uid}`)
+  const cloudResult = await registerRiderInFirestore({
+    displayName: payload.displayName.trim(),
+    phone: cleanPhone,
+    password: cleanPass,
+    vehicleType: payload.vehicleType,
+    plateNumber: payload.plateNumber?.trim(),
+    serviceProvince: payload.serviceProvince?.trim(),
+    docType: payload.docType,
+    docNumber: payload.docNumber?.trim(),
+    docFrontImageUrl: payload.docFrontImageUrl,
+    riderFaceImageUrl: payload.riderFaceImageUrl,
+    vehiclePhotoUrl: payload.vehiclePhotoUrl,
   });
 
-  if (isApiEndpointUnavailable(res)) {
-    throw new Error('ບໍ່ສາມາດເຊື່ອມຕໍ່ເຊີບເວີໄດ້ ກະລຸນາລອງໃໝ່');
+  // 2) Also mirror to Express /api/rider/register to trigger instant Admin Web Push & live SSE
+  try {
+    await fetch('/api/rider/register', {
+      method: 'POST',
+      credentials: 'include',
+      headers: getRiderAuthHeaders(true),
+      body: JSON.stringify({
+        displayName: payload.displayName.trim(),
+        phone: cleanPhone,
+        password: cleanPass,
+        vehicleType: payload.vehicleType,
+        plateNumber: payload.plateNumber?.trim() || '',
+        serviceProvince: payload.serviceProvince?.trim() || '',
+        docType: payload.docType,
+        docNumber: payload.docNumber?.trim() || '',
+        docFrontImageUrl: payload.docFrontImageUrl,
+        riderFaceImageUrl: payload.riderFaceImageUrl,
+        vehiclePhotoUrl: payload.vehiclePhotoUrl,
+        firebaseUid: cloudResult.rider.firebaseUid,
+        preferredRiderId: cloudResult.rider.riderId,
+      }),
+    });
+  } catch {
+    // Non-fatal: permanent Cloud Firestore registration already succeeded
   }
 
-  const data = (await res.json().catch(() => ({}))) as {
-    rider?: RiderAccountProfile;
-    message?: string;
-    error?: string;
-  };
-  if (!res.ok || !data.rider) {
-    throw new Error(data.error || 'ບໍ່ສາມາດສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ໄດ້');
-  }
   return {
-    rider: data.rider,
-    message:
-      data.message ||
-      'ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດແລ້ວ — ລໍຖ້າແອັດມິນອະນຸມັດສິດເພື່ອເລີ່ມຮັບງານ',
+    rider: cloudResult.rider,
+    firestoreSaved: cloudResult.firestoreSaved,
+    message: `ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດ! ລະຫັດໄຣເດີ້ຂອງທ່ານຄື ${cloudResult.rider.riderId} — ບັນທຶກລົງລະບົບ Cloud ຖາວອນແລ້ວ ກະລຸນາລໍຖ້າແອັດມິນອະນຸມັດສິດ`,
   };
 }
 
@@ -231,11 +335,14 @@ export async function logoutRiderAccount(): Promise<void> {
   const headers = getRiderAuthHeaders(false);
   inMemoryRiderToken = null;
   inMemoryRiderSession = null;
-  await fetch('/api/rider/logout', {
-    method: 'POST',
-    credentials: 'include',
-    headers,
-  }).catch(() => undefined);
+  await Promise.all([
+    signOutRiderFirebase(),
+    fetch('/api/rider/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+    }).catch(() => undefined),
+  ]);
 }
 
 export async function updateRiderDutyProfile(payload: {
@@ -244,6 +351,9 @@ export async function updateRiderDutyProfile(payload: {
   plateNumber?: string;
   serviceProvince?: string;
 }): Promise<RiderSessionState> {
+  // Dual-write: persist permanently in Cloud Firestore + refresh signed Express cookie
+  void updateRiderDutyInFirestore(payload);
+
   const res = await fetch('/api/rider/duty', {
     method: 'POST',
     credentials: 'include',
@@ -255,14 +365,36 @@ export async function updateRiderDutyProfile(payload: {
     token?: string;
     error?: string;
   };
-  if (!res.ok || !data.session) {
-    throw new Error(data.error || 'ບໍ່ສາມາດອັບເດດສະຖານະໄຣເດີ້ໄດ້');
+  if (res.ok && data.session) {
+    if (typeof data.token === 'string' && data.token) {
+      inMemoryRiderToken = data.token;
+    }
+    inMemoryRiderSession = data.session;
+    return data.session;
   }
-  if (typeof data.token === 'string' && data.token) {
-    inMemoryRiderToken = data.token;
+
+  if (inMemoryRiderSession) {
+    const updated: RiderSessionState = {
+      ...inMemoryRiderSession,
+      isOnline:
+        typeof payload.isOnline === 'boolean'
+          ? payload.isOnline
+          : inMemoryRiderSession.isOnline,
+      vehicleType: payload.vehicleType || inMemoryRiderSession.vehicleType,
+      plateNumber:
+        payload.plateNumber !== undefined
+          ? payload.plateNumber
+          : inMemoryRiderSession.plateNumber,
+      serviceProvince:
+        payload.serviceProvince !== undefined
+          ? payload.serviceProvince
+          : inMemoryRiderSession.serviceProvince,
+    };
+    inMemoryRiderSession = updated;
+    return updated;
   }
-  inMemoryRiderSession = data.session;
-  return data.session;
+
+  throw new Error(data.error || 'ບໍ່ສາມາດອັບເດດສະຖານະໄຣເດີ້ໄດ້');
 }
 
 export interface RiderOrdersSnapshot {
@@ -300,25 +432,50 @@ export async function fetchRiderOrdersSnapshot(): Promise<RiderOrdersSnapshot> {
 
 export async function acceptRiderOrder(
   orderId: string,
-  note?: string
+  note?: string,
+  fallbackOrder?: OrderRecord,
+  session?: RiderSessionState
 ): Promise<OrderRecord> {
-  const res = await fetch(
-    `/api/rider/orders/${encodeURIComponent(orderId)}/accept`,
-    {
-      method: 'POST',
-      credentials: 'include',
-      headers: getRiderAuthHeaders(true),
-      body: JSON.stringify({ note: note?.trim() || '' }),
+  const activeSession = session || inMemoryRiderSession || { authenticated: false };
+  // Dual-write: persist to permanent Cloud Firestore + Express (for deduplicated customer push)
+  const cloudOk = await acceptRiderOrderInFirestore(orderId, activeSession, note);
+
+  try {
+    const res = await fetch(
+      `/api/rider/orders/${encodeURIComponent(orderId)}/accept`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: getRiderAuthHeaders(true),
+        body: JSON.stringify({ note: note?.trim() || '' }),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      order?: OrderRecord;
+      error?: string;
+    };
+    if (res.ok && data.order) {
+      return data.order;
     }
-  );
-  const data = (await res.json().catch(() => ({}))) as {
-    order?: OrderRecord;
-    error?: string;
-  };
-  if (!res.ok || !data.order) {
-    throw new Error(data.error || 'ບໍ່ສາມາດຮັບງານຈັດສົ່ງນີ້ໄດ້');
+    if (!cloudOk) {
+      throw new Error(data.error || 'ບໍ່ສາມາດຮັບງານຈັດສົ່ງນີ້ໄດ້');
+    }
+  } catch (err) {
+    if (!cloudOk) throw err;
   }
-  return data.order;
+
+  const nowLabel = new Date().toLocaleString('lo-LA');
+  return {
+    ...(fallbackOrder || ({ orderId } as OrderRecord)),
+    fulfillmentStage: 'shipping',
+    trackingStatus: 'ກຳລັງຢູ່ໃນການຈັດສົ່ງ',
+    riderId: activeSession.riderId,
+    riderAccountId: activeSession.accountId,
+    riderName: activeSession.displayName,
+    riderPhone: activeSession.phone,
+    riderAssignedAt: fallbackOrder?.riderAssignedAt || nowLabel,
+    riderPickedUpAt: fallbackOrder?.riderPickedUpAt || nowLabel,
+  };
 }
 
 export async function deliverRiderOrderWithProof(
@@ -326,31 +483,56 @@ export async function deliverRiderOrderWithProof(
   params: {
     deliveryProofImageUrl: string;
     note?: string;
-  }
+  },
+  fallbackOrder?: OrderRecord,
+  session?: RiderSessionState
 ): Promise<OrderRecord> {
   if (!params.deliveryProofImageUrl || !params.deliveryProofImageUrl.trim()) {
     throw new Error(
       'ຕ້ອງຖ່າຍຮູບຫຼັກຖານການຈັດສົ່ງດ້ວຍກ້ອງສົດກ່ອນຢືນຢັນຈັດສົ່ງສຳເລັດ'
     );
   }
-  const res = await fetch(
-    `/api/rider/orders/${encodeURIComponent(orderId)}/deliver`,
-    {
-      method: 'POST',
-      credentials: 'include',
-      headers: getRiderAuthHeaders(true),
-      body: JSON.stringify({
-        deliveryProofImageUrl: params.deliveryProofImageUrl,
-        note: params.note?.trim() || '',
-      }),
+  const activeSession = session || inMemoryRiderSession || { authenticated: false };
+  const cloudOk = await deliverRiderOrderInFirestore(orderId, params);
+
+  try {
+    const res = await fetch(
+      `/api/rider/orders/${encodeURIComponent(orderId)}/deliver`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: getRiderAuthHeaders(true),
+        body: JSON.stringify({
+          deliveryProofImageUrl: params.deliveryProofImageUrl,
+          note: params.note?.trim() || '',
+        }),
+      }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      order?: OrderRecord;
+      error?: string;
+    };
+    if (res.ok && data.order) {
+      return data.order;
     }
-  );
-  const data = (await res.json().catch(() => ({}))) as {
-    order?: OrderRecord;
-    error?: string;
-  };
-  if (!res.ok || !data.order) {
-    throw new Error(data.error || 'ບໍ່ສາມາດຢືນຢັນການຈັດສົ່ງສຳເລັດໄດ້');
+    if (!cloudOk) {
+      throw new Error(data.error || 'ບໍ່ສາມາດຢືນຢັນການຈັດສົ່ງສຳເລັດໄດ້');
+    }
+  } catch (err) {
+    if (!cloudOk) throw err;
   }
-  return data.order;
+
+  const nowLabel = new Date().toLocaleString('lo-LA');
+  return {
+    ...(fallbackOrder || ({ orderId } as OrderRecord)),
+    fulfillmentStage: 'delivered',
+    trackingStatus: 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ',
+    deliveredAt: nowLabel,
+    deliveryProofImageUrl: params.deliveryProofImageUrl,
+    deliveryProofAt: nowLabel,
+    riderId: fallbackOrder?.riderId || activeSession.riderId,
+    riderAccountId: fallbackOrder?.riderAccountId || activeSession.accountId,
+    riderName: fallbackOrder?.riderName || activeSession.displayName,
+    riderPhone: fallbackOrder?.riderPhone || activeSession.phone,
+  };
 }

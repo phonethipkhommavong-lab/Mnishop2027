@@ -37,6 +37,7 @@ import {
   RiderOrdersSnapshot,
   updateRiderDutyProfile,
 } from '../services/riderAuthService';
+import { subscribeRiderCloudData } from '../services/riderFirestoreService';
 import { subscribeRealtimeEvents } from '../services/realtimeSyncService';
 import { claimNotificationEventOnce } from '../utils/notificationDedup';
 import { playIphoneNotificationSound } from '../utils/iphoneSound';
@@ -309,45 +310,85 @@ export const RiderPortalDashboard: React.FC<RiderPortalDashboardProps> = ({
     };
   }, [language]);
 
+  const mergeOrdersList = useCallback((incoming: OrderRecord[]) => {
+    setOrders((prev) => {
+      const byId = new Map<string, OrderRecord>();
+      prev.forEach((o) => byId.set(o.orderId, o));
+      incoming.forEach((remote) => {
+        const existing = byId.get(remote.orderId);
+        if (!existing) {
+          byId.set(remote.orderId, remote);
+          return;
+        }
+        const stageRank = (s?: string) =>
+          s === 'delivered' ? 4 : s === 'shipping' ? 3 : s === 'packing' ? 2 : 1;
+        if (stageRank(remote.fulfillmentStage) >= stageRank(existing.fulfillmentStage)) {
+          byId.set(remote.orderId, {
+            ...existing,
+            ...remote,
+            deliveryProofImageUrl:
+              remote.deliveryProofImageUrl || existing.deliveryProofImageUrl,
+          });
+        }
+      });
+      return Array.from(byId.values()).sort(
+        (a, b) => Number(b.orderTimestamp || 0) - Number(a.orderTimestamp || 0)
+      );
+    });
+  }, []);
+
+  const notifyIfNewReadyJob = useCallback(
+    (list: OrderRecord[]) => {
+      const readyIds = new Set(
+        list
+          .filter(
+            (o) =>
+              (o.fulfillmentStage === 'paid' ||
+                o.fulfillmentStage === 'packing' ||
+                (o.fulfillmentStage === 'shipping' && !o.riderId)) &&
+              !o.riderId
+          )
+          .map((o) => o.orderId)
+      );
+
+      if (hasLoadedOnceRef.current && isOnlineRef.current) {
+        for (const oid of readyIds) {
+          if (!knownAvailableIdsRef.current.has(oid)) {
+            if (claimNotificationEventOnce(`rider-new-job-${oid}`)) {
+              playIphoneNotificationSound();
+              onNotify(`${copy.newJobToast} (#${oid})`);
+            }
+            break;
+          }
+        }
+      }
+      knownAvailableIdsRef.current = readyIds;
+      hasLoadedOnceRef.current = true;
+    },
+    [copy.newJobToast, onNotify]
+  );
+
   const loadOrders = useCallback(
     async (silent = false) => {
       if (!silent) setRefreshing(true);
       try {
         const snapshot = await fetchRiderOrdersSnapshot();
-        setOrders(snapshot.orders);
-        setStores(snapshot.stores);
+        mergeOrdersList(snapshot.orders);
+        if (snapshot.stores.length > 0) {
+          setStores((prev) => {
+            const map = new Map<string, RiderOrdersSnapshot['stores'][number]>();
+            prev.forEach((s) => map.set(s.id, s));
+            snapshot.stores.forEach((s) => map.set(s.id, { ...map.get(s.id), ...s }));
+            return Array.from(map.values());
+          });
+        }
         setLastSyncedAt(
           new Date().toLocaleTimeString(
             language === 'th' ? 'th-TH' : language === 'en' ? 'en-US' : 'lo-LA',
             { hour: '2-digit', minute: '2-digit', second: '2-digit' }
           )
         );
-
-        const readyIds = new Set(
-          snapshot.orders
-            .filter(
-              (o) =>
-                (o.fulfillmentStage === 'paid' ||
-                  o.fulfillmentStage === 'packing' ||
-                  (o.fulfillmentStage === 'shipping' && !o.riderId)) &&
-                !o.riderId
-            )
-            .map((o) => o.orderId)
-        );
-
-        if (hasLoadedOnceRef.current && isOnlineRef.current) {
-          for (const oid of readyIds) {
-            if (!knownAvailableIdsRef.current.has(oid)) {
-              if (claimNotificationEventOnce(`rider-new-job-${oid}`)) {
-                playIphoneNotificationSound();
-                onNotify(`${copy.newJobToast} (#${oid})`);
-              }
-              break;
-            }
-          }
-        }
-        knownAvailableIdsRef.current = readyIds;
-        hasLoadedOnceRef.current = true;
+        notifyIfNewReadyJob(snapshot.orders);
       } catch (err) {
         if (!silent) {
           onNotify(
@@ -361,11 +402,27 @@ export const RiderPortalDashboard: React.FC<RiderPortalDashboardProps> = ({
         setRefreshing(false);
       }
     },
-    [copy.newJobToast, language, onNotify]
+    [language, mergeOrdersList, notifyIfNewReadyJob, onNotify]
   );
 
   useEffect(() => {
     void loadOrders(false);
+    const unsubCloud = subscribeRiderCloudData({
+      onOrders: (cloudOrders) => {
+        mergeOrdersList(cloudOrders);
+        notifyIfNewReadyJob(cloudOrders);
+        setLoading(false);
+      },
+      onStores: (cloudStores) => {
+        if (cloudStores.length === 0) return;
+        setStores((prev) => {
+          const map = new Map<string, RiderOrdersSnapshot['stores'][number]>();
+          prev.forEach((s) => map.set(s.id, s));
+          cloudStores.forEach((s) => map.set(s.id, { ...map.get(s.id), ...s }));
+          return Array.from(map.values());
+        });
+      },
+    });
     const unsub = subscribeRealtimeEvents((evt) => {
       if (evt.type === 'orders_updated' || evt.type === 'storefront_updated') {
         void loadOrders(true);
@@ -377,10 +434,11 @@ export const RiderPortalDashboard: React.FC<RiderPortalDashboardProps> = ({
       }
     }, 15_000);
     return () => {
+      unsubCloud();
       unsub();
       window.clearInterval(pollId);
     };
-  }, [loadOrders]);
+  }, [loadOrders, mergeOrdersList, notifyIfNewReadyJob]);
 
   const storeById = useMemo(() => {
     const map = new Map<string, RiderOrdersSnapshot['stores'][number]>();
@@ -488,7 +546,7 @@ export const RiderPortalDashboard: React.FC<RiderPortalDashboardProps> = ({
     if (acceptingOrderId) return;
     setAcceptingOrderId(order.orderId);
     try {
-      const updated = await acceptRiderOrder(order.orderId);
+      const updated = await acceptRiderOrder(order.orderId, '', order, session);
       setOrders((prev) =>
         prev.map((o) => (o.orderId === updated.orderId ? updated : o))
       );
@@ -512,10 +570,15 @@ export const RiderPortalDashboard: React.FC<RiderPortalDashboardProps> = ({
     setDeliveringOrderId(target.orderId);
     try {
       const note = deliveryNotes[target.orderId] || '';
-      const updated = await deliverRiderOrderWithProof(target.orderId, {
-        deliveryProofImageUrl: dataUrl,
-        note,
-      });
+      const updated = await deliverRiderOrderWithProof(
+        target.orderId,
+        {
+          deliveryProofImageUrl: dataUrl,
+          note,
+        },
+        target,
+        session
+      );
       setOrders((prev) =>
         prev.map((o) => (o.orderId === updated.orderId ? updated : o))
       );

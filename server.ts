@@ -245,6 +245,140 @@ async function verifyFirebaseCustomerIdToken(idToken: string): Promise<{
   }
 }
 
+async function verifyFirebaseRiderIdToken(idToken: string): Promise<{
+  uid: string;
+  email: string;
+  phoneFromEmail: string;
+} | null> {
+  if (!FIREBASE_PROJECT_ID || typeof idToken !== 'string') return null;
+  const parts = idToken.trim().split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  try {
+    const header = JSON.parse(
+      Buffer.from(headerB64, 'base64url').toString('utf8')
+    ) as { alg?: unknown; kid?: unknown };
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+      return null;
+    }
+
+    const certs = await getFirebasePublicCerts();
+    const certPem = certs[header.kid];
+    if (!certPem) return null;
+
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${headerB64}.${payloadB64}`);
+    verifier.end();
+    const signatureOk = verifier.verify(certPem, Buffer.from(sigB64, 'base64url'));
+    if (!signatureOk) return null;
+
+    const payload = JSON.parse(
+      Buffer.from(payloadB64, 'base64url').toString('utf8')
+    ) as {
+      aud?: unknown;
+      iss?: unknown;
+      sub?: unknown;
+      exp?: unknown;
+      iat?: unknown;
+      auth_time?: unknown;
+      email?: unknown;
+    };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const expectedIss = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
+    if (
+      payload.aud !== FIREBASE_PROJECT_ID ||
+      payload.iss !== expectedIss ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec ||
+      typeof payload.iat !== 'number' ||
+      payload.iat > nowSec + 300 ||
+      (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300)
+    ) {
+      return null;
+    }
+
+    const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+    const riderMatch = email.match(/^r\.([0-9]{8,15})@rider\.minishop\.app$/i);
+    if (!riderMatch) return null;
+
+    return {
+      uid: payload.sub,
+      email,
+      phoneFromEmail: normalizePhoneDigits(riderMatch[1]),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchAuthoritativeRiderFromFirestore(
+  uid: string,
+  idToken: string
+): Promise<{
+  id: string;
+  riderId: string;
+  displayName: string;
+  phoneNormalized: string;
+  vehicleType: StoredRiderVehicleType;
+  plateNumber?: string;
+  serviceProvince?: string;
+  isOnline: boolean;
+  status: StoredRiderStatus;
+} | null> {
+  if (!FIREBASE_PROJECT_ID || !uid || !idToken) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      FIREBASE_PROJECT_ID
+    )}/databases/(default)/documents/riders/${encodeURIComponent(uid)}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        Accept: 'application/json',
+      },
+    });
+    if (!resp.ok) return null;
+    const docJson = (await resp.json()) as {
+      fields?: Record<
+        string,
+        { stringValue?: string; booleanValue?: boolean; integerValue?: string }
+      >;
+    };
+    const f = docJson.fields;
+    if (!f) return null;
+    const readStr = (k: string) =>
+      typeof f[k]?.stringValue === 'string' ? f[k].stringValue!.trim() : '';
+    const riderId = cleanAdminIdStrict(readStr('riderId'));
+    const displayName = sanitizeShortString(readStr('displayName'), 120) || 'Rider';
+    const phoneNormalized = normalizePhoneDigits(readStr('phone'));
+    const rawStatus = readStr('status');
+    const status: StoredRiderStatus =
+      rawStatus === 'active' || rawStatus === 'suspended'
+        ? rawStatus
+        : 'pending_approval';
+    const isOnline = f.isOnline?.booleanValue !== false;
+    if (!riderId || !phoneNormalized) return null;
+    return {
+      id: readStr('id') || uid,
+      riderId,
+      displayName,
+      phoneNormalized,
+      vehicleType: normalizeRiderVehicleType(readStr('vehicleType')),
+      plateNumber: sanitizeShortString(readStr('plateNumber'), 48) || undefined,
+      serviceProvince:
+        sanitizeShortString(readStr('serviceProvince'), 120) || undefined,
+      isOnline,
+      status,
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface ClaimedAdminRecord {
   phoneNormalized: string;
   adminId: string;
@@ -476,6 +610,7 @@ type StoredRiderStatus = 'pending_approval' | 'active' | 'suspended';
 
 interface StoredRiderAccountRecord {
   id: string;
+  firebaseUid?: string;
   riderId: string;
   phone: string;
   phoneNormalized: string;
@@ -483,6 +618,11 @@ interface StoredRiderAccountRecord {
   vehicleType: StoredRiderVehicleType;
   plateNumber?: string;
   serviceProvince?: string;
+  docType?: 'id_card' | 'passport' | 'family_book' | 'driver_license';
+  docNumber?: string;
+  docFrontImageUrl?: string;
+  riderFaceImageUrl?: string;
+  vehiclePhotoUrl?: string;
   isOnline: boolean;
   status: StoredRiderStatus;
   passwordSalt: string;
@@ -1856,12 +1996,18 @@ function getEnvBootstrapRiderAccount(): {
 function toPublicRiderAccount(rec: StoredRiderAccountRecord) {
   return {
     id: rec.id,
+    firebaseUid: rec.firebaseUid,
     riderId: rec.riderId,
     phone: rec.phoneNormalized,
     displayName: rec.displayName,
     vehicleType: rec.vehicleType,
     plateNumber: rec.plateNumber,
     serviceProvince: rec.serviceProvince,
+    docType: rec.docType,
+    docNumber: rec.docNumber,
+    docFrontImageUrl: rec.docFrontImageUrl,
+    riderFaceImageUrl: rec.riderFaceImageUrl,
+    vehiclePhotoUrl: rec.vehiclePhotoUrl,
     isOnline: rec.isOnline,
     status: rec.status,
     approvedBy: rec.approvedBy,
@@ -9713,6 +9859,13 @@ export function createApiApp(): express.Express {
       vehicleType?: unknown;
       plateNumber?: unknown;
       serviceProvince?: unknown;
+      docType?: unknown;
+      docNumber?: unknown;
+      docFrontImageUrl?: unknown;
+      riderFaceImageUrl?: unknown;
+      vehiclePhotoUrl?: unknown;
+      firebaseUid?: unknown;
+      preferredRiderId?: unknown;
     };
     const displayName = sanitizeShortString(body.displayName, 120);
     const phoneNormalized = normalizePhoneDigits(
@@ -9724,6 +9877,21 @@ export function createApiApp(): express.Express {
     const vehicleType = normalizeRiderVehicleType(body.vehicleType);
     const plateNumber = sanitizeShortString(body.plateNumber, 48) || undefined;
     const serviceProvince = sanitizeShortString(body.serviceProvince, 120) || undefined;
+    const docType =
+      body.docType === 'id_card' ||
+      body.docType === 'passport' ||
+      body.docType === 'family_book' ||
+      body.docType === 'driver_license'
+        ? body.docType
+        : undefined;
+    const docNumber = sanitizeShortString(body.docNumber, 64) || undefined;
+    const docFrontImageUrl = sanitizeSafeMediaUrl(body.docFrontImageUrl, 500000) || undefined;
+    const riderFaceImageUrl = sanitizeSafeMediaUrl(body.riderFaceImageUrl, 500000) || undefined;
+    const vehiclePhotoUrl = sanitizeSafeMediaUrl(body.vehiclePhotoUrl, 500000) || undefined;
+    const firebaseUid = sanitizeShortString(body.firebaseUid, 128) || undefined;
+    const preferredRiderId = cleanAdminIdStrict(
+      typeof body.preferredRiderId === 'string' ? body.preferredRiderId : ''
+    );
 
     if (!displayName || phoneNormalized.replace(/\D/g, '').length < 6 || password.length < 4) {
       res.status(400).json({
@@ -9747,13 +9915,17 @@ export function createApiApp(): express.Express {
     }
 
     const now = Date.now();
-    const id = `RDR-${now}-${crypto.randomInt(100, 999)}`;
-    const riderId = generateUniqueRiderId();
+    const id = firebaseUid || `RDR-${now}-${crypto.randomInt(100, 999)}`;
+    const riderId =
+      preferredRiderId && /^RIDER-[A-Z0-9_-]{3,16}$/i.test(preferredRiderId)
+        ? preferredRiderId.toUpperCase()
+        : generateUniqueRiderId();
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = hashPasswordScrypt(password, salt);
 
     const record: StoredRiderAccountRecord = {
       id,
+      firebaseUid,
       riderId,
       phone: phoneNormalized,
       phoneNormalized,
@@ -9761,6 +9933,11 @@ export function createApiApp(): express.Express {
       vehicleType,
       plateNumber,
       serviceProvince,
+      docType,
+      docNumber,
+      docFrontImageUrl,
+      riderFaceImageUrl,
+      vehiclePhotoUrl,
       isOnline: true,
       status: 'pending_approval',
       passwordSalt: salt,
@@ -9785,6 +9962,102 @@ export function createApiApp(): express.Express {
       ok: true,
       rider: toPublicRiderAccount(record),
       message: `ສົ່ງຄຳຂໍສະໝັກໄຣເດີ້ສຳເລັດ! ລະຫັດໄຣເດີ້ຂອງທ່ານຄື ${riderId} — ກະລຸນາລໍຖ້າແອັດມິນອະນຸມັດສິດກ່ອນເຂົ້າສູ່ລະບົບ`,
+    });
+  });
+
+  // Authoritative Firebase Auth + Cloud Firestore Rider Session Exchange
+  // Cryptographically verifies Firebase ID token (r.<phone>@rider.minishop.app)
+  // and reads riders/{uid} directly from Cloud Firestore to verify status === 'active'
+  app.post('/api/rider/firebase-session', authRateLimiter, async (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const { idToken, riderId } = (req.body || {}) as {
+      idToken?: unknown;
+      riderId?: unknown;
+    };
+    const rawIdToken = typeof idToken === 'string' ? idToken.trim() : '';
+    const rawRiderId = typeof riderId === 'string' ? cleanAdminIdStrict(riderId) : '';
+    if (!rawIdToken) {
+      res.status(400).json({ error: 'ບໍ່ພົບ Firebase ID Token ຂອງໄຣເດີ້' });
+      return;
+    }
+
+    const verified = await verifyFirebaseRiderIdToken(rawIdToken);
+    if (!verified) {
+      res.status(401).json({ error: 'ໂທເຄັນຢືນຢັນຕົວຕົນໄຣເດີ້ບໍ່ຖືກຕ້ອງ ຫຼື ໝົດອາຍຸແລ້ວ' });
+      return;
+    }
+
+    const cloudRider = await fetchAuthoritativeRiderFromFirestore(
+      verified.uid,
+      rawIdToken
+    );
+    if (!cloudRider) {
+      res.status(404).json({
+        error: 'ບໍ່ພົບຂໍ້ມູນບັນຊີໄຣເດີ້ໃນ Cloud Firestore ກະລຸນາຕິດຕໍ່ແອັດມິນ',
+      });
+      return;
+    }
+
+    if (
+      rawRiderId &&
+      !timingSafeStringEqual(
+        rawRiderId.toUpperCase(),
+        cloudRider.riderId.toUpperCase()
+      )
+    ) {
+      res.status(403).json({ error: 'ລະຫັດໄຣເດີ້ (Rider ID) ບໍ່ຕົງກັບບັນຊີນີ້' });
+      return;
+    }
+
+    if (cloudRider.status === 'pending_approval') {
+      res.status(403).json({
+        error:
+          'ບັນຊີໄຣເດີ້ນີ້ຍັງລໍຖ້າການອະນຸມັດຈາກແອັດມິນ ກະລຸນາຕິດຕໍ່ແອັດມິນເພື່ອເປີດໃຊ້ງານ',
+      });
+      return;
+    }
+    if (cloudRider.status === 'suspended') {
+      res.status(403).json({
+        error: 'ບັນຊີໄຣເດີ້ນີ້ຖືກລະງັບການໃຊ້ງານຊົ່ວຄາວ ກະລຸນາຕິດຕໍ່ແອັດມິນ',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const exp = now + RIDER_SESSION_TTL_MS;
+    const payload: RiderSessionPayload = {
+      accountId: verified.uid,
+      riderId: cloudRider.riderId,
+      phoneNormalized: cloudRider.phoneNormalized || verified.phoneFromEmail,
+      displayName: cloudRider.displayName,
+      vehicleType: cloudRider.vehicleType,
+      plateNumber: cloudRider.plateNumber,
+      serviceProvince: cloudRider.serviceProvince,
+      isOnline: cloudRider.isOnline,
+      iat: now,
+      exp,
+    };
+
+    const token = signRiderToken(payload);
+    res.setHeader(
+      'Set-Cookie',
+      buildRiderCookieHeader(token, RIDER_SESSION_TTL_SECONDS, isSecureRequest(req))
+    );
+    res.json({
+      authenticated: true,
+      accountId: payload.accountId,
+      riderId: payload.riderId,
+      phone: payload.phoneNormalized,
+      displayName: payload.displayName,
+      vehicleType: payload.vehicleType,
+      plateNumber: payload.plateNumber,
+      serviceProvince: payload.serviceProvince,
+      isOnline: payload.isOnline,
+      expiresAt: exp,
+      token,
     });
   });
 

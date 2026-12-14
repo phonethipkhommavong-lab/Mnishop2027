@@ -695,12 +695,19 @@ export type RiderAccountStatus = 'pending_approval' | 'active' | 'suspended';
 
 export interface RiderAccountProfile {
   id: string;
+  firebaseUid?: string;
   riderId: string;
   phone: string;
   displayName: string;
   vehicleType: RiderVehicleType;
   plateNumber?: string;
   serviceProvince?: string;
+  docType?: KycDocumentType;
+  docNumber?: string;
+  docFrontImageUrl?: string;
+  riderFaceImageUrl?: string;
+  vehiclePhotoUrl?: string;
+  rejectionReason?: string;
   isOnline: boolean;
   status: RiderAccountStatus;
   approvedBy?: string;
