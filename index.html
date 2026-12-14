@@ -36,15 +36,21 @@
             /[?&]portal=admin(?:&|$)/i.test(search);
           if (isAdminPortal) {
             window.__MINISHOP_PORTAL__ = 'admin';
+            document.documentElement.classList.add('ms-portal-admin');
+            document.documentElement.classList.add('ms-admin-booting');
             document.title = 'AD Mshop Admin — ລະບົບຈັດການແອັດມິນ';
             var manifestLink = document.querySelector('link[rel="manifest"]');
             if (manifestLink) {
-              manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin2');
+              manifestLink.setAttribute('href', '/manifest-admin.json?v=2027admin3');
+            }
+            var startupImg = document.querySelector('link[rel="apple-touch-startup-image"]');
+            if (startupImg) {
+              startupImg.setAttribute('href', '/icons/admin-splash-ios.png?v=2027admin3');
             }
             var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
             if (appleTitle) appleTitle.setAttribute('content', 'AD Mshop');
             var themeMeta = document.querySelector('meta[name="theme-color"]');
-            if (themeMeta) themeMeta.setAttribute('content', '#0C4A6E');
+            if (themeMeta) themeMeta.setAttribute('content', '#9ee6f2');
             var iconLink = document.querySelector('link[rel="icon"]');
             if (iconLink) iconLink.setAttribute('href', '/icons/admin-icon-512x512.png?v=2027admin2');
             var shortcutLink = document.querySelector('link[rel="shortcut icon"]');
@@ -114,9 +120,9 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:ital,wght@0,700;1,700&family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:ital,wght@0,700;1,700&family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:ital,wght@0,700;1,700&family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
     <style>
       #minishop-preloader {
         position: fixed;
@@ -224,27 +230,139 @@
         50% { transform: translate3d(0, 0, 0) scale(1.3) rotate(45deg); opacity: 1; }
         100% { transform: translate3d(0, 0, 0) scale(0) rotate(90deg); opacity: 0; }
       }
-      .ms-admin-splash-logo {
-        width: min(56vw, 210px);
-        height: min(56vw, 210px);
-        object-fit: contain;
-        display: block;
-        opacity: 0;
-        will-change: transform, opacity;
-        animation: msAdminLogoPop 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      /* Dedicated AD Mshop 3s Splash Animation (Admin Portal ONLY) */
+      html.ms-admin-booting,
+      html.ms-admin-booting body {
+        background-color: #9ee6f2;
       }
-      @keyframes msAdminLogoPop {
-        0% { transform: translate3d(0, 18px, 0) scale(0.55); opacity: 0; }
-        68% { transform: translate3d(0, -3px, 0) scale(1.05); opacity: 1; }
-        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+      html.ms-portal-admin #minishop-preloader {
+        background: radial-gradient(circle at 50% 45%, #bceff7 0%, #9ee6f2 55%, #88dceb 100%);
+      }
+      html.ms-portal-admin #minishop-preloader .ms-magic-swirl,
+      html.ms-portal-admin #minishop-preloader .ms-logo-svg-stage {
+        display: none !important;
+      }
+      .ad-ambient-glow {
+        position: absolute;
+        width: min(85vw, 520px);
+        height: min(85vw, 520px);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 70%);
+        pointer-events: none;
+        will-change: transform, opacity;
+      }
+      .ad-ambient-glow.is-playing {
+        animation: adPulseGlow 3s ease-in-out forwards;
+      }
+      .ad-logo-stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(4px, 1.2vw, 12px);
+        z-index: 2;
+        will-change: transform;
+      }
+      .ad-logo-stage.is-floating {
+        animation: adGentleFloat 1.4s ease-in-out infinite alternate;
+      }
+      .ad-word-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(2px, 0.6vw, 6px);
+      }
+      .ad-letter {
+        position: relative;
+        display: inline-block;
+        font-family: 'Fredoka', 'Arial Rounded MT Bold', 'SF Pro Rounded', ui-rounded, sans-serif;
+        font-weight: 700;
+        font-style: italic;
+        line-height: 0.95;
+        color: #dcf7fc;
+        -webkit-text-stroke: clamp(3px, 0.7vw, 6px) #1698d4;
+        paint-order: stroke fill;
+        text-shadow:
+          0 2px 0 #1285bd,
+          0 4px 0 #0e72a5,
+          0 6px 0 #0a5f8c,
+          0 10px 18px rgba(8, 78, 117, 0.25);
+        opacity: 0;
+        transform: translate3d(95px, 0, 0) scale(0.7);
+        will-change: transform, opacity;
+      }
+      .ad-letter::after {
+        content: attr(data-char);
+        position: absolute;
+        left: 0;
+        top: 0;
+        color: transparent;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 55%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-stroke: 0px transparent;
+        pointer-events: none;
+      }
+      .ad-row-top .ad-letter {
+        font-size: clamp(4.2rem, 15vw, 7.5rem);
+      }
+      .ad-row-bottom .ad-letter {
+        font-size: clamp(3.6rem, 13vw, 6.4rem);
+      }
+      .ad-letter.animate-in {
+        animation: adSlideFromRight 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+      }
+      .ad-sparkle {
+        position: absolute;
+        width: 15px;
+        height: 15px;
+        background: #ffffff;
+        clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 3;
+        will-change: transform, opacity;
+      }
+      .ad-sparkle-1 {
+        top: -10%;
+        right: 12%;
+      }
+      .ad-sparkle-2 {
+        bottom: 8%;
+        left: 8%;
+        width: 12px;
+        height: 12px;
+      }
+      .ad-sparkle.twinkle {
+        animation: adTwinkleAnim 1.1s ease-out forwards;
+      }
+      @keyframes adSlideFromRight {
+        0% { opacity: 0; transform: translate3d(95px, 0, 0) scale(0.7); }
+        70% { opacity: 1; transform: translate3d(-8px, 0, 0) scale(1.04); }
+        100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      }
+      @keyframes adGentleFloat {
+        0% { transform: translate3d(0, 0, 0) scale(1); }
+        100% { transform: translate3d(0, -7px, 0) scale(1.02); }
+      }
+      @keyframes adPulseGlow {
+        0% { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0.3; }
+        60% { transform: translate3d(0, 0, 0) scale(1.08); opacity: 0.85; }
+        100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.65; }
+      }
+      @keyframes adTwinkleAnim {
+        0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0) rotate(0deg); }
+        50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.25) rotate(45deg); }
+        100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4) rotate(90deg); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .ms-svg-piece, .ms-magic-swirl, .ms-sparkle, .ms-admin-splash-logo {
+        .ms-svg-piece, .ms-magic-swirl, .ms-sparkle, .ad-ambient-glow, .ad-logo-stage, .ad-letter, .ad-sparkle {
           animation: none !important;
           opacity: 1 !important;
           transform: none !important;
         }
-        .ms-sparkle { opacity: 0 !important; }
+        .ms-sparkle, .ad-sparkle { opacity: 0 !important; }
       }
     </style>
   </head>
@@ -380,24 +498,32 @@
         var splash = document.getElementById('minishop-preloader');
         if (!splash) return;
 
-        if (window.__MINISHOP_PORTAL__ === 'admin') {
-          var stage = splash.querySelector('.ms-logo-svg-stage');
-          if (stage) {
-            var oldSvg = stage.querySelector('svg');
-            if (oldSvg) oldSvg.remove();
-            var adminImg = document.createElement('img');
-            adminImg.src = '/assets/clean/logo_admin_mshop.png?v=2027admin2';
-            adminImg.alt = 'AD Mshop Admin Logo';
-            adminImg.className = 'ms-admin-splash-logo';
-            stage.insertBefore(adminImg, stage.firstChild);
-          }
-        }
-
         var removed = false;
         function clearBootBg() {
           try {
             var bootBg = document.getElementById('ms-boot-bg');
             if (bootBg && bootBg.parentNode) bootBg.remove();
+            document.documentElement.classList.remove('ms-admin-booting');
+          } catch (e) {}
+        }
+
+        function notifySplashComplete() {
+          try {
+            window.dispatchEvent(new Event('splashAnimationComplete'));
+            if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+              window.ReactNativeWebView.postMessage('SPLASH_DONE');
+            }
+            if (
+              window.webkit &&
+              window.webkit.messageHandlers &&
+              window.webkit.messageHandlers.splashDone &&
+              typeof window.webkit.messageHandlers.splashDone.postMessage === 'function'
+            ) {
+              window.webkit.messageHandlers.splashDone.postMessage('SPLASH_DONE');
+            }
+            if (window.Android && typeof window.Android.onSplashDone === 'function') {
+              window.Android.onSplashDone();
+            }
           } catch (e) {}
         }
 
@@ -407,6 +533,7 @@
           activateAsyncStyles();
           clearBootBg();
           if (splash && splash.parentNode) splash.remove();
+          notifySplashComplete();
         }
 
         function startFadeOut() {
@@ -414,10 +541,63 @@
           activateAsyncStyles();
           clearBootBg();
           splash.classList.add('splash-hide');
-          setTimeout(finishSplash, 500);
+          setTimeout(finishSplash, 420);
         }
 
-        // Snappy 1.75s showcase + 0.48s smooth fade (~2.2s total)
+        // Dedicated 3-second AD Mshop Splash Animation (Admin Portal ONLY)
+        if (window.__MINISHOP_PORTAL__ === 'admin') {
+          splash.innerHTML =
+            '<div class="ad-ambient-glow" id="adAmbientGlow"></div>' +
+            '<div class="ad-logo-stage" id="adLogoStage">' +
+              '<div class="ad-sparkle ad-sparkle-1" id="adSparkle1"></div>' +
+              '<div class="ad-sparkle ad-sparkle-2" id="adSparkle2"></div>' +
+              '<div class="ad-word-row ad-row-top" aria-label="AD">' +
+                '<span class="ad-letter" data-char="A">A</span>' +
+                '<span class="ad-letter" data-char="D">D</span>' +
+              '</div>' +
+              '<div class="ad-word-row ad-row-bottom" aria-label="Mshop">' +
+                '<span class="ad-letter" data-char="M">M</span>' +
+                '<span class="ad-letter" data-char="s">s</span>' +
+                '<span class="ad-letter" data-char="h">h</span>' +
+                '<span class="ad-letter" data-char="o">o</span>' +
+                '<span class="ad-letter" data-char="p">p</span>' +
+              '</div>' +
+            '</div>';
+
+          var adGlow = document.getElementById('adAmbientGlow');
+          var adStage = document.getElementById('adLogoStage');
+          var adLetters = splash.querySelectorAll('.ad-letter');
+          var adSparkle1 = document.getElementById('adSparkle1');
+          var adSparkle2 = document.getElementById('adSparkle2');
+          var adDelays = [0.10, 0.26, 0.44, 0.60, 0.76, 0.92, 1.08];
+
+          // Start immediately on first frame — zero black/dark pause
+          void splash.offsetWidth;
+          if (adGlow) adGlow.classList.add('is-playing');
+          for (var j = 0; j < adLetters.length; j++) {
+            adLetters[j].style.animationDelay = (adDelays[j] || 0) + 's';
+            adLetters[j].classList.add('animate-in');
+          }
+
+          setTimeout(function () {
+            if (removed) return;
+            if (adStage) adStage.classList.add('is-floating');
+            if (adSparkle1) adSparkle1.classList.add('twinkle');
+          }, 1600);
+
+          setTimeout(function () {
+            if (removed) return;
+            if (adSparkle2) adSparkle2.classList.add('twinkle');
+          }, 1900);
+
+          // Exact 3.0s showcase: start smooth fade at 2.60s and finish cleanly at 3.00s
+          setTimeout(startFadeOut, 2600);
+          setTimeout(finishSplash, 3050);
+          setTimeout(finishSplash, 3500);
+          return;
+        }
+
+        // Customer / Shop / Rider default splash timing (unchanged)
         setTimeout(startFadeOut, 1750);
         setTimeout(finishSplash, 2500);
         setTimeout(finishSplash, 3200);
@@ -447,7 +627,7 @@
             if (manifestLink) {
               var manifestUrl =
                 window.__MINISHOP_PORTAL__ === 'admin'
-                  ? '/manifest-admin.json?v=2027admin2&t=' + Date.now()
+                  ? '/manifest-admin.json?v=2027admin3&t=' + Date.now()
                   : window.__MINISHOP_PORTAL__ === 'shop'
                   ? '/manifest-shop.json?v=2027shop1&t=' + Date.now()
                   : window.__MINISHOP_PORTAL__ === 'rider'
