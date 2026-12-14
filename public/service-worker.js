@@ -1,6 +1,6 @@
-const CACHE_NAME = 'minishop-pwa-v18';
+const CACHE_NAME = 'minishop-pwa-v19';
 const ICON_VERSION = '2027b';
-const ADMIN_ICON_VERSION = '2027admin3';
+const ADMIN_ICON_VERSION = '2027admin4';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
@@ -9,12 +9,12 @@ const APP_SHELL_URLS = [
   '/manifest-shop.json?v=2027shop1',
   '/manifest-rider.json?v=2027rider1',
   '/icons/splash-ios.png?v=2027c',
-  `/icons/admin-splash-ios.png?v=${ADMIN_ICON_VERSION}`,
+  '/icons/admin-splash-ios.png?v=2027admin3',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,
-  '/icons/admin-icon-192x192.png?v=2027admin2',
+  `/icons/admin-icon-192x192.png?v=${ADMIN_ICON_VERSION}`,
   `/assets/clean/minishop_logo_2027.png?v=${ICON_VERSION}`,
-  '/assets/clean/logo_admin_mshop.png?v=2027admin2',
+  `/assets/clean/logo_admin_mshop.png?v=${ADMIN_ICON_VERSION}`,
   '/assets/sounds/notification_tritone.mp3',
 ];
 

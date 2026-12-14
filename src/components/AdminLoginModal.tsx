@@ -122,7 +122,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 <Store className="w-5 h-5 text-white" />
               ) : (
                 <img
-                  src="/assets/clean/logo_admin_mshop.png?v=2027admin2"
+                  src="/assets/clean/logo_admin_mshop.png?v=2027admin4"
                   alt="AD Mshop Admin"
                   className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
                 />

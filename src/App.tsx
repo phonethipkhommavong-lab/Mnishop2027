@@ -150,6 +150,7 @@ import {
   pingCustomerPresenceOnServer,
   registerCustomerOnServer,
   resetCustomerPasswordOnServer,
+  submitPublicShopApplicationOnServer,
   submitShopApplicationOnServer,
   syncAdminOrderToServer,
   syncAdminStorefrontToServer,
@@ -165,6 +166,7 @@ import {
   notifyCustomerApprovalEmail,
   notifyKycSubmittedWebhook,
   notifyOrderStatusChangedWebhook,
+  notifyShopApplicationWebhook,
 } from './services/gmailWebhookService';
 import {
   createMiniShopSpreadsheet,
@@ -198,6 +200,7 @@ import { ProductImageScanModal } from './components/ProductImageScanModal';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
 import { AdminTopHeader } from './components/admin/AdminTopHeader';
+import { ShopRegistrationModal } from './components/ShopRegistrationModal';
 import { ShopPortalLoginScreen } from './components/ShopPortalLoginScreen';
 import { RiderPortalLoginScreen } from './components/RiderPortalLoginScreen';
 import { RiderPortalDashboard } from './components/RiderPortalDashboard';
@@ -708,6 +711,7 @@ export default function App() {
   });
   const [authGateMode, setAuthGateMode] = useState<'choice' | 'login' | 'register'>('choice');
   const [isAdminPortal] = useState<boolean>(() => isAdminPortalLocation());
+  const [isAdminShopRegOpen, setIsAdminShopRegOpen] = useState(false);
   const [isCheckingAdminPortalSession, setIsCheckingAdminPortalSession] =
     useState<boolean>(() => isAdminPortalLocation());
   const [isShopPortal] = useState<boolean>(() => isShopPortalLocation());
@@ -8060,6 +8064,45 @@ export default function App() {
     showToast('ສົ່ງຄຳຂໍຢືນຢັນຕົວຕົນ (KYC) ຮຽບຮ້ອຍແລ້ວ · ລໍຖ້າແອັດມິນກວດສອບອະນຸມັດ');
   };
 
+  const handleSubmitPublicShopApplication = useCallback(
+    async (
+      payload: SubmitShopApplicationPayload
+    ): Promise<ShopApplicationRecord> => {
+      const created = await submitPublicShopApplicationOnServer(payload);
+      setShopApplications((prev) => {
+        const next = [created, ...prev.filter((a) => a.id !== created.id)];
+        broadcastLiveUpdate({
+          type: 'shop_applications_updated',
+          shopApplications: next,
+        });
+        return next;
+      });
+      void notifyShopApplicationWebhook({
+        applicationId: created.id,
+        storeName: payload.storeName,
+        ownerFullName: payload.ownerFullName,
+        phone: payload.phone,
+        province: payload.province,
+        district: payload.district,
+        village: payload.village,
+        email: payload.email,
+        productCategoryText: payload.productCategoryText,
+        shopType: payload.shopType,
+      });
+      showToast(
+        language === 'th'
+          ? 'ส่งคำขอสมัครเปิดร้านค้าเรียบร้อยแล้ว · รอแอดมินตรวจสอบอนุมัติ'
+          : language === 'en'
+          ? 'Shop application submitted · Waiting for admin approval'
+          : language === 'zh'
+          ? '开店申请已提交 · 等待管理员审核'
+          : 'ສົ່ງຄຳຂໍສະໝັກເປີດຮ້ານຄ້າຮຽບຮ້ອຍແລ້ວ · ລໍຖ້າແອັດມິນກວດສອບອະນຸມັດ'
+      );
+      return created;
+    },
+    [broadcastLiveUpdate, language, showToast]
+  );
+
   const handleAdminUpdateShopApplication = useCallback(
     async (
       applicationId: string,
@@ -9509,7 +9552,7 @@ export default function App() {
       key={pageLoader.runId}
       fading={pageLoader.fading}
       logoSrc={
-        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin2' : undefined
+        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin4' : undefined
       }
       onComplete={() => {
         clearPageLoaderTimers();
@@ -9606,9 +9649,24 @@ export default function App() {
             themeMode={themeMode}
             onToggleThemeMode={toggleAdminPortalTheme}
             onSuccess={handleAdminLoginSuccess}
+            onOpenShopRegistration={() => setIsAdminShopRegOpen(true)}
             wrongRoleSession={wrongRoleSession}
             onLogoutWrongRole={handleLogoutAdminMode}
           />
+          <SafeSection
+            name="AdminLoginShopRegistrationModal"
+            variant="inline"
+            resetKey={isAdminShopRegOpen}
+          >
+            <ShopRegistrationModal
+              isOpen={isAdminShopRegOpen}
+              onClose={() => setIsAdminShopRegOpen(false)}
+              currentCustomer={null}
+              allowPublicSubmission={true}
+              onRequireLogin={() => setIsAdminShopRegOpen(false)}
+              onSubmitApplication={handleSubmitPublicShopApplication}
+            />
+          </SafeSection>
           {toastMessage && (
             <SwipeableToast
               onDismiss={() => setToastMessage(null)}

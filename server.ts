@@ -1379,8 +1379,8 @@ async function sendPushToAdminDevices(params: {
       body: params.body,
       url: params.url || '/admin',
       tag: params.tag,
-      icon: '/icons/admin-icon-192x192.png?v=2027admin2',
-      badge: '/icons/admin-icon-192x192.png?v=2027admin2',
+      icon: '/icons/admin-icon-192x192.png?v=2027admin4',
+      badge: '/icons/admin-icon-192x192.png?v=2027admin4',
       data: { ...(params.data || {}), targetPortal: 'admin' },
     },
     'admin'
@@ -7371,6 +7371,112 @@ export function createApiApp(): express.Express {
       createdAt: existing ? existing.createdAt : nowStr,
       updatedAt: nowStr,
       createdTimestamp: existing ? existing.createdTimestamp : nowTs,
+    };
+
+    persistentDb.shopApplications[id] = record;
+    savePersistentDb();
+    broadcastRealtimeEvent('shop_application_created', {
+      applicationId: id,
+      storeName,
+      shopType,
+    });
+    res.status(201).json({ ok: true, application: record });
+  });
+
+  // Public Shop / Game Top-Up Application Submission (from Admin Portal Login page)
+  app.post('/api/public/shop-applications', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const shopType: 'general' | 'game_topup' =
+      body.shopType === 'game_topup' ? 'game_topup' : 'general';
+    const storeName = sanitizeShortString(body.storeName, 120);
+    const ownerFullName = sanitizeShortString(body.ownerFullName, 120);
+    const productCategoryText =
+      sanitizeShortString(body.productCategoryText, 200) ||
+      (shopType === 'game_topup' ? 'ເຕີມເກມ & ແພັກເກັດເກມ' : 'ສິນຄ້າທົ່ວໄປ');
+    const phone = normalizePhoneDigits(typeof body.phone === 'string' ? body.phone : '');
+    const province = sanitizeShortString(body.province, 100);
+    const district = sanitizeShortString(body.district, 100);
+    const village = sanitizeShortString(body.village, 120);
+    const docType =
+      typeof body.docType === 'string' && VALID_SHOP_DOC_TYPES.has(body.docType)
+        ? (body.docType as StoredShopApplicationRecord['docType'])
+        : 'id_card';
+    const docNumber = sanitizeShortString(body.docNumber, 80);
+    const docFrontImageUrl = sanitizeSafeMediaUrl(body.docFrontImageUrl, 1_500_000) || '';
+    const docBackImageUrl = sanitizeSafeMediaUrl(body.docBackImageUrl, 1_500_000);
+    const docSelfieImageUrl = sanitizeSafeMediaUrl(body.docSelfieImageUrl, 1_500_000) || '';
+    const ownerFaceImageUrl = sanitizeSafeMediaUrl(body.ownerFaceImageUrl, 1_500_000) || '';
+    const logoUrl = sanitizeSafeMediaUrl(body.logoUrl, 900_000);
+    const bannerUrl = sanitizeSafeMediaUrl(body.bannerUrl, 1_200_000);
+    const bankId =
+      typeof body.bankId === 'string' && VALID_SHOP_BANK_IDS.has(body.bankId)
+        ? (body.bankId as StoredShopApplicationRecord['bankId'])
+        : 'bcel_one';
+    const bankName = sanitizeShortString(body.bankName, 80) || 'BCEL One';
+    const bankAccountName = sanitizeShortString(body.bankAccountName, 120);
+    const bankAccountNumber = sanitizeShortString(body.bankAccountNumber, 64).replace(
+      /[^0-9]/g,
+      ''
+    );
+    const email = sanitizeShortString(body.email, 160).toLowerCase();
+
+    if (!storeName || !ownerFullName || phone.replace(/\D/g, '').length < 6) {
+      res.status(400).json({
+        error: 'ກະລຸນາປ້ອນຊື່ຮ້ານຄ້າ, ຊື່ເຈົ້າຂອງຮ້ານ ແລະ ເບີໂທລະສັບ',
+      });
+      return;
+    }
+
+    if (!persistentDb.shopApplications) {
+      persistentDb.shopApplications = {};
+    }
+
+    const matchedCustomer = Object.values(persistentDb.customers || {}).find(
+      (c) => c && phonesMatch(phone, c.phoneNormalized || c.phone)
+    );
+    const applicantCustomerId =
+      matchedCustomer?.customerId || `PUBLIC-${phone.replace(/\D/g, '').slice(-10)}`;
+
+    const nowTs = Date.now();
+    const nowStr = new Date(nowTs).toLocaleString('lo-LA');
+    const id = `SHOPAPP-${nowTs}-${crypto.randomInt(100, 999)}`;
+
+    const record: StoredShopApplicationRecord = {
+      id,
+      customerId: applicantCustomerId,
+      customerPhone: phone,
+      storeName,
+      shopType,
+      ownerFullName,
+      productCategoryText,
+      phone,
+      logoUrl,
+      bannerUrl,
+      province,
+      district,
+      village,
+      docType,
+      docNumber,
+      docFrontImageUrl,
+      docBackImageUrl,
+      docSelfieImageUrl,
+      ownerFaceImageUrl,
+      bankId,
+      bankName,
+      bankAccountName,
+      bankAccountNumber,
+      email,
+      status: 'pending',
+      rejectedFields: [],
+      adminNote: undefined,
+      createdAt: nowStr,
+      updatedAt: nowStr,
+      createdTimestamp: nowTs,
     };
 
     persistentDb.shopApplications[id] = record;

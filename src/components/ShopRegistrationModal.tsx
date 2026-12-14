@@ -131,6 +131,7 @@ interface ShopRegistrationModalProps {
   onClose: () => void;
   currentCustomer: CustomerProfile | null;
   existingApplication?: ShopApplicationRecord | null;
+  allowPublicSubmission?: boolean;
   onRequireLogin: () => void;
   onSubmitApplication: (
     payload: SubmitShopApplicationPayload
@@ -142,6 +143,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
   onClose,
   currentCustomer,
   existingApplication,
+  allowPublicSubmission = false,
   onRequireLogin,
   onSubmitApplication,
 }) => {
@@ -682,7 +684,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
             </div>
 
             {/* Live Progress Bar & Percentage */}
-            {currentCustomer && (
+            {(currentCustomer || allowPublicSubmission) && (
               <div className="mt-3.5 space-y-2.5">
                 <div className="flex items-center gap-3">
                   <div
@@ -747,7 +749,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
           </div>
 
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
-            {!currentCustomer ? (
+            {!currentCustomer && !allowPublicSubmission ? (
               <div className="p-6 rounded-2xl bg-sky-50 border border-sky-200 text-center space-y-3">
                 <p className="text-sm font-bold text-slate-900">
                   ກະລຸນາເຂົ້າສູ່ລະບົບບັນຊີລູກຄ້າກ່ອນສະໝັກຮ້ານຄ້າ

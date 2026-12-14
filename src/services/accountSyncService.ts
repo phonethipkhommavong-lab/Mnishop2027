@@ -479,6 +479,25 @@ export async function submitShopApplicationOnServer(
   return data.application;
 }
 
+export async function submitPublicShopApplicationOnServer(
+  payload: SubmitShopApplicationPayload
+): Promise<ShopApplicationRecord> {
+  const res = await fetch('/api/public/shop-applications', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseResponse<{
+    ok: boolean;
+    application: ShopApplicationRecord;
+  }>(res);
+  return data.application;
+}
+
 export async function adminUpdateShopApplicationOnServer(
   applicationId: string,
   payload: Partial<ShopApplicationRecord>

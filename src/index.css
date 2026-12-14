@@ -1459,8 +1459,201 @@ html[data-theme="dark"] .ms-logo-box-admin-btn {
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter,
   .animate-route-progress,
-  .animate-moto-ride {
-    animation: none;
+  .animate-moto-ride,
+  .admin-pro-arc,
+  .admin-pro-wave,
+  .admin-pro-rise,
+  .admin-pro-primary-btn::after {
+    animation: none !important;
   }
 }
+
+/* =========================================================================
+   ADMIN PORTAL PRO SIGN-IN ANIMATION (Concentric Orbital Rings + Waves)
+   ========================================================================= */
+@keyframes floo-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes floo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floo-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-sweep {
+  0%,
+  58% {
+    left: -60%;
+  }
+  100% {
+    left: 140%;
+  }
+}
+
+.admin-pro-signin {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  isolation: isolate;
+  --tx: 0px;
+  --ty: 0px;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+.admin-pro-signin.is-light {
+  background: radial-gradient(circle at 50% 38%, #f7fcff 0%, #e6f4ff 52%, #d4ebff 100%);
+  color: #0a2540;
+}
+
+.admin-pro-signin.is-dark {
+  background: radial-gradient(circle at 50% 38%, #0b2242 0%, #07162c 56%, #040d1c 100%);
+  color: #f1f5f9;
+}
+
+.admin-pro-glow {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: min(125vmax, 1180px);
+  height: min(125vmax, 1180px);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(calc(-50% + var(--tx) * 0.6), calc(-50% + var(--ty) * 0.6), 0);
+  transition: opacity 0.45s ease;
+}
+
+.admin-pro-signin.is-light .admin-pro-glow {
+  background: radial-gradient(
+    circle,
+    rgba(2, 238, 255, 0.22) 0%,
+    rgba(127, 160, 255, 0.16) 38%,
+    rgba(75, 100, 191, 0) 70%
+  );
+}
+
+.admin-pro-signin.is-dark .admin-pro-glow {
+  background: radial-gradient(
+    circle,
+    rgba(2, 238, 255, 0.24) 0%,
+    rgba(96, 165, 250, 0.16) 38%,
+    rgba(15, 23, 42, 0) 70%
+  );
+}
+
+.admin-pro-signin.is-hovering .admin-pro-glow {
+  opacity: 1;
+}
+
+.admin-pro-rings {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: max(135vmax, 1280px);
+  height: max(135vmax, 1280px);
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(calc(-50% + var(--tx)), calc(-50% + var(--ty)), 0);
+  will-change: transform;
+}
+
+.admin-pro-base {
+  fill: none;
+  stroke-width: 1.4;
+}
+
+.admin-pro-signin.is-light .admin-pro-base {
+  stroke: rgba(14, 116, 174, 0.11);
+}
+
+.admin-pro-signin.is-dark .admin-pro-base {
+  stroke: rgba(125, 211, 252, 0.11);
+}
+
+.admin-pro-arc {
+  fill: none;
+  stroke: url(#admin-pro-arc-gradient);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transform-origin: 1000px 1000px;
+  animation: floo-orbit var(--duration, 42s) linear infinite;
+  opacity: 0.72;
+  transition: opacity 0.35s ease, stroke-width 0.35s ease;
+}
+
+.admin-pro-signin.is-light .admin-pro-arc {
+  opacity: 0.58;
+}
+
+.admin-pro-signin.is-hovering .admin-pro-arc {
+  opacity: 0.96;
+  stroke-width: 3.2;
+}
+
+.admin-pro-arc.reverse {
+  animation-direction: reverse;
+}
+
+.admin-pro-wave {
+  fill: none;
+  stroke: url(#admin-pro-arc-gradient);
+  stroke-width: 2;
+  transform-origin: 1000px 1000px;
+  animation: floo-wave 7.6s cubic-bezier(0.16, 0.68, 0.32, 1) infinite;
+}
+
+.admin-pro-wave-b {
+  animation-delay: -3.8s;
+}
+
+.admin-pro-rise {
+  animation: floo-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.admin-pro-primary-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-pro-primary-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: floo-sweep 3.4s ease-in-out infinite;
+}
+
 
