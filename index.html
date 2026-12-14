@@ -3,11 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#E5F2FF" />
+    <style id="ms-boot-bg">
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #a5e4ee;
+      }
+    </style>
+    <meta name="theme-color" content="#A5E4EE" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Mini Shop" />
-    <link rel="manifest" href="/manifest.json?v=2027b" />
+    <link rel="manifest" href="/manifest.json?v=2027c" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-ios.png?v=2027c" />
     <link rel="icon" type="image/png" sizes="512x512" href="/assets/clean/minishop_logo_2027.png?v=2027b" />
     <link rel="shortcut icon" type="image/png" href="/icons/icon-192x192.png?v=2027b" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180x180.png?v=2027b" />
@@ -53,7 +62,9 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Lobster&family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
     <style>
       #minishop-preloader {
         position: fixed;
@@ -73,11 +84,11 @@
         user-select: none;
         will-change: transform, opacity;
         transform: translate3d(0, 0, 0);
-        transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
       }
       #minishop-preloader.splash-hide {
         opacity: 0;
-        transform: translate3d(0, -24px, 0) scale(1.03);
+        transform: translate3d(0, -20px, 0) scale(1.025);
         pointer-events: none;
       }
       .ms-magic-swirl {
@@ -88,23 +99,23 @@
         background: conic-gradient(
           from 0deg,
           rgba(255, 255, 255, 0) 0%,
-          rgba(255, 255, 255, 0.55) 22%,
-          rgba(255, 198, 232, 0.28) 50%,
-          rgba(255, 255, 255, 0.55) 78%,
+          rgba(255, 255, 255, 0.58) 22%,
+          rgba(255, 198, 232, 0.3) 50%,
+          rgba(255, 255, 255, 0.58) 78%,
           rgba(255, 255, 255, 0) 100%
         );
         -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 72%);
         mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 72%);
         will-change: transform, opacity;
         backface-visibility: hidden;
-        animation: msSwirlSpin 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: msSwirlSpin 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         pointer-events: none;
       }
       @keyframes msSwirlSpin {
-        0% { transform: translate3d(0, 0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+        0% { transform: translate3d(0, 0, 0) scale(0.55) rotate(0deg); opacity: 0.55; }
         35% { transform: translate3d(0, 0, 0) scale(1.12) rotate(170deg); opacity: 0.95; }
-        80% { transform: translate3d(0, 0, 0) scale(1.04) rotate(315deg); opacity: 0.65; }
-        100% { transform: translate3d(0, 0, 0) scale(1.25) rotate(360deg); opacity: 0; }
+        80% { transform: translate3d(0, 0, 0) scale(1.04) rotate(315deg); opacity: 0.6; }
+        100% { transform: translate3d(0, 0, 0) scale(1.22) rotate(360deg); opacity: 0; }
       }
       .ms-logo-svg-stage {
         position: relative;
@@ -127,17 +138,17 @@
         transform-box: fill-box;
         transform-origin: center center;
         will-change: transform, opacity;
-        animation: msSvgFlySwirlIn 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        animation: msSvgFlySwirlIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         animation-delay: var(--delay);
       }
       @keyframes msSvgFlySwirlIn {
         0% {
           opacity: 0;
-          transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(0.32);
+          transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(0.35);
         }
         72% {
           opacity: 1;
-          transform: translate3d(calc(var(--tx) * -0.03), calc(var(--ty) * -0.03), 0) rotate(calc(var(--rot) * -0.04)) scale(1.06);
+          transform: translate3d(calc(var(--tx) * -0.025), calc(var(--ty) * -0.025), 0) rotate(calc(var(--rot) * -0.03)) scale(1.05);
         }
         100% {
           opacity: 1;
@@ -153,7 +164,7 @@
         opacity: 0;
         pointer-events: none;
         will-change: transform, opacity;
-        animation: msTwinklePop 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        animation: msTwinklePop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         animation-delay: var(--s-delay);
       }
       @keyframes msTwinklePop {
@@ -202,27 +213,27 @@
             <path id="msP_p" fill-rule="evenodd" d="M 277 205 C 279 197, 291 198, 290 206 L 289 210 C 295 202, 304 198, 314 199 C 329 200, 339 212, 337 227 C 335 243, 321 253, 306 253 C 297 253, 290 249, 285 243 L 279 272 C 277 281, 264 279, 266 270 Z M 308 212 C 299 212, 292 218, 291 226 C 290 234, 296 240, 305 240 C 314 240, 321 234, 322 226 C 323 218, 317 212, 308 212 Z" />
           </defs>
 
-          <!-- แถวบน: Mini (pure GPU vector strokes — zero CPU filters) -->
+          <!-- แถวบน: Mini (pure GPU vector strokes — zero CPU filters, zero initial wait) -->
           <g stroke-linejoin="round" stroke-linecap="round">
-            <g class="ms-svg-piece" style="--tx:-150px; --ty:-120px; --rot:-95deg; --delay:0.06s;">
+            <g class="ms-svg-piece" style="--tx:-150px; --ty:-120px; --rot:-95deg; --delay:0s;">
               <use href="#msP_M" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_M" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_M" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_M" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:-55px; --ty:-155px; --rot:80deg; --delay:0.12s;">
+            <g class="ms-svg-piece" style="--tx:-55px; --ty:-155px; --rot:80deg; --delay:0.04s;">
               <use href="#msP_i1" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_i1" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_i1" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_i1" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:55px; --ty:-145px; --rot:-75deg; --delay:0.17s;">
+            <g class="ms-svg-piece" style="--tx:55px; --ty:-145px; --rot:-75deg; --delay:0.08s;">
               <use href="#msP_n" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_n" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_n" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_n" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:135px; --ty:-100px; --rot:90deg; --delay:0.22s;">
+            <g class="ms-svg-piece" style="--tx:135px; --ty:-100px; --rot:90deg; --delay:0.11s;">
               <use href="#msP_i2" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_i2" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_i2" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
@@ -230,25 +241,25 @@
             </g>
 
             <!-- แถวล่าง: Shop -->
-            <g class="ms-svg-piece" style="--tx:-150px; --ty:70px; --rot:95deg; --delay:0.10s;">
+            <g class="ms-svg-piece" style="--tx:-150px; --ty:70px; --rot:95deg; --delay:0.03s;">
               <use href="#msP_S" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_S" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_S" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_S" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:-85px; --ty:140px; --rot:-90deg; --delay:0.15s;">
+            <g class="ms-svg-piece" style="--tx:-85px; --ty:140px; --rot:-90deg; --delay:0.07s;">
               <use href="#msP_h" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_h" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_h" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_h" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:35px; --ty:150px; --rot:85deg; --delay:0.20s;">
+            <g class="ms-svg-piece" style="--tx:35px; --ty:150px; --rot:85deg; --delay:0.10s;">
               <use href="#msP_o" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_o" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_o" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
               <use href="#msP_o" fill="#bfeffc" stroke="#ffffff" stroke-width="5.8" paint-order="stroke fill" />
             </g>
-            <g class="ms-svg-piece" style="--tx:135px; --ty:120px; --rot:-95deg; --delay:0.26s;">
+            <g class="ms-svg-piece" style="--tx:135px; --ty:120px; --rot:-95deg; --delay:0.14s;">
               <use href="#msP_p" transform="translate(0,9)" fill="rgba(10,79,120,0.16)" stroke="rgba(10,79,120,0.16)" stroke-width="11" />
               <use href="#msP_p" transform="translate(0,5.5)" fill="#1176b0" stroke="#1176b0" stroke-width="10.4" />
               <use href="#msP_p" fill="#35a7dc" stroke="#35a7dc" stroke-width="10.4" />
@@ -258,29 +269,29 @@
 
           <!-- ตัวเลข 2027 เอียงมุมขวาบน -->
           <g transform="translate(278, 18) rotate(38)">
-            <g class="ms-svg-piece" style="--tx:120px; --ty:-135px; --rot:95deg; --delay:0.24s;">
+            <g class="ms-svg-piece" style="--tx:120px; --ty:-135px; --rot:95deg; --delay:0.12s;">
               <path d="M 4 14 C 12 3, 29 2, 38 11 C 47 20, 45 34, 34 42 L 19 52 L 44 52 L 44 64 L 2 64 L 2 53 L 24 36 C 30 31, 31 24, 26 19 C 21 15, 14 16, 10 22 Z" transform="translate(0,3)" fill="rgba(30,41,59,0.18)" />
               <path d="M 4 14 C 12 3, 29 2, 38 11 C 47 20, 45 34, 34 42 L 19 52 L 44 52 L 44 64 L 2 64 L 2 53 L 24 36 C 30 31, 31 24, 26 19 C 21 15, 14 16, 10 22 Z" fill="url(#msGrad2027)" />
             </g>
-            <g class="ms-svg-piece" style="--tx:150px; --ty:-75px; --rot:-85deg; --delay:0.30s;">
+            <g class="ms-svg-piece" style="--tx:150px; --ty:-75px; --rot:-85deg; --delay:0.15s;">
               <circle cx="66" cy="39" r="18" fill="rgba(30,41,59,0.18)" />
               <circle cx="66" cy="36" r="18" fill="url(#msGrad2027)" />
             </g>
-            <g class="ms-svg-piece" style="--tx:135px; --ty:35px; --rot:105deg; --delay:0.36s;">
+            <g class="ms-svg-piece" style="--tx:135px; --ty:35px; --rot:105deg; --delay:0.18s;">
               <path d="M 92 14 C 100 3, 117 2, 126 11 C 135 20, 133 34, 122 42 L 107 52 L 132 52 L 132 64 L 90 64 L 90 53 L 112 36 C 118 31, 119 24, 114 19 C 109 15, 102 16, 98 22 Z" transform="translate(0,3)" fill="rgba(30,41,59,0.18)" />
               <path d="M 92 14 C 100 3, 117 2, 126 11 C 135 20, 133 34, 122 42 L 107 52 L 132 52 L 132 64 L 90 64 L 90 53 L 112 36 C 118 31, 119 24, 114 19 C 109 15, 102 16, 98 22 Z" fill="url(#msGrad2027)" />
             </g>
-            <g class="ms-svg-piece" style="--tx:100px; --ty:110px; --rot:-95deg; --delay:0.42s;">
+            <g class="ms-svg-piece" style="--tx:100px; --ty:110px; --rot:-95deg; --delay:0.21s;">
               <path d="M 140 8 L 180 8 L 180 19 L 156 64 L 142 64 L 164 20 L 140 20 Z" transform="translate(0,3)" fill="rgba(30,41,59,0.18)" />
               <path d="M 140 8 L 180 8 L 180 19 L 156 64 L 142 64 L 164 20 L 140 20 Z" fill="url(#msGrad2027)" />
             </g>
           </g>
         </svg>
 
-        <span class="ms-sparkle" style="top: 18px; left: 24px; --s-delay: 1.05s;"></span>
-        <span class="ms-sparkle" style="top: -6px; right: 75px; --s-delay: 1.2s;"></span>
-        <span class="ms-sparkle" style="bottom: 24px; left: 32px; --s-delay: 1.15s;"></span>
-        <span class="ms-sparkle" style="bottom: 28px; right: 22px; --s-delay: 1.3s;"></span>
+        <span class="ms-sparkle" style="top: 18px; left: 24px; --s-delay: 0.72s;"></span>
+        <span class="ms-sparkle" style="top: -6px; right: 75px; --s-delay: 0.84s;"></span>
+        <span class="ms-sparkle" style="bottom: 24px; left: 32px; --s-delay: 0.78s;"></span>
+        <span class="ms-sparkle" style="bottom: 28px; right: 22px; --s-delay: 0.92s;"></span>
       </div>
     </div>
 
@@ -288,24 +299,49 @@
     <script type="module" src="/src/main.tsx"></script>
     <script>
       (function () {
+        // Guarantee non-blocking stylesheets flip to media="all" across all mobile browsers
+        function activateAsyncStyles() {
+          try {
+            var links = document.querySelectorAll('link[rel="stylesheet"][media="print"]');
+            for (var i = 0; i < links.length; i++) {
+              if (links[i].sheet) links[i].media = 'all';
+            }
+          } catch (e) {}
+        }
+        window.addEventListener('load', activateAsyncStyles);
+        setTimeout(activateAsyncStyles, 900);
+
         var splash = document.getElementById('minishop-preloader');
         if (!splash) return;
 
         var removed = false;
+        function clearBootBg() {
+          try {
+            var bootBg = document.getElementById('ms-boot-bg');
+            if (bootBg && bootBg.parentNode) bootBg.remove();
+          } catch (e) {}
+        }
+
         function finishSplash() {
           if (removed) return;
           removed = true;
+          activateAsyncStyles();
+          clearBootBg();
           if (splash && splash.parentNode) splash.remove();
         }
 
-        setTimeout(function () {
-          if (!removed && splash) {
-            splash.classList.add('splash-hide');
-          }
-        }, 2350);
+        function startFadeOut() {
+          if (removed || !splash) return;
+          activateAsyncStyles();
+          clearBootBg();
+          splash.classList.add('splash-hide');
+          setTimeout(finishSplash, 500);
+        }
 
-        setTimeout(finishSplash, 3000);
-        setTimeout(finishSplash, 3600);
+        // Snappy 1.75s showcase + 0.48s smooth fade (~2.2s total)
+        setTimeout(startFadeOut, 1750);
+        setTimeout(finishSplash, 2500);
+        setTimeout(finishSplash, 3200);
       })();
     </script>
     <script>
@@ -333,7 +369,7 @@
               var manifestUrl =
                 window.__MINISHOP_PORTAL__ === 'admin'
                   ? '/manifest-admin.json?v=2027admin1&t=' + Date.now()
-                  : '/manifest.json?v=2027b&t=' + Date.now();
+                  : '/manifest.json?v=2027c&t=' + Date.now();
               manifestLink.setAttribute('href', manifestUrl);
             }
           } catch (e) {}

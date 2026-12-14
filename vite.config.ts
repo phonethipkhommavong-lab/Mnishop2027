@@ -28,6 +28,21 @@ export default defineConfig(() => {
           }
         },
       },
+      // Make Vite-injected main CSS non-render-blocking so the inline SVG splash
+      // paints immediately on Frame 1 without a 1-2s black/blank screen on mobile.
+      {
+        name: 'non-blocking-main-css',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          return html.replace(
+            /<link rel="stylesheet"([^>]*?)href="(\/assets\/[^"]+\.css)"([^>]*?)>/g,
+            (_match, pre, href, post) =>
+              `<link rel="preload" as="style"${pre}href="${href}"${post}>` +
+              `<link rel="stylesheet"${pre}href="${href}"${post} media="print" onload="this.media='all'" data-ms-async-css="1">` +
+              `<noscript><link rel="stylesheet"${pre}href="${href}"${post}></noscript>`
+          );
+        },
+      },
     ],
     resolve: {
       alias: {

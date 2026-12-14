@@ -1,15 +1,36 @@
-const CACHE_NAME = 'minishop-pwa-v12';
+const CACHE_NAME = 'minishop-pwa-v13';
 const ICON_VERSION = '2027b';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
-  `/manifest.json?v=${ICON_VERSION}`,
+  '/manifest.json?v=2027c',
   '/manifest-admin.json?v=2027admin1',
+  '/icons/splash-ios.png?v=2027c',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,
   `/assets/clean/minishop_logo_2027.png?v=${ICON_VERSION}`,
   '/assets/sounds/notification_tritone.mp3',
 ];
+
+function warmAssetsFromHtml(cache, htmlText) {
+  try {
+    const assetMatches = htmlText.match(/\/assets\/[A-Za-z0-9._-]+\.(?:js|css)/g);
+    if (!assetMatches) return;
+    const uniqueUrls = Array.from(new Set(assetMatches)).slice(0, 6);
+    uniqueUrls.forEach((assetUrl) => {
+      cache.match(assetUrl).then((existing) => {
+        if (existing) return;
+        fetch(assetUrl)
+          .then((res) => {
+            if (res && res.ok) cache.put(assetUrl, res);
+          })
+          .catch(() => undefined);
+      });
+    });
+  } catch {
+    // ignore pre-warm errors
+  }
+}
 
 const recentPushTagTimestamps = new Map();
 function canonicalizeSwPushTag(rawTag) {
@@ -32,7 +53,21 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_URLS))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL_URLS).catch(() => undefined);
+        // Pre-warm the fresh root HTML + its hashed JS/CSS chunks during SW install
+        try {
+          const freshRoot = await fetch('/', { cache: 'no-cache' });
+          if (freshRoot && freshRoot.ok) {
+            const htmlClone = freshRoot.clone();
+            await cache.put('/', freshRoot);
+            const htmlText = await htmlClone.text();
+            warmAssetsFromHtml(cache, htmlText);
+          }
+        } catch {
+          // offline install fallback
+        }
+      })
       .catch(() => undefined)
       .then(() => self.skipWaiting())
   );
@@ -63,18 +98,42 @@ self.addEventListener('fetch', (event) => {
   // Never intercept or cache API calls, SSE streams, or media uploads
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for HTML navigations so users always get fresh deployments
+  // Instant Cache-First + Background Revalidate for HTML navigations
+  // Delivers index.html in <5ms so the splash animation plays immediately with ZERO 1-2s black screen,
+  // while silently updating HTML + hashed JS/CSS chunks in the background for automatic updates.
   if (request.mode === 'navigate') {
+    const isOneClickAction =
+      url.searchParams.has('adminAction') || url.searchParams.has('admin_approve');
+    if (isOneClickAction) {
+      event.respondWith(fetch(request).catch(() => caches.match('/')));
+      return;
+    }
+
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('/') || caches.match(request))
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match('/');
+        const networkPromise = fetch('/', { cache: 'no-cache' })
+          .then(async (response) => {
+            if (response && response.ok) {
+              const copyForCache = response.clone();
+              const copyForScan = response.clone();
+              await cache.put('/', copyForCache);
+              copyForScan
+                .text()
+                .then((htmlText) => warmAssetsFromHtml(cache, htmlText))
+                .catch(() => undefined);
+            }
+            return response;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const net = await networkPromise;
+        return net || (await cache.match(request));
+      })
     );
     return;
   }
