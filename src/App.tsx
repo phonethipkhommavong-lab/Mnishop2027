@@ -10000,7 +10000,7 @@ export default function App() {
     const merchantStoreTitle =
       activeShopStore?.name || adminSession.storeName || 'Mini Shop Merchant';
     const merchantHeaderLogo =
-      activeShopStore?.logoUrl || '/assets/clean/logo_shop_portal.png?v=2027shop1';
+      activeShopStore?.logoUrl || '/assets/clean/logo_shop_portal.png?v=2027shop2';
 
     return (
       <div
@@ -10021,27 +10021,29 @@ export default function App() {
           <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             {/* Brand + Store Identity */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-11 h-11 shrink-0 flex items-center justify-center overflow-visible">
+              <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-sky-200/80 shadow-xs flex items-center justify-center p-1">
                 <img
-                  src="/assets/clean/minishop_logo_2027.png?v=2027b"
-                  alt="Mini Shop 2027"
-                  className="w-11 h-11 object-contain drop-shadow-[0_2px_6px_rgba(180,83,9,0.3)]"
-                />
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center p-1 shrink-0">
-                <img
-                  src={merchantHeaderLogo}
-                  alt={merchantStoreTitle}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.dataset.fallbackApplied) {
-                      target.dataset.fallbackApplied = '1';
-                      target.src = '/assets/clean/logo_shop_portal.png?v=2027shop1';
-                    }
-                  }}
+                  src="/assets/clean/logo_shop_portal.png?v=2027shop2"
+                  alt="Mini Shop Merchant"
                   className="w-full h-full object-contain"
                 />
               </div>
+              {activeShopStore?.logoUrl && (
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center p-1 shrink-0">
+                  <img
+                    src={merchantHeaderLogo}
+                    alt={merchantStoreTitle}
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.dataset.fallbackApplied) {
+                        target.dataset.fallbackApplied = '1';
+                        target.src = '/assets/clean/logo_shop_portal.png?v=2027shop2';
+                      }
+                    }}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p

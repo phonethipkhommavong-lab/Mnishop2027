@@ -1409,6 +1409,8 @@ async function sendPushToShopOwnerDevices(params: {
       body: params.body,
       url: params.url || '/shop',
       tag: params.tag,
+      icon: '/icons/shop-icon-192x192.png?v=2027shop2',
+      badge: '/icons/shop-icon-192x192.png?v=2027shop2',
       data: { ...(params.data || {}), targetPortal: 'shop' },
     },
     'shop'

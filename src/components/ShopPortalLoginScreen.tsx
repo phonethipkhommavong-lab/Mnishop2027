@@ -292,42 +292,33 @@ export const ShopPortalLoginScreen: React.FC<ShopPortalLoginScreenProps> = ({
               : 'bg-white/96 border-amber-200/95 shadow-[0_24px_60px_-16px_rgba(180,83,9,0.22)]'
           }`}
         >
-          {/* Header Banner with Uncropped Transparent 2027 Logo + Transparent Merchant Emblem */}
-          <div className="bg-gradient-to-r from-[#78350F] via-[#B45309] to-[#D97706] px-6 py-6 text-white relative">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-16 h-16 shrink-0 flex items-center justify-center overflow-visible">
-                  <img
-                    src="/assets/clean/minishop_logo_2027.png?v=2027b"
-                    alt="Mini Shop 2027"
-                    className="w-16 h-16 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.35)]"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="font-display text-lg sm:text-xl font-extrabold leading-tight">
-                    {copy.title}
-                  </h1>
-                  <p className="text-[11px] sm:text-xs text-amber-50/90 mt-1 leading-relaxed">
-                    {copy.subtitle}
-                  </p>
-                </div>
-              </div>
-              <div className="w-12 h-12 shrink-0 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center p-1.5">
+          {/* Header Banner with Full-Fit Transparent Merchant Logo */}
+          <div className="bg-gradient-to-r from-[#082F49] via-[#0369A1] to-[#0891B2] px-6 py-6 text-white relative">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 shrink-0 rounded-2xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-white/60 shadow-[0_8px_20px_-6px_rgba(2,132,199,0.55)] flex items-center justify-center p-1.5">
                 <img
-                  src="/assets/clean/logo_shop_portal.png?v=2027shop1"
-                  alt="Merchant Portal Emblem"
-                  className="w-full h-full object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                  src="/assets/clean/logo_shop_portal.png?v=2027shop2"
+                  alt="Mini Shop Merchant"
+                  className="w-full h-full object-contain"
                 />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-lg sm:text-xl font-extrabold leading-tight">
+                  {copy.title}
+                </h1>
+                <p className="text-[11px] sm:text-xs text-sky-50/90 mt-1 leading-relaxed">
+                  {copy.subtitle}
+                </p>
               </div>
             </div>
 
             {/* Store Types Supported Strip */}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-amber-50">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-sky-50">
                 <Store className="w-3 h-3" />
                 <span>{copy.generalChip}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-amber-50">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-sky-50">
                 <Gamepad2 className="w-3 h-3" />
                 <span>{copy.gameChip}</span>
               </span>

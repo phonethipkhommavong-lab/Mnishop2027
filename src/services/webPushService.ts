@@ -372,8 +372,15 @@ export async function sendTestPushToCurrentDevice(
     ((window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ === 'admin' ||
       window.location.pathname === '/admin' ||
       window.location.pathname.startsWith('/admin/'));
+  const isShopOrigin =
+    typeof window !== 'undefined' &&
+    ((window as unknown as { __MINISHOP_PORTAL__?: string }).__MINISHOP_PORTAL__ === 'shop' ||
+      window.location.pathname === '/shop' ||
+      window.location.pathname.startsWith('/shop/'));
   const iconUrl = isAdminOrigin
     ? '/icons/admin-icon-192x192.png?v=2027admin5'
+    : isShopOrigin
+    ? '/icons/shop-icon-192x192.png?v=2027shop2'
     : '/icons/icon-192x192.png?v=2027mn2';
   try {
     await reg.showNotification(title, {
@@ -381,7 +388,7 @@ export async function sendTestPushToCurrentDevice(
       icon: iconUrl,
       badge: iconUrl,
       tag: 'minishop-test-push',
-      data: { url: isAdminOrigin ? '/admin' : '/' },
+      data: { url: isAdminOrigin ? '/admin' : isShopOrigin ? '/shop' : '/' },
     });
     return true;
   } catch {
@@ -628,6 +635,8 @@ export async function showLocalDeviceNotification(params: {
       : '/';
   const iconUrl = isAdminOrigin
     ? '/icons/admin-icon-192x192.png?v=2027admin5'
+    : portalHint === 'shop'
+    ? '/icons/shop-icon-192x192.png?v=2027shop2'
     : '/icons/icon-192x192.png?v=2027mn2';
   try {
     const cleanTag = params.tag
