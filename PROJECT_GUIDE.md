@@ -73,6 +73,10 @@
    - รีเฟรชหน้า (`MiniShopPreloader.tsx`): คงแอนิเมชันเมล็ดน้ำสีน้ำเงินหมุนวนแบบเดิมไว้
 10. **ระบบ OTP**:
     - ใช้งานได้ทั้งสมัครสมาชิกใหม่ (`register`) และลืมรหัสผ่าน (`forgot_password`) ผ่าน stateless signed token ใน `server.ts` พร้อมส่ง Web Push + ปุ่มกรอกอัตโนมัติใน `AuthGateModal.tsx`
+11. **ล็อกไม่ให้หน้าเว็บซูมเหมือนแอปแท้ (ทุกพอร์ทัลและทุกแชต — ยกเว้นตอนกดดูรูปสินค้า)**:
+    - คง `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />` และสคริปต์บล็อก `gesturestart`/`gesturechange`/`touchmove` (2 นิ้ว) + `Ctrl/Cmd` zoom ใน `index.html` ไว้เสมอ
+    - คง `touch-action: pan-x pan-y` และกฎ `@media (hover: none) and (pointer: coarse)` ที่บังคับ `input/textarea/select` มี `font-size: max(16px, 1em) !important` ใน `src/index.css` เพื่อป้องกัน iOS Safari ซูมหน้าเว็บอัตโนมัติตอนกดพิมพ์
+    - **ข้อยกเว้นเดียว**: การดู/ซูมรูปภาพสินค้าและหลักฐานใน `ImageLightboxModal.tsx` (`data-allow-image-zoom="true"`) ให้ยังคงซูมเข้า-ออกเฉพาะรูปภาพได้ตามปกติ
 
 ---
 

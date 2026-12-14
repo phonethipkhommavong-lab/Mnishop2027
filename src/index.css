@@ -13,11 +13,16 @@
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
+    touch-action: pan-x pan-y;
+    -ms-touch-action: pan-x pan-y;
+    overscroll-behavior-x: none;
   }
 
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     overflow-anchor: auto;
   }
 
@@ -29,6 +34,20 @@
   [role="button"] {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari / Mobile PWA automatic page zoom when focusing inputs with <16px font */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+    textarea,
+    select {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+
+  /* Dedicated image lightbox viewer retains smooth pinch/drag zoom on the photo only */
+  [data-allow-image-zoom="true"] {
+    touch-action: none !important;
   }
 
   h1, h2, h3, .font-display {

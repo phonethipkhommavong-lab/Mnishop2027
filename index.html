@@ -2,7 +2,7 @@
 <html lang="lo">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <style id="ms-boot-bg">
       html, body {
         margin: 0;
@@ -638,6 +638,79 @@
           } catch (e) {}
         });
       }
+    </script>
+    <script>
+      // Native-app viewport zoom lock across ALL portals (Customer, Admin, Shop, Rider).
+      // Prevents iOS/Android pinch-zoom, trackpad/Ctrl+wheel page zoom, and stuck zoom states,
+      // while preserving smooth photo zoom inside ImageLightboxModal ([data-allow-image-zoom="true"]).
+      (function () {
+        function isInsideImageZoom(target) {
+          try {
+            return Boolean(
+              target &&
+                typeof target.closest === 'function' &&
+                target.closest('[data-allow-image-zoom="true"]')
+            );
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function blockGesture(e) {
+          e.preventDefault();
+        }
+        document.addEventListener('gesturestart', blockGesture, { passive: false });
+        document.addEventListener('gesturechange', blockGesture, { passive: false });
+        document.addEventListener('gestureend', blockGesture, { passive: false });
+
+        document.addEventListener(
+          'touchmove',
+          function (e) {
+            if (e.touches && e.touches.length > 1) {
+              // Prevent browser page zoom; ImageLightboxModal's React onTouchMove still zooms the photo itself
+              e.preventDefault();
+            }
+          },
+          { passive: false }
+        );
+
+        window.addEventListener(
+          'wheel',
+          function (e) {
+            if ((e.ctrlKey || e.metaKey) && !isInsideImageZoom(e.target)) {
+              e.preventDefault();
+            }
+          },
+          { passive: false }
+        );
+
+        window.addEventListener('keydown', function (e) {
+          if (
+            (e.ctrlKey || e.metaKey) &&
+            (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '_' || e.key === '0') &&
+            !isInsideImageZoom(e.target)
+          ) {
+            e.preventDefault();
+          }
+        });
+
+        // Reset any accidental horizontal viewport drift when closing mobile keyboard
+        document.addEventListener('focusout', function (e) {
+          var tag = e.target && e.target.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+            setTimeout(function () {
+              try {
+                if (document.documentElement.scrollLeft !== 0) {
+                  document.documentElement.scrollLeft = 0;
+                }
+                if (document.body.scrollLeft !== 0) {
+                  document.body.scrollLeft = 0;
+                }
+              } catch (err) {}
+            }, 60);
+          }
+        });
+      })();
     </script>
   </body>
 </html>

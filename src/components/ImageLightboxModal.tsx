@@ -276,6 +276,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
   return (
     <div
       data-fullscreen-dialog="true"
+      data-allow-image-zoom="true"
       className="fixed inset-0 z-[140] bg-slate-950/92 backdrop-blur-md flex flex-col select-none touch-none animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
