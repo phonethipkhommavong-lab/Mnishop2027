@@ -23,8 +23,7 @@ export type DrawerSection =
   | 'support'
   | 'language'
   | 'terms'
-  | 'settings'
-  | 'shop_registration';
+  | 'settings';
 
 interface SideMenuDrawerProps {
   open: boolean;
@@ -42,7 +41,6 @@ interface SideMenuDrawerProps {
   wishlistCount?: number;
   isKycVerified?: boolean;
   notificationCount?: number;
-  shopApplicationStatus?: 'pending' | 'rejected' | 'approved' | null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -279,35 +277,6 @@ const Terms3DIcon = () => (
   </svg>
 );
 
-/* 8. Apply for Shop — Sleek monochrome black storefront */
-const Shop3DIcon = () => (
-  <svg viewBox="0 0 32 32" className="w-[23px] h-[23px] drop-shadow-[0_2px_3px_rgba(15,23,42,0.28)]" aria-hidden="true">
-    <defs>
-      <linearGradient id="shopBlack3d" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#334155" />
-        <stop offset="50%" stopColor="#0F172A" />
-        <stop offset="100%" stopColor="#020617" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M6.4 15.6H25.6V25.2C25.6 26.2 24.8 27 23.8 27H8.2C7.2 27 6.4 26.2 6.4 25.2V15.6Z"
-      fill="url(#shopBlack3d)"
-    />
-    <rect x="8.8" y="18.2" width="6.8" height="4.8" rx="1" fill="#FFFFFF" />
-    <rect x="18.4" y="18.2" width="4.8" height="7.6" rx="1" fill="#E2E8F0" />
-    <path
-      d="M4.2 12.6L7.6 7.2C8 6.6 8.6 6.2 9.3 6.2H22.7C23.4 6.2 24 6.6 24.4 7.2L27.8 12.6C27.8 14.5 26.3 15.9 24.5 15.9C23.1 15.9 21.9 15.1 21.4 13.9C20.8 15.1 19.6 15.9 18.2 15.9C17.1 15.9 16.4 15.4 16 14.6C15.6 15.4 14.9 15.9 13.8 15.9C12.4 15.9 11.2 15.1 10.6 13.9C10.1 15.1 8.9 15.9 7.5 15.9C5.7 15.9 4.2 14.5 4.2 12.6Z"
-      fill="url(#shopBlack3d)"
-      stroke="#FFFFFF"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-    <path d="M10.4 8L9.2 12.6" stroke="#FFFFFF" strokeWidth="1.25" strokeLinecap="round" opacity="0.45" />
-    <path d="M16 8V12.6" stroke="#FFFFFF" strokeWidth="1.25" strokeLinecap="round" opacity="0.45" />
-    <path d="M21.6 8L22.8 12.6" stroke="#FFFFFF" strokeWidth="1.25" strokeLinecap="round" opacity="0.45" />
-  </svg>
-);
-
 const DRAWER_I18N: Record<
   AppLanguage,
   {
@@ -316,10 +285,6 @@ const DRAWER_I18N: Record<
     storeCredit: string;
     vouchers: string;
     wishlist: string;
-    shopRegistration: string;
-    statusPending: string;
-    statusRejected: string;
-    statusApproved: string;
     settings: string;
     settingsSubtitle: string;
   }
@@ -330,10 +295,6 @@ const DRAWER_I18N: Record<
     storeCredit: 'ຍອດສະສົມ',
     vouchers: 'ບັດສ່ວນຫຼຸດ',
     wishlist: 'ລາຍການທີ່ມັກ',
-    shopRegistration: 'ສະໝັກຮ້ານຄ້າ',
-    statusPending: 'ລໍຖ້າອະນຸມັດ',
-    statusRejected: 'ແກ້ໄຂ',
-    statusApproved: 'ອະນຸມັດແລ້ວ',
     settings: 'ການຕັ້ງຄ່າ',
     settingsSubtitle: 'ໂໝດໜ້າຈໍ · ພາສາ · ສະຫຼັບບັນຊີ · ອອກຈາກລະບົບ',
   },
@@ -343,10 +304,6 @@ const DRAWER_I18N: Record<
     storeCredit: 'ยอดสะสม',
     vouchers: 'คูปองส่วนลด',
     wishlist: 'รายการที่ชอบ',
-    shopRegistration: 'สมัครเปิดร้านค้า',
-    statusPending: 'รออนุมัติ',
-    statusRejected: 'แก้ไข',
-    statusApproved: 'อนุมัติแล้ว',
     settings: 'การตั้งค่า',
     settingsSubtitle: 'โหมดหน้าจอ · ภาษา · สลับบัญชี · ออกจากระบบ',
   },
@@ -356,10 +313,6 @@ const DRAWER_I18N: Record<
     storeCredit: 'Store Credit',
     vouchers: 'Vouchers',
     wishlist: 'Wishlist',
-    shopRegistration: 'Open a Store',
-    statusPending: 'Pending',
-    statusRejected: 'Edit',
-    statusApproved: 'Approved',
     settings: 'Settings',
     settingsSubtitle: 'Theme · Language · Switch Account · Logout',
   },
@@ -369,10 +322,6 @@ const DRAWER_I18N: Record<
     storeCredit: '店铺余额',
     vouchers: '优惠券',
     wishlist: '心愿单',
-    shopRegistration: '申请开店',
-    statusPending: '待审核',
-    statusRejected: '修改',
-    statusApproved: '已通过',
     settings: '设置',
     settingsSubtitle: '主题 · 语言 · 切换账号 · 退出登录',
   },
@@ -392,7 +341,6 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   wishlistCount = 0,
   isKycVerified = false,
   notificationCount = 0,
-  shopApplicationStatus = null,
 }) => {
   const { formatPrice } = useCurrency();
   const { wishlistCount: ctxWishlistCount } = useWishlist();
@@ -1019,53 +967,6 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all" />
               </span>
             </button>
-
-            {/* 8. Featured Capsule CTA: Shop Registration */}
-            <div className="pt-2 pb-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onSelectSection('shop_registration');
-                }}
-                className="group relative w-full min-h-[60px] px-3.5 py-2.5 rounded-[22px] bg-gradient-to-r from-[#CBE8FF]/85 via-[#E7F4FF]/92 to-[#C5E3FF]/85 hover:from-[#BFE2FF]/95 hover:via-[#EEF7FF] hover:to-[#B8DDFF]/95 active:scale-[0.985] border-[1.5px] border-[#60A5FA]/80 ring-1 ring-white/90 shadow-[0_12px_26px_-8px_rgba(2,132,199,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.98)] flex items-center justify-between gap-2.5 text-left transition-all duration-200 overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-3 top-0.5 h-5 rounded-full bg-gradient-to-b from-white/75 to-transparent"
-                />
-
-                <span className="relative z-10 flex items-center gap-3 min-w-0">
-                  <IconMedallion tone="shop" shape="circle">
-                    <Shop3DIcon />
-                  </IconMedallion>
-                  <span className="text-[14.5px] sm:text-[15px] font-extrabold bg-gradient-to-r from-[#072B52] via-[#0369A1] to-[#0284C7] bg-clip-text text-transparent truncate">
-                    {d.shopRegistration}
-                  </span>
-                </span>
-
-                <span className="relative z-10 flex items-center gap-1.5 shrink-0">
-                  {shopApplicationStatus === 'pending' && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100/95 border border-amber-300 text-amber-900 text-[10px] font-extrabold shadow-2xs whitespace-nowrap">
-                      {d.statusPending}
-                    </span>
-                  )}
-                  {shopApplicationStatus === 'rejected' && (
-                    <span className="px-2 py-0.5 rounded-full bg-gradient-to-b from-rose-400 to-rose-600 text-white text-[10px] font-extrabold shadow-[0_3px_10px_rgba(244,63,94,0.5)] whitespace-nowrap">
-                      {d.statusRejected}
-                    </span>
-                  )}
-                  {shopApplicationStatus === 'approved' && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100/95 border border-emerald-300 text-emerald-800 text-[10px] font-extrabold shadow-2xs whitespace-nowrap">
-                      {d.statusApproved}
-                    </span>
-                  )}
-                  <span className="w-7 h-7 rounded-full bg-white/75 border border-white shadow-[0_3px_10px_-2px_rgba(2,132,199,0.3)] flex items-center justify-center text-[#0284C7] group-hover:translate-x-0.5 transition-transform">
-                    <ChevronRight className="w-4 h-4 stroke-[2.75]" />
-                  </span>
-                </span>
-              </button>
-            </div>
 
             {/* BOTTOM ITEM: Settings */}
             <div className="mt-2 pt-2.5 border-t border-white/80">

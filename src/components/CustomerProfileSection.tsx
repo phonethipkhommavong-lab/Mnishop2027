@@ -34,7 +34,6 @@ import { ShippingLocationSelector } from './ShippingLocationSelector';
 import { PaymentWalletSection } from './PaymentWalletSection';
 import { useCurrency } from '../context/CurrencyContext';
 import {
-  LOGO_ADMIN_PANEL_URL,
   LOGO_STORE_CREDIT_URL,
   LOGO_VOUCHER_URL,
 } from '../data/brandLogos';
@@ -64,7 +63,6 @@ interface CustomerProfileSectionProps {
   onAddBankAccount?: (account: Omit<SavedBankAccount, 'id' | 'createdAt'>) => void;
   onDeleteBankAccount?: (accountId: string) => void;
   isAdminAccount?: boolean;
-  onSwitchToAdminMode?: () => void;
   autoOpenAddressForm?: boolean;
   onConsumedAutoOpenAddressForm?: () => void;
   returnToCheckoutNotice?: boolean;
@@ -128,7 +126,6 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
   onAddBankAccount,
   onDeleteBankAccount,
   isAdminAccount,
-  onSwitchToAdminMode,
   autoOpenAddressForm = false,
   onConsumedAutoOpenAddressForm,
   returnToCheckoutNotice = false,
@@ -552,41 +549,6 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
               )}
             </div>
           </div>
-        )}
-
-        {onSwitchToAdminMode && (
-          <button
-            type="button"
-            onClick={onSwitchToAdminMode}
-            className="btn-3d-blue w-full rounded-3xl p-4 sm:p-5 transition-all hover:-translate-y-0.5 active:scale-[0.99] flex items-center justify-between gap-4 text-left group cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="ms-logo-box-admin-btn w-12 h-12 rounded-2xl overflow-hidden flex items-center justify-center shrink-0 p-1.5">
-                <img
-                  src={LOGO_ADMIN_PANEL_URL}
-                  alt="Admin Panel Logo"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-display text-sm sm:text-base font-extrabold text-white truncate">
-                    ເຂົ້າສູ່ລະບົບຫຼັງບ້ານ (ແອັດມິນ / ເຈົ້າຂອງຮ້ານ)
-                  </p>
-                  {isAdmin && (
-                    <span className="px-2 py-0.5 rounded-md bg-white/20 text-[10px] font-bold font-mono-tabular shrink-0">
-                      [{PRIMARY_ADMIN_MEMBER_ID}]
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-sky-100 mt-0.5 line-clamp-1">
-                  ສຳລັບແອັດມິນ ແລະ ເຈົ້າຂອງຮ້ານ — ຢືນຢັນດ້ວຍເບີໂທ, Admin ID ແລະ ລະຫັດຜ່ານ (ຈື່ສະຖານະ 7 ວັນ)
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-5 h-5 text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-          </button>
         )}
       </div>
 

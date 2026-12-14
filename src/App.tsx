@@ -193,7 +193,6 @@ import { Navbar } from './components/Navbar';
 import { TopSearchBar } from './components/TopSearchBar';
 import { ProductImageScanModal } from './components/ProductImageScanModal';
 import { AuthGateModal } from './components/AuthGateModal';
-import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPortalLoginScreen } from './components/AdminPortalLoginScreen';
 import { ShopPortalLoginScreen } from './components/ShopPortalLoginScreen';
 import { RiderPortalLoginScreen } from './components/RiderPortalLoginScreen';
@@ -236,7 +235,6 @@ import {
 } from './components/GameTopUpBanner';
 import { StoreChatModal } from './components/StoreChatModal';
 import { SideMenuDrawer, DrawerSection } from './components/SideMenuDrawer';
-import { ShopRegistrationModal } from './components/ShopRegistrationModal';
 import { AmbientGlassBackground } from './components/AmbientGlassBackground';
 import { ProductColorFiltersSvg } from './components/ProductColorFiltersSvg';
 import { SplashAdModal } from './components/SplashAdModal';
@@ -717,7 +715,6 @@ export default function App() {
   const [adminSession, setAdminSession] = useState<AdminSessionState>({
     authenticated: false,
   });
-  const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const [pendingAdminApproval, setPendingAdminApproval] = useState<{
     token: string;
     requestId?: string | null;
@@ -1081,7 +1078,6 @@ export default function App() {
       };
     });
   }, [stores, shopApplications]);
-  const [isShopRegistrationOpen, setIsShopRegistrationOpen] = useState(false);
   const knownPendingShopAppIdsRef = useRef<Set<string> | null>(null);
 
   // Orders & Active Payment / Tracking State (Synced from Cloud Firestore — Zero Local Storage)
@@ -5839,8 +5835,7 @@ export default function App() {
       void logoutAdminAccount();
       setAdminSession({ authenticated: false });
       if (!isAdminPortal && !isShopPortal && activeViewRef.current === 'admin') {
-        setActiveView('profile');
-        setShowAdminLoginModal(true);
+        setActiveView('home');
       }
       setToastMessage(
         isShopPortal
@@ -5902,28 +5897,13 @@ export default function App() {
     };
   }, [adminSession, isAdminPortal, isShopPortal, language]);
 
-  // Strict guard: never allow rendering Admin view without valid verified 7-day whitelisted session
+  // Strict guard: Customer storefront never renders embedded Admin view (handled by dedicated Admin/Shop portals)
   useEffect(() => {
     if (isAdminPortal || isShopPortal) return;
-    if (activeView === 'admin' && !isValidWhitelistedAdminSession(adminSession)) {
-      setAdminSession({ authenticated: false });
-      setActiveView('profile');
-      setShowAdminLoginModal(true);
+    if (activeView === 'admin' && currentCustomer) {
+      setActiveView('home');
     }
-  }, [activeView, adminSession, isAdminPortal, isShopPortal]);
-
-  const handleRequestSwitchToAdminMode = useCallback(async () => {
-    const fresh = await fetchAdminSession();
-    if (isValidWhitelistedAdminSession(fresh)) {
-      setAdminSession(fresh);
-      setViewHistory((prev) => [...prev, activeViewRef.current]);
-      setActiveView('admin');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    setAdminSession({ authenticated: false });
-    setShowAdminLoginModal(true);
-  }, []);
+  }, [activeView, currentCustomer, isAdminPortal, isShopPortal]);
 
   const handleAdminLoginSuccess = useCallback(
     (session: AdminSessionState) => {
@@ -5932,7 +5912,6 @@ export default function App() {
         return;
       }
       setAdminSession(session);
-      setShowAdminLoginModal(false);
       if (!isAdminPortal && !isShopPortal) {
         setViewHistory((prev) => [...prev, activeViewRef.current]);
       }
@@ -6103,7 +6082,6 @@ export default function App() {
       summary: { gmailSent: boolean; sheetSaved: boolean; spreadsheetUrl?: string }
     ) => {
       setPendingAdminApproval(null);
-      setShowAdminLoginModal(false);
       setAdminSession(session);
       setActiveView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6129,9 +6107,7 @@ export default function App() {
     Boolean(activeStoreChat) ||
     Boolean(receiptOrderId) ||
     isScanModalOpen ||
-    isShopRegistrationOpen ||
     showAuthGate ||
-    showAdminLoginModal ||
     Boolean(pendingAdminApproval) ||
     showPostLoginTerms ||
     showSplashAd ||
@@ -7424,7 +7400,6 @@ export default function App() {
     setIsCartOpen(false);
     setSelectedProduct(null);
     setIsDrawerOpen(false);
-    setShowAdminLoginModal(false);
     setShowPostLoginTerms(false);
     setShowSplashAd(false);
     setViewHistory([]);
@@ -7768,37 +7743,6 @@ export default function App() {
     });
     showToast('ສົ່ງຄຳຂໍຢືນຢັນຕົວຕົນ (KYC) ຮຽບຮ້ອຍແລ້ວ · ລໍຖ້າແອັດມິນກວດສອບອະນຸມັດ');
   };
-
-  const handleSubmitShopApplication = useCallback(
-    async (
-      payload: SubmitShopApplicationPayload
-    ): Promise<ShopApplicationRecord> => {
-      const created = await submitShopApplicationOnServer(payload);
-      setShopApplications((prev) => {
-        const next = [created, ...prev.filter((a) => a.id !== created.id)];
-        broadcastLiveUpdate({
-          type: 'shop_applications_updated',
-          shopApplications: next,
-        });
-        return next;
-      });
-      void notifyShopApplicationWebhook({
-        applicationId: created.id,
-        storeName: payload.storeName,
-        ownerFullName: payload.ownerFullName,
-        phone: payload.phone,
-        province: payload.province,
-        district: payload.district,
-        village: payload.village,
-        email: payload.email,
-        productCategoryText: payload.productCategoryText,
-        shopType: payload.shopType,
-      });
-      showToast('ສົ່ງຄຳຂໍສະໝັກເປີດຮ້ານຄ້າຮຽບຮ້ອຍແລ້ວ · ລໍຖ້າແອັດມິນກວດສອບ');
-      return created;
-    },
-    [broadcastLiveUpdate, showToast]
-  );
 
   const handleAdminUpdateShopApplication = useCallback(
     async (
@@ -8594,7 +8538,7 @@ export default function App() {
       }
 
       if (target.kind === 'shop_registration') {
-        setIsShopRegistrationOpen(true);
+        navigateTo('notifications');
         return;
       }
 
@@ -10665,10 +10609,6 @@ export default function App() {
         onClose={() => setIsDrawerOpen(false)}
         language={language}
         onSelectSection={(section: DrawerSection) => {
-          if (section === 'shop_registration') {
-            setIsShopRegistrationOpen(true);
-            return;
-          }
           navigateTo(section);
         }}
         onSwitchAccount={handleSwitchAccount}
@@ -10680,11 +10620,6 @@ export default function App() {
         storeCreditBalance={currentCustomer.storeCreditBalance || 0}
         savedVoucherCount={(currentCustomer.savedVoucherCodes || []).length}
         isKycVerified={currentCustomer.kyc?.status === 'verified'}
-        shopApplicationStatus={
-          shopApplications.find(
-            (a) => a.customerId === currentCustomer.customerId
-          )?.status
-        }
         notificationCount={notificationBadgeCount}
       />
 
@@ -11101,7 +11036,6 @@ export default function App() {
                 onDeleteAddress={deleteCustomerAddress}
                 onAddBankAccount={handleAddCustomerBankAccount}
                 onDeleteBankAccount={handleDeleteCustomerBankAccount}
-                onSwitchToAdminMode={handleRequestSwitchToAdminMode}
                 autoOpenAddressForm={autoOpenProfileAddressForm}
                 onConsumedAutoOpenAddressForm={() =>
                   setAutoOpenProfileAddressForm(false)
@@ -11111,215 +11045,6 @@ export default function App() {
             </div>
           );
         })()}
-
-        {activeView === 'admin' && isValidWhitelistedAdminSession(adminSession) && (
-          <div className="w-full pb-12">
-            <div className="w-full bg-gradient-to-r from-[#0C4A6E] via-[#0369A1] to-[#0284C7] text-white border-b border-sky-700/60 shadow-sm">
-              <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="ms-logo-box-admin-btn w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center p-1 shrink-0">
-                    <img
-                      src="/assets/clean/logo_admin_panel.png"
-                      alt="Admin Mode Logo"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold tracking-tight">
-                      {getEffectiveSessionRole(adminSession) === 'shop_owner'
-                        ? `ໂໝດເຈົ້າຂອງຮ້ານ (Shop Owner)${
-                            adminSession.storeName ? ` · ${adminSession.storeName}` : ''
-                          }`
-                        : getEffectiveSessionRole(adminSession) === 'super_admin'
-                        ? language === 'th'
-                          ? 'โหมดแอดมินหลัก (Super Admin)'
-                          : language === 'en'
-                          ? 'Super Admin Mode'
-                          : 'ໂໝດແອັດມິນຫຼັກ (Super Admin)'
-                        : language === 'th'
-                        ? 'โหมดแอดมิน (Admin Mode)'
-                        : language === 'en'
-                        ? 'Admin Mode'
-                        : language === 'zh'
-                        ? '管理员模式 (Admin Mode)'
-                        : 'ໂໝດແອັດມິນ (Admin Mode)'}
-                    </p>
-                    <p className="text-[11px] text-sky-200 font-mono-tabular">
-                      {adminSession.displayName || currentCustomer.fullName || 'Admin'}
-                      {' · '}
-                      ID: {adminSession.adminId || currentCustomer.customerId}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('profile')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0A2540] bg-white/95 hover:bg-white rounded-full shadow-[0_6px_16px_-4px_rgba(7,37,79,0.3)] transition-all hover:-translate-y-0.5 cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 text-[#0284C7]" />
-                    <span>
-                      {language === 'th'
-                        ? 'สลับกลับโหมดลูกค้า'
-                        : language === 'en'
-                        ? 'Back to Customer Mode'
-                        : language === 'zh'
-                        ? '返回客户模式'
-                        : 'ສະຫຼັບກັບໂໝດລູກຄ້າ'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLogoutAdminMode}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white btn-3d-red rounded-full cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>
-                      {language === 'th'
-                        ? 'ออกจากแอดมิน'
-                        : language === 'en'
-                        ? 'Admin Logout'
-                        : language === 'zh'
-                        ? '退出管理'
-                        : 'ອອກຈາກແອັດມິນ'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <AdminBackendSection
-              language={language}
-              adminDisplayName={
-                adminSession.displayName ||
-                currentCustomer.fullName ||
-                adminSession.adminId ||
-                OWNER_ADMIN_ID
-              }
-              adminRole={getEffectiveSessionRole(adminSession)}
-              adminShopType={adminSession.shopType}
-              assignedStoreId={adminSession.storeId}
-              assignedStoreName={adminSession.storeName}
-              stores={stores}
-              onSaveStore={handleSaveStore}
-              onDeleteStore={handleDeleteStore}
-              products={products}
-              onSaveProductEdit={handleSaveProductEdit}
-              onAddProductToStore={handleAddProductToStore}
-              onDeleteProduct={handleDeleteProduct}
-              onAdminDeleteReview={handleAdminDeleteReview}
-              vouchers={vouchers}
-              onSaveVoucher={handleSaveVoucher}
-              onDeleteVoucher={handleDeleteVoucher}
-              gameTopUps={gameTopUps}
-              onSaveGameTopUp={handleSaveGameTopUp}
-              onDeleteGameTopUp={handleDeleteGameTopUp}
-              promoAds={promoAds}
-              onPromoAdsChange={setPromoAds}
-              registeredCustomers={registeredCustomers}
-              onCustomersBulkUpdated={() => {
-                void hydrateAdminFullSnapshot();
-              }}
-              onResetCustomerPassword={handleResetCustomerPassword}
-              onAdminUpdateCustomerKyc={handleAdminUpdateCustomerKyc}
-              onApproveCustomerKyc={handleApproveCustomerKyc}
-              onRejectCustomerKyc={handleRejectCustomerKyc}
-              onAdminCreateCustomer={handleAdminCreateCustomer}
-              onAdminUpdateCustomer={handleAdminUpdateCustomer}
-              onToggleBlockCustomer={handleToggleBlockCustomer}
-              onDeleteCustomer={handleDeleteCustomer}
-              orders={orders}
-              onOpenReceipt={(order) => setReceiptOrderId(order.orderId)}
-              onConfirmBankPaymentReceived={handleConfirmBankPaymentReceived}
-              onRejectBankPayment={handleRejectBankPayment}
-              onUpdateOrderTrackingStatus={handleUpdateOrderTrackingStatus}
-              onAdminUpdateOrderStage={handleAdminUpdateOrderStage}
-              shopApplications={shopApplications}
-              onUpdateShopApplication={handleAdminUpdateShopApplication}
-              onRejectShopApplication={handleAdminRejectShopApplication}
-              onApproveShopApplication={handleAdminApproveShopApplication}
-              onAdminFullShopOwnerCreated={handleAdminFullShopOwnerCreated}
-              onAdminSetOrderOutcome={handleAdminSetOrderOutcome}
-              onMarkOrderOutOfStockRefund={handleMarkOrderOutOfStockRefund}
-              onUploadShippingBill={handleUploadShippingBill}
-              onClearAllOrders={handleClearAllOrders}
-              bankSettings={bankSettings}
-              onSaveBankSettings={handleSaveBankSettings}
-              adminExpenses={adminExpenses}
-              onAddAdminExpense={handleAddAdminExpense}
-              onUpdateAdminExpense={handleUpdateAdminExpense}
-              onDeleteAdminExpense={handleDeleteAdminExpense}
-              onExportFinanceReportToGoogleSheets={
-                handleExportFinanceReportToGoogleSheets
-              }
-              onRequestSyncProductsToSheet={() =>
-                setPendingConfirm({ kind: 'sync-products' })
-              }
-              onPullProductsFromSheet={handlePullProductsFromSheet}
-              googleUser={googleUser}
-              needsGoogleAuth={!googleUser || !getAccessToken()}
-              isLoggingInGoogle={isLoggingInGoogle}
-              onGoogleLogin={handleGoogleLogin}
-              onGoogleLogout={handleGoogleLogout}
-              workspaceConfig={workspaceConfig}
-              onUpdateNotifyEmail={(email) =>
-                setWorkspaceConfig((prev) => ({ ...prev, notifyEmail: email }))
-              }
-              onCreateNewSheet={handleCreateNewSheet}
-              onConnectExistingSheet={handleConnectExistingSheet}
-              isSheetBusy={isSheetBusy}
-              sheetCustomers={sheetCustomers}
-              onRefreshSheetData={handleRefreshSheetData}
-              workspaceFeedback={workspaceFeedback}
-              initialAdminTab={
-                emailDeepLink?.tab as
-                  | 'orders'
-                  | 'stores'
-                  | 'shop_apps'
-                  | 'customers'
-                  | 'payments'
-                  | 'vouchers'
-                  | 'game_topup'
-                  | 'ads'
-                  | 'chats'
-                  | 'admins'
-                  | 'workspace'
-                  | undefined
-              }
-              initialFocusOrderId={emailDeepLink?.orderId}
-              shippingNotifyByOrder={shippingNotifyByOrder}
-            />
-          </div>
-        )}
-
-        {activeView === 'admin' && !isValidWhitelistedAdminSession(adminSession) && (
-          <div className="max-w-md mx-auto my-12 px-4">
-            <div className="glass-panel rounded-3xl p-6 text-center space-y-4">
-              <p className="font-display text-base font-bold text-[#0A2540]">
-                ກະລຸນາຢືນຢັນສິດແອັດມິນອີກຄັ້ງ
-              </p>
-              <div className="flex items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminLoginModal(true)}
-                  className="px-4 py-2.5 rounded-full btn-3d-blue text-xs font-bold"
-                >
-                  ເຂົ້າສູ່ລະບົບແອັດມິນ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('home')}
-                  className="px-4 py-2.5 rounded-full glass-capsule text-xs font-bold text-[#0A2540]"
-                >
-                  ກັບຄືນໜ້າຫຼັກ
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         </SafeSection>
         </div>
       </main>
@@ -11520,19 +11245,6 @@ export default function App() {
         />
       </SafeSection>
 
-      {/* Admin Mode Login / Register Modal (Phone + Password) */}
-      <SafeSection
-        name="AdminLoginModal"
-        variant="inline"
-        resetKey={showAdminLoginModal}
-      >
-        <AdminLoginModal
-          isOpen={showAdminLoginModal}
-          onSuccess={handleAdminLoginSuccess}
-          onClose={() => setShowAdminLoginModal(false)}
-        />
-      </SafeSection>
-
       {/* Owner Email Approval Confirmation Modal (?admin_approve=token&req=requestId) */}
       <SafeSection
         name="AdminEmailApprovalModal"
@@ -11595,30 +11307,6 @@ export default function App() {
             setCatalogCategory('all');
             navigateTo('categories');
           }}
-        />
-      </SafeSection>
-
-      {/* Customer Shop Registration Modal (Live Camera Only KYC + Location + Email Validation + Agreement) */}
-      <SafeSection
-        name="ShopRegistrationModal"
-        variant="inline"
-        resetKey={isShopRegistrationOpen}
-      >
-        <ShopRegistrationModal
-          isOpen={isShopRegistrationOpen}
-          onClose={() => setIsShopRegistrationOpen(false)}
-          currentCustomer={currentCustomer}
-          existingApplication={
-            shopApplications.find(
-              (a) => a.customerId === currentCustomer.customerId
-            ) || null
-          }
-          onRequireLogin={() => {
-            setIsShopRegistrationOpen(false);
-            setAuthGateMode('login');
-            setShowAuthGate(true);
-          }}
-          onSubmitApplication={handleSubmitShopApplication}
         />
       </SafeSection>
 
