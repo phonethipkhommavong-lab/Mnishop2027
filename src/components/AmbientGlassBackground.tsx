@@ -11,12 +11,41 @@ export const AmbientGlassBackground: React.FC = () => (
     aria-hidden="true"
     data-ambient-bg="true"
     className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-gradient-to-br from-[#F4FAFF] via-[#E5F2FF] to-[#CFE4FF]"
+    style={{
+      contain: 'strict',
+      transform: 'translate3d(0, 0, 0)',
+      backfaceVisibility: 'hidden',
+    }}
   >
-    {/* Deep navy atmospheric corner vignette washes (desktop GPU only to keep mobile 60fps) */}
-    <div className="hidden md:block absolute -top-28 -right-28 w-[34rem] h-[34rem] rounded-full bg-gradient-to-br from-[#1D4ED8]/22 via-[#0EA5E9]/18 to-transparent blur-3xl" />
-    <div className="hidden md:block absolute top-[28%] -left-32 w-[30rem] h-[30rem] rounded-full bg-gradient-to-tr from-[#38BDF8]/22 via-[#BAE6FD]/26 to-transparent blur-3xl" />
-    <div className="hidden md:block absolute -bottom-32 right-[12%] w-[38rem] h-[38rem] rounded-full bg-gradient-to-tl from-[#0C4A6E]/20 via-[#0284C7]/14 to-transparent blur-3xl" />
-    <div className="hidden md:block absolute bottom-[18%] left-[38%] w-[24rem] h-[24rem] rounded-full bg-white/60 blur-3xl" />
+    {/* Pure radial-gradient atmospheric corner washes (zero GPU blur passes, locked 60fps on all devices) */}
+    <div
+      className="hidden md:block absolute -top-28 -right-28 w-[38rem] h-[38rem] rounded-full"
+      style={{
+        background:
+          'radial-gradient(circle, rgba(29, 78, 216, 0.16) 0%, rgba(14, 165, 233, 0.11) 42%, rgba(14, 165, 233, 0) 72%)',
+      }}
+    />
+    <div
+      className="hidden md:block absolute top-[26%] -left-32 w-[34rem] h-[34rem] rounded-full"
+      style={{
+        background:
+          'radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(186, 230, 253, 0.18) 44%, rgba(186, 230, 253, 0) 72%)',
+      }}
+    />
+    <div
+      className="hidden md:block absolute -bottom-32 right-[10%] w-[40rem] h-[40rem] rounded-full"
+      style={{
+        background:
+          'radial-gradient(circle, rgba(12, 74, 110, 0.15) 0%, rgba(2, 132, 199, 0.1) 42%, rgba(2, 132, 199, 0) 72%)',
+      }}
+    />
+    <div
+      className="hidden md:block absolute bottom-[16%] left-[36%] w-[28rem] h-[28rem] rounded-full"
+      style={{
+        background:
+          'radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 70%)',
+      }}
+    />
 
     {/* Faint flowing curved ribbons for dimensional depth */}
     <svg

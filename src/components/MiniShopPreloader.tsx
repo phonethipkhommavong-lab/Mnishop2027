@@ -64,9 +64,11 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
     const tHoldEnd = prefersReducedMotion ? 1.0 : 1.75;
     const tExitEnd = prefersReducedMotion ? 1.3 : 2.15;
 
+    let dropletsHidden = false;
+
     if (convergeRippleRef.current) {
       convergeRippleRef.current.style.opacity = '0';
-      convergeRippleRef.current.style.transform = 'scale(1)';
+      convergeRippleRef.current.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
     }
 
     const step = (timestamp: number) => {
@@ -143,8 +145,9 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
 
         if (p > 0.72 && convergeRippleRef.current) {
           const rp = (p - 0.72) / 0.28;
-          convergeRippleRef.current.style.opacity = `${(1 - rp) * 0.75}`;
-          convergeRippleRef.current.style.transform = `scale(${1 + rp * 0.32})`;
+          const rScale = (1 + rp * 0.32).toFixed(3);
+          convergeRippleRef.current.style.opacity = `${((1 - rp) * 0.75).toFixed(3)}`;
+          convergeRippleRef.current.style.transform = `translate3d(0, 0, 0) scale3d(${rScale}, ${rScale}, 1)`;
         }
       } else if (elapsed < tHoldEnd) {
         // PHASE 4A: Hold at Full Size (1.0)
@@ -153,8 +156,9 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
         logoOpacity = 1;
         dropletOpacity = 0;
         if (convergeRippleRef.current) {
-          convergeRippleRef.current.style.opacity = `${Math.max(0, 0.25 * (1 - p * 3))}`;
-          convergeRippleRef.current.style.transform = `scale(${1.32 + p * 0.12})`;
+          const rScale = (1.32 + p * 0.12).toFixed(3);
+          convergeRippleRef.current.style.opacity = `${Math.max(0, 0.25 * (1 - p * 3)).toFixed(3)}`;
+          convergeRippleRef.current.style.transform = `translate3d(0, 0, 0) scale3d(${rScale}, ${rScale}, 1)`;
         }
       } else if (elapsed < tExitEnd) {
         // PHASE 4B: Smooth Fade / Zoom Out
@@ -172,28 +176,37 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
       }
 
       if (logoBadgeRef.current) {
-        logoBadgeRef.current.style.transform = `scale(${logoScale.toFixed(4)})`;
+        const s = logoScale.toFixed(4);
+        logoBadgeRef.current.style.transform = `translate3d(0, 0, 0) scale3d(${s}, ${s}, 1)`;
         logoBadgeRef.current.style.opacity = logoOpacity.toFixed(3);
       }
 
-      for (let i = 0; i < dropletCount; i++) {
-        const groupEl = dropletGroupRefs.current[i];
-        const trailEl = dropletTrailRefs.current[i];
-        if (!groupEl) continue;
+      if (dropletOpacity <= 0) {
+        if (!dropletsHidden) {
+          dropletsHidden = true;
+          for (let i = 0; i < dropletCount; i++) {
+            const groupEl = dropletGroupRefs.current[i];
+            if (groupEl) groupEl.style.opacity = '0';
+          }
+        }
+      } else {
+        dropletsHidden = false;
+        for (let i = 0; i < dropletCount; i++) {
+          const groupEl = dropletGroupRefs.current[i];
+          const trailEl = dropletTrailRefs.current[i];
+          if (!groupEl) continue;
 
-        const baseAngle = (i / dropletCount) * Math.PI * 2;
-        const theta = baseAngle + swirlAngleOffset;
-        const x = Math.cos(theta) * dropletRadius;
-        const y = Math.sin(theta) * dropletRadius;
-        const deg = (theta * 180) / Math.PI + 90 + radialTilt;
+          const baseAngle = (i / dropletCount) * Math.PI * 2;
+          const theta = baseAngle + swirlAngleOffset;
+          const x = Math.cos(theta) * dropletRadius;
+          const y = Math.sin(theta) * dropletRadius;
+          const deg = (theta * 180) / Math.PI + 90 + radialTilt;
 
-        groupEl.setAttribute(
-          'transform',
-          `translate(${x.toFixed(2)}, ${y.toFixed(2)}) rotate(${deg.toFixed(1)}) scale(${dropletScale.toFixed(3)})`
-        );
-        groupEl.setAttribute('opacity', dropletOpacity.toFixed(3));
-        if (trailEl) {
-          trailEl.setAttribute('opacity', trailOpacity.toFixed(3));
+          groupEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${deg.toFixed(1)}deg) scale3d(${dropletScale.toFixed(3)}, ${dropletScale.toFixed(3)}, 1)`;
+          groupEl.style.opacity = dropletOpacity.toFixed(3);
+          if (trailEl) {
+            trailEl.style.opacity = trailOpacity.toFixed(3);
+          }
         }
       }
 
@@ -218,7 +231,11 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
       aria-label="Loading Mini Shop"
       data-water-preloader="true"
       className="fixed inset-0 z-[99999] flex items-center justify-center pointer-events-none select-none"
-      style={{ background: 'transparent' }}
+      style={{
+        background: 'transparent',
+        contain: 'strict',
+        transform: 'translate3d(0, 0, 0)',
+      }}
     >
       <div
         className="relative flex items-center justify-center"
@@ -227,7 +244,10 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
         <svg
           viewBox="-160 -160 320 320"
           className="absolute inset-0 w-full h-full overflow-visible pointer-events-none"
-          style={{ filter: 'drop-shadow(0px 3px 6px rgba(2, 132, 199, 0.38))' }}
+          style={{
+            transform: 'translate3d(0, 0, 0)',
+            backfaceVisibility: 'hidden',
+          }}
         >
           <defs>
             <linearGradient id={seedGradId} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -247,7 +267,12 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
                 ref={(el) => {
                   dropletGroupRefs.current[i] = el;
                 }}
-                opacity="0"
+                style={{
+                  opacity: 0,
+                  willChange: 'transform, opacity',
+                  transformBox: 'fill-box',
+                  transformOrigin: '0px 0px',
+                }}
               >
                 <path
                   ref={(el) => {
@@ -255,7 +280,7 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
                   }}
                   d="M -3.5,4 L 0,26 L 3.5,4 Z"
                   fill={`url(#${trailGradId})`}
-                  opacity="0"
+                  style={{ opacity: 0 }}
                 />
                 <path
                   d="M 0,-11 C 5.5,-3 7.5,2.5 7.5,6.5 C 7.5,11 4.2,14 0,14 C -4.2,14 -7.5,11 -7.5,6.5 C -7.5,2.5 -5.5,-3 0,-11 Z"
@@ -283,6 +308,8 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
             height: `${logoSize}px`,
             border: '2px solid rgba(56, 189, 248, 0.72)',
             opacity: 0,
+            willChange: 'transform, opacity',
+            backfaceVisibility: 'hidden',
           }}
         />
 
@@ -292,18 +319,27 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
           style={{
             width: `${logoSize}px`,
             height: `${logoSize}px`,
-            filter:
-              'drop-shadow(0 12px 24px rgba(14, 138, 184, 0.32)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.14))',
-            transform: 'scale(0)',
+            transform: 'translate3d(0, 0, 0) scale3d(0, 0, 1)',
             opacity: 0,
             willChange: 'transform, opacity',
+            backfaceVisibility: 'hidden',
           }}
         >
+          {/* Soft zero-CPU radial glow halo behind logo instead of per-frame filter:drop-shadow */}
+          <div
+            aria-hidden="true"
+            className="absolute -inset-3 rounded-full pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(14, 138, 184, 0.08) 52%, rgba(14, 138, 184, 0) 74%)',
+            }}
+          />
           <img
             src={logoSrc || STORE_LOGO_URL}
             alt={logoSrc ? 'AD Mshop Admin' : 'Mini Shop'}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-contain block"
+            decoding="async"
+            className="relative z-10 w-full h-full object-contain block"
           />
         </div>
       </div>

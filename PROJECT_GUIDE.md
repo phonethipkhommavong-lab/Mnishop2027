@@ -82,6 +82,10 @@
     - คง `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />` และสคริปต์บล็อก `gesturestart`/`gesturechange`/`touchmove` (2 นิ้ว) + `Ctrl/Cmd` zoom ใน `index.html` ไว้เสมอ
     - คง `touch-action: pan-x pan-y` และกฎ `@media (hover: none) and (pointer: coarse)` ที่บังคับ `input/textarea/select` มี `font-size: max(16px, 1em) !important` ใน `src/index.css` เพื่อป้องกัน iOS Safari ซูมหน้าเว็บอัตโนมัติตอนกดพิมพ์
     - **ข้อยกเว้นเดียว**: การดู/ซูมรูปภาพสินค้าและหลักฐานใน `ImageLightboxModal.tsx` (`data-allow-image-zoom="true"`) ให้ยังคงซูมเข้า-ออกเฉพาะรูปภาพได้ตามปกติ
+12. **กฎแอนิเมชันลื่นไหล 60fps GPU-Only (ทุกเว็บไซต์ทั้ง 4 พอร์ทัลและทุกแชต)**:
+    - ทุกแอนิเมชันที่เพิ่มหรือผู้ใช้ส่ง/อัปโหลดเข้ามา **ต้องแอนิเมตเฉพาะ `transform` (`translate3d` / `scale3d` / `rotate`) และ `opacity` เท่านั้น** — ห้ามแอนิเมต `width`, `height`, `top`, `left`, `margin`, `padding`, `box-shadow`, หรือ `filter: blur()` / `filter: drop-shadow()` ระหว่างกำลังเคลื่อนไหว
+    - ห้ามใส่ `filter: drop-shadow(...)` บน `<svg>` หรือรูปภาพที่กำลังหมุน/ขยาย (ให้ใช้ `radial-gradient` แทน) และใช้ `radial-gradient` แทน `blur-3xl` ขนาดใหญ่ในพื้นหลัง
+    - ใช้ `backface-visibility: hidden`, `contain: strict/layout`, idle-sleeping `requestAnimationFrame` (หยุดอัตโนมัติเมื่อจบและหยุดเมื่อแท็บถูกซ่อนผ่าน `html.ms-tab-hidden`) และคงกฎปิด `backdrop-blur-*` หนักบนมือถือใน `src/index.css` เพื่อให้ลื่นไหล 60fps ตลอดเวลาทั้งมือถือและคอมพิวเตอร์
 
 ---
 

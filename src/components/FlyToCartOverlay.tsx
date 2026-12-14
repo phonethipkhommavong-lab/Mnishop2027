@@ -17,8 +17,9 @@ const FlyingParticle: React.FC<{ item: FlyingCartItem }> = ({ item }) => {
   const [phase, setPhase] = useState<'start' | 'mid' | 'end'>('start');
 
   useEffect(() => {
+    let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
         setPhase('mid');
       });
     });
@@ -27,6 +28,7 @@ const FlyingParticle: React.FC<{ item: FlyingCartItem }> = ({ item }) => {
     }, 380);
     return () => {
       window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
       window.clearTimeout(timer);
     };
   }, []);
@@ -39,10 +41,10 @@ const FlyingParticle: React.FC<{ item: FlyingCartItem }> = ({ item }) => {
 
   const transform =
     phase === 'start'
-      ? 'translate3d(0, 0, 0) scale(1.06)'
+      ? 'translate3d(0, 0, 0) scale3d(1.06, 1.06, 1)'
       : phase === 'mid'
-      ? `translate3d(${midX}px, ${midY}px, 0) scale(0.86) rotate(-8deg)`
-      : `translate3d(${dx}px, ${dy}px, 0) scale(0.32) rotate(6deg)`;
+      ? `translate3d(${midX}px, ${midY}px, 0) scale3d(0.86, 0.86, 1) rotate(-8deg)`
+      : `translate3d(${dx}px, ${dy}px, 0) scale3d(0.32, 0.32, 1) rotate(6deg)`;
 
   const opacity = phase === 'end' ? 0.25 : 1;
   const transition =
@@ -58,8 +60,11 @@ const FlyingParticle: React.FC<{ item: FlyingCartItem }> = ({ item }) => {
         transform,
         opacity,
         transition,
+        willChange: 'transform, opacity',
+        backfaceVisibility: 'hidden',
+        contain: 'layout style',
       }}
-      className="fixed z-[80] pointer-events-none w-14 h-14 rounded-2xl bg-white border-2 border-sky-500 shadow-2xl shadow-sky-400/30 p-1 flex items-center justify-center"
+      className="fixed z-[80] pointer-events-none w-14 h-14 rounded-2xl bg-white border-2 border-sky-500 shadow-lg shadow-sky-400/25 p-1 flex items-center justify-center"
     >
       {item.image?.trim() ? (
         <img

@@ -214,21 +214,22 @@
         object-fit: contain;
         display: block;
         will-change: transform, opacity;
-        filter: drop-shadow(0 12px 24px rgba(14, 90, 120, 0.2));
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
         animation: msLogoPopIn 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
       @keyframes msLogoPopIn {
         0% {
           opacity: 0;
-          transform: translate3d(0, 18px, 0) scale(0.62) rotate(-6deg);
+          transform: translate3d(0, 18px, 0) scale3d(0.62, 0.62, 1) rotate(-6deg);
         }
         68% {
           opacity: 1;
-          transform: translate3d(0, -4px, 0) scale(1.04) rotate(1deg);
+          transform: translate3d(0, -4px, 0) scale3d(1.04, 1.04, 1) rotate(1deg);
         }
         100% {
           opacity: 1;
-          transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+          transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
         }
       }
       .ms-sparkle {
@@ -240,13 +241,14 @@
         opacity: 0;
         pointer-events: none;
         will-change: transform, opacity;
+        backface-visibility: hidden;
         animation: msTwinklePop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         animation-delay: var(--s-delay);
       }
       @keyframes msTwinklePop {
-        0% { transform: translate3d(0, 0, 0) scale(0) rotate(0deg); opacity: 0; }
-        50% { transform: translate3d(0, 0, 0) scale(1.3) rotate(45deg); opacity: 1; }
-        100% { transform: translate3d(0, 0, 0) scale(0) rotate(90deg); opacity: 0; }
+        0% { transform: translate3d(0, 0, 0) scale3d(0, 0, 1) rotate(0deg); opacity: 0; }
+        50% { transform: translate3d(0, 0, 0) scale3d(1.3, 1.3, 1) rotate(45deg); opacity: 1; }
+        100% { transform: translate3d(0, 0, 0) scale3d(0, 0, 1) rotate(90deg); opacity: 0; }
       }
       /* Dedicated New Orbital-Gear Admin 3s Splash Animation (Admin Portal ONLY) */
       html.ms-admin-booting,
@@ -268,7 +270,8 @@
         background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(186, 230, 253, 0.32) 45%, rgba(255, 255, 255, 0) 72%);
         pointer-events: none;
         will-change: transform, opacity;
-        transform: translate3d(0, 0, 0) scale(0.75);
+        backface-visibility: hidden;
+        transform: translate3d(0, 0, 0) scale3d(0.75, 0.75, 1);
         opacity: 0.35;
       }
       .ad-ambient-glow.is-playing {
@@ -283,6 +286,7 @@
         justify-content: center;
         z-index: 2;
         will-change: transform;
+        backface-visibility: hidden;
         transform: translate3d(0, 0, 0);
       }
       .ad-logo-stage.is-floating {
@@ -293,6 +297,7 @@
         border-radius: 50%;
         pointer-events: none;
         will-change: transform, opacity;
+        backface-visibility: hidden;
         opacity: 0;
       }
       .ad-orbit-ring-outer {
@@ -321,6 +326,7 @@
         pointer-events: none;
         opacity: 0;
         will-change: transform, opacity;
+        backface-visibility: hidden;
       }
       .ad-pulse-wave.is-playing {
         animation: adWaveExpand 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
@@ -333,9 +339,10 @@
         object-fit: contain;
         display: block;
         opacity: 0;
-        transform: translate3d(0, 18px, 0) scale(0.58) rotate(-14deg);
+        transform: translate3d(0, 18px, 0) scale3d(0.58, 0.58, 1) rotate(-14deg);
         will-change: transform, opacity;
-        filter: drop-shadow(0 14px 24px rgba(12, 74, 110, 0.24));
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
       }
       .ad-logo-img.animate-in {
         animation: adLogoReveal 0.92s cubic-bezier(0.22, 1.18, 0.36, 1) forwards;
@@ -350,6 +357,7 @@
         pointer-events: none;
         z-index: 3;
         will-change: transform, opacity;
+        backface-visibility: hidden;
       }
       .ad-sparkle-1 {
         top: 2%;
@@ -543,13 +551,20 @@
           var adSparkle2 = document.getElementById('adSparkle2');
           var adSparkle3 = document.getElementById('adSparkle3');
 
-          // Start immediately on first frame — zero black/dark pause
-          void splash.offsetWidth;
-          if (adGlow) adGlow.classList.add('is-playing');
-          if (adOrbitOuter) adOrbitOuter.classList.add('is-playing');
-          if (adOrbitInner) adOrbitInner.classList.add('is-playing');
-          if (adPulseWave) adPulseWave.classList.add('is-playing');
-          if (adLogoImg) adLogoImg.classList.add('animate-in');
+          // Start cleanly on first compositor frame without forced synchronous layout reflow
+          var startAdminAnim = function () {
+            if (removed) return;
+            if (adGlow) adGlow.classList.add('is-playing');
+            if (adOrbitOuter) adOrbitOuter.classList.add('is-playing');
+            if (adOrbitInner) adOrbitInner.classList.add('is-playing');
+            if (adPulseWave) adPulseWave.classList.add('is-playing');
+            if (adLogoImg) adLogoImg.classList.add('animate-in');
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(startAdminAnim);
+          } else {
+            startAdminAnim();
+          }
 
           setTimeout(function () {
             if (removed) return;
@@ -579,6 +594,10 @@
         setTimeout(finishSplash, 2500);
         setTimeout(finishSplash, 3200);
       })();
+      // Pause infinite decorative animations when tab/app is hidden to save GPU and resume smoothly at 60fps
+      document.addEventListener('visibilitychange', function () {
+        document.documentElement.classList.toggle('ms-tab-hidden', document.hidden);
+      });
     </script>
     <script>
       if ('serviceWorker' in navigator) {
