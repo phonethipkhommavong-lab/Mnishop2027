@@ -1140,8 +1140,8 @@ async function sendWebPushNotification(
       body: payload.body,
       url: payload.url || '/',
       tag: payload.tag || `minishop-${Date.now()}`,
-      icon: payload.icon || '/icons/icon-192x192.png?v=2027b',
-      badge: payload.badge || '/icons/icon-192x192.png?v=2027b',
+      icon: payload.icon || '/icons/icon-192x192.png?v=2027mn1',
+      badge: payload.badge || '/icons/icon-192x192.png?v=2027mn1',
       data: payload.data || {},
     });
     const encryptedBody = encryptWebPushPayload(subscription, jsonPayload);

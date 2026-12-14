@@ -1,14 +1,14 @@
-const CACHE_NAME = 'minishop-pwa-v19';
-const ICON_VERSION = '2027b';
+const CACHE_NAME = 'minishop-pwa-v20';
+const ICON_VERSION = '2027mn1';
 const ADMIN_ICON_VERSION = '2027admin4';
 const DEFAULT_PUSH_ICON = `/icons/icon-192x192.png?v=${ICON_VERSION}`;
 const APP_SHELL_URLS = [
   '/',
-  '/manifest.json?v=2027c',
+  `/manifest.json?v=${ICON_VERSION}`,
   `/manifest-admin.json?v=${ADMIN_ICON_VERSION}`,
   '/manifest-shop.json?v=2027shop1',
   '/manifest-rider.json?v=2027rider1',
-  '/icons/splash-ios.png?v=2027c',
+  `/icons/splash-ios.png?v=${ICON_VERSION}`,
   '/icons/admin-splash-ios.png?v=2027admin3',
   `/icons/icon-192x192.png?v=${ICON_VERSION}`,
   `/icons/icon-512x512.png?v=${ICON_VERSION}`,

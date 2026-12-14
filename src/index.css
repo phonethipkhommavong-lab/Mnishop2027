@@ -474,6 +474,11 @@ html[data-theme="dark"] #navbar-cart-button img {
   mix-blend-mode: screen !important;
 }
 
+/* Customer MNSHOP Transparent Logo: luminous teal/ice contrast boost on dark backgrounds */
+html[data-theme="dark"] img[src*="minishop_logo_2027.png"] {
+  filter: brightness(1.55) contrast(1.08) saturate(1.15) drop-shadow(0 0 8px rgba(125, 211, 252, 0.45)) !important;
+}
+
 /* Side Navigation Drawer */
 html[data-theme="dark"] aside[data-side-drawer="true"] {
   background: linear-gradient(160deg, #0b1527 0%, #111e36 100%) !important;
