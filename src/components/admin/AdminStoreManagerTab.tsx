@@ -87,6 +87,9 @@ interface AdminStoreManagerTabProps {
   onSaveStore: (store: StoreProfile) => void;
   onDeleteStore?: (storeId: string) => void;
   onRecoverMissingStores?: () => number;
+  isCloudFirestoreConnected?: boolean;
+  isConnectingCloudFirestore?: boolean;
+  onConnectCloudFirestore?: () => Promise<void> | void;
   onSaveProductEdit: (product: Product) => void;
   onAddProductToStore: (product: Product) => void;
   onDeleteProduct?: (productId: string) => void;
@@ -1043,6 +1046,9 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
   onSaveStore,
   onDeleteStore,
   onRecoverMissingStores,
+  isCloudFirestoreConnected = false,
+  isConnectingCloudFirestore = false,
+  onConnectCloudFirestore,
   onSaveProductEdit,
   onAddProductToStore,
   onDeleteProduct,
@@ -2137,6 +2143,43 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
               >
                 <Gamepad2 className="w-3.5 h-3.5" />
                 <span>ເພີ່ມຮ້ານເຕີມເກມ</span>
+              </button>
+            </div>
+          )}
+          {!isCloudFirestoreConnected && onConnectCloudFirestore && (
+            <div className="p-3 rounded-xl bg-gradient-to-br from-sky-50 via-blue-50 to-indigo-50 border border-sky-300 space-y-2 shadow-xs">
+              <p className="text-xs font-extrabold text-sky-950 leading-snug">
+                {language === 'th'
+                  ? 'เชื่อมต่อ Cloud เพื่อดึงร้านค้าและสินค้าของคุณทั้งหมด'
+                  : language === 'en'
+                  ? 'Connect Cloud Firestore to load all your stores & products'
+                  : 'ເຊື່ອມຕໍ່ Cloud ເພື່ອດຶງຮ້ານຄ້າ ແລະ ສິນຄ້າຂອງທ່ານທັງໝົດ'}
+              </p>
+              <p className="text-[11px] text-sky-800/90 leading-relaxed">
+                {language === 'th'
+                  ? 'พอร์ทัลแยกโดเมนนี้ยังไม่ได้เชื่อมฐานข้อมูล Cloud — กดเชื่อมต่อด้วย Google ครั้งเดียว ร้านค้า สินค้า และออเดอร์ทั้งหมดจะซิงก์ขึ้นมาทันทีแบบ Real-time'
+                  : language === 'en'
+                  ? 'This portal subdomain is not yet linked to Cloud Firestore. Sign in once with Google to sync all stores, products, and orders in real time.'
+                  : 'ພໍທັລແຍກໂດເມນນີ້ຍັງບໍ່ໄດ້ເຊື່ອມຖານຂໍ້ມູນ Cloud — ກົດເຊື່ອມຕໍ່ດ້ວຍ Google ຄັ້ງດຽວ ຮ້ານຄ້າ, ສິນຄ້າ ແລະ ອໍເດີ້ທັງໝົດຈະຊິ້ງຂຶ້ນມາທັນທີ'}
+              </p>
+              <button
+                type="button"
+                disabled={isConnectingCloudFirestore}
+                onClick={() => void onConnectCloudFirestore()}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+              >
+                <Store className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isConnectingCloudFirestore
+                    ? language === 'th'
+                      ? 'กำลังเชื่อมต่อ Cloud...'
+                      : 'ກຳລັງເຊື່ອມຕໍ່ Cloud...'
+                    : language === 'th'
+                    ? 'เชื่อมต่อ Google Cloud ดึงร้านค้า & สินค้าทันที'
+                    : language === 'en'
+                    ? 'Connect Google Cloud & Load Stores'
+                    : 'ເຊື່ອມຕໍ່ Google Cloud ດຶງຮ້ານຄ້າ & ສິນຄ້າທັນທີ'}
+                </span>
               </button>
             </div>
           )}

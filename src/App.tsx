@@ -1216,6 +1216,11 @@ export default function App() {
   const serverSessionCheckedRef = useRef<boolean>(false);
   const isPushingLocalSyncRef = useRef<boolean>(false);
   const [isLoggingInGoogle, setIsLoggingInGoogle] = useState(false);
+  const [isConnectingCloudFirestore, setIsConnectingCloudFirestore] = useState(false);
+  const lastCloudBridgeDigestRef = useRef<{ stores: string; products: string }>({
+    stores: '',
+    products: '',
+  });
   const [isSheetBusy, setIsSheetBusy] = useState(false);
   const [workspaceFeedback, setWorkspaceFeedback] = useState<{
     type: 'success' | 'error';
@@ -3139,10 +3144,47 @@ export default function App() {
             onStores: (cloudStores) => {
               const merged = applyRemoteStores(cloudStores);
               setStores(merged);
+              if (isUserAdmin && cloudStores.length > 0) {
+                const digest = `s:${cloudStores.map((s) => `${s.id}:${s.name}`).sort().join('|')}`;
+                if (lastCloudBridgeDigestRef.current.stores !== digest) {
+                  lastCloudBridgeDigestRef.current.stores = digest;
+                  void getFirebaseCustomerIdToken(user).then((idToken) => {
+                    if (!idToken) return;
+                    void fetch('/api/cloud/bridge-storefront', {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                      },
+                      body: JSON.stringify({ idToken, stores: merged }),
+                    }).catch(() => {});
+                  });
+                }
+              }
             },
             onProducts: (cloudProducts) => {
               if (cloudProducts.length > 0) {
-                setProducts(mergeCatalogWithDefaults(cloudProducts));
+                const mergedProducts = mergeCatalogWithDefaults(cloudProducts);
+                setProducts(mergedProducts);
+                if (isUserAdmin) {
+                  const digest = `p:${mergedProducts.map((p) => `${p.id}:${p.storeId || ''}:${p.price}`).sort().join('|')}`;
+                  if (lastCloudBridgeDigestRef.current.products !== digest) {
+                    lastCloudBridgeDigestRef.current.products = digest;
+                    void getFirebaseCustomerIdToken(user).then((idToken) => {
+                      if (!idToken) return;
+                      void fetch('/api/cloud/bridge-storefront', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify({ idToken, products: mergedProducts }),
+                      }).catch(() => {});
+                    });
+                  }
+                }
               }
             },
             onBankSettings: (cloudBank) => {
@@ -4724,6 +4766,28 @@ export default function App() {
       });
     }
   }, [adminSession, gameTopUps, orders, products, promoAds, shopApplications]);
+
+  const handleConnectCloudFirestore = useCallback(async () => {
+    setIsConnectingCloudFirestore(true);
+    try {
+      const signedInUser = await googleCustomerSignIn();
+      showToast(
+        language === 'th'
+          ? `เชื่อมต่อ Cloud Firestore สำเร็จ (${signedInUser.email || signedInUser.displayName || 'Google'}) — กำลังดึงร้านค้าและสินค้า...`
+          : language === 'en'
+          ? `Connected to Cloud Firestore (${signedInUser.email || 'Google'}) — syncing stores & products...`
+          : `ເຊື່ອມຕໍ່ Cloud Firestore ສຳເລັດ (${signedInUser.email || signedInUser.displayName || 'Google'}) — ກຳລັງດຶງຮ້ານຄ້າ ແລະ ສິນຄ້າ...`
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'ບໍ່ສາມາດເຊື່ອມຕໍ່ Cloud Firestore ໄດ້ ກະລຸນາລອງໃໝ່'
+      );
+    } finally {
+      setIsConnectingCloudFirestore(false);
+    }
+  }, [language, showToast]);
 
   const handleSaveVoucher = useCallback(
     (voucher: DiscountVoucher) => {
@@ -9625,6 +9689,9 @@ export default function App() {
               onSaveStore={handleSaveStore}
               onDeleteStore={handleDeleteStore}
               onRecoverMissingStores={handleRecoverMissingStores}
+              isCloudFirestoreConnected={Boolean(firebaseUser)}
+              isConnectingCloudFirestore={isConnectingCloudFirestore}
+              onConnectCloudFirestore={handleConnectCloudFirestore}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}
@@ -10081,6 +10148,9 @@ export default function App() {
               stores={stores}
               onSaveStore={handleSaveStore}
               onRecoverMissingStores={handleRecoverMissingStores}
+              isCloudFirestoreConnected={Boolean(firebaseUser)}
+              isConnectingCloudFirestore={isConnectingCloudFirestore}
+              onConnectCloudFirestore={handleConnectCloudFirestore}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}
@@ -10519,6 +10589,9 @@ export default function App() {
               onSaveStore={handleSaveStore}
               onDeleteStore={handleDeleteStore}
               onRecoverMissingStores={handleRecoverMissingStores}
+              isCloudFirestoreConnected={Boolean(firebaseUser)}
+              isConnectingCloudFirestore={isConnectingCloudFirestore}
+              onConnectCloudFirestore={handleConnectCloudFirestore}
               products={products}
               onSaveProductEdit={handleSaveProductEdit}
               onAddProductToStore={handleAddProductToStore}

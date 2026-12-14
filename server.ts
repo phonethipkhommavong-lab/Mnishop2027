@@ -3019,6 +3019,107 @@ export function createApiApp(): express.Express {
     });
   });
 
+  // Verified Firebase Root Admin -> Server storefront bridge (syncs Cloud Firestore stores/products to cross-subdomain portals)
+  app.post('/api/cloud/bridge-storefront', async (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      idToken?: unknown;
+      stores?: unknown[];
+      products?: unknown[];
+    };
+    const rawIdToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
+    if (!rawIdToken) {
+      res.status(401).json({ error: 'ຕ້ອງການ Firebase ID Token' });
+      return;
+    }
+    let verifiedAdmin = await verifyOwnerFirebaseIdToken(rawIdToken);
+    if (!verifiedAdmin) {
+      const custVerified = await verifyFirebaseCustomerIdToken(rawIdToken);
+      if (custVerified && custVerified.email === 'p.02097315462@member.minishop.app') {
+        verifiedAdmin = { uid: custVerified.uid, email: custVerified.email };
+      }
+    }
+    if (!verifiedAdmin) {
+      res.status(403).json({ error: 'ບໍ່ມີສິດຊິ້ງຂໍ້ມູນ Cloud Storefront' });
+      return;
+    }
+
+    let changed = false;
+    if (Array.isArray(body.stores) && body.stores.length > 0) {
+      const existingStores = Array.isArray(persistentDb.shared.stores)
+        ? (persistentDb.shared.stores as Array<Record<string, unknown>>)
+        : [];
+      const byId = new Map<string, Record<string, unknown>>();
+      existingStores.forEach((s) => {
+        if (s && typeof s.id === 'string' && s.id.trim()) {
+          byId.set(s.id.trim(), s);
+        }
+      });
+      (body.stores as Array<Record<string, unknown>>).forEach((incoming) => {
+        if (!incoming || typeof incoming.id !== 'string' || !incoming.id.trim()) return;
+        const id = incoming.id.trim();
+        if (isServerSampleStoreId(id)) return;
+        const prev = byId.get(id);
+        byId.set(
+          id,
+          prev
+            ? {
+                ...prev,
+                ...incoming,
+                logoUrl: incoming.logoUrl || prev.logoUrl,
+                bannerUrl: incoming.bannerUrl || prev.bannerUrl,
+                shopType: incoming.shopType || prev.shopType,
+                shopCode: incoming.shopCode || prev.shopCode,
+                ownerEmail: incoming.ownerEmail || prev.ownerEmail,
+                isCustom: incoming.isCustom ?? prev.isCustom ?? true,
+              }
+            : { ...incoming, isCustom: incoming.isCustom ?? true }
+        );
+        changed = true;
+      });
+      persistentDb.shared.stores = Array.from(byId.values()).slice(0, 200);
+    }
+
+    if (Array.isArray(body.products) && body.products.length > 0) {
+      const existingProducts = Array.isArray(persistentDb.shared.products)
+        ? (persistentDb.shared.products as Array<Record<string, unknown>>)
+        : [];
+      const prodById = new Map<string, Record<string, unknown>>();
+      existingProducts.forEach((p) => {
+        if (p && typeof p.id === 'string' && p.id.trim()) {
+          prodById.set(p.id.trim(), p);
+        }
+      });
+      (body.products as Array<Record<string, unknown>>).forEach((incoming) => {
+        if (!incoming || typeof incoming.id !== 'string' || !incoming.id.trim()) return;
+        const id = incoming.id.trim();
+        const prev = prodById.get(id);
+        prodById.set(id, prev ? { ...prev, ...incoming } : incoming);
+        changed = true;
+      });
+      persistentDb.shared.products = Array.from(prodById.values()).slice(0, 500);
+    }
+
+    ensureUserStoresFromServerRecords();
+    if (changed) {
+      savePersistentDb();
+      broadcastRealtimeEvent('storefront_updated');
+    }
+
+    res.json({
+      ok: true,
+      storesCount: Array.isArray(persistentDb.shared.stores)
+        ? persistentDb.shared.stores.length
+        : 0,
+      productsCount: Array.isArray(persistentDb.shared.products)
+        ? persistentDb.shared.products.length
+        : 0,
+    });
+  });
+
   app.get('/api/chat/sessions', (req, res) => {
     const mode = req.query.mode === 'admin' ? 'admin' : 'customer';
     if (!persistentDb.supportChatSessions) {

@@ -100,6 +100,9 @@ interface AdminBackendSectionProps {
   onSaveStore: (store: StoreProfile) => void;
   onDeleteStore?: (storeId: string) => void;
   onRecoverMissingStores?: () => number;
+  isCloudFirestoreConnected?: boolean;
+  isConnectingCloudFirestore?: boolean;
+  onConnectCloudFirestore?: () => Promise<void> | void;
   products: Product[];
   onSaveProductEdit: (product: Product) => void;
   onAddProductToStore: (product: Product) => void;
@@ -236,6 +239,9 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
   onSaveStore,
   onDeleteStore,
   onRecoverMissingStores,
+  isCloudFirestoreConnected,
+  isConnectingCloudFirestore,
+  onConnectCloudFirestore,
   products,
   onSaveProductEdit,
   onAddProductToStore,
@@ -1128,6 +1134,9 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             onSaveStore={onSaveStore}
             onDeleteStore={isEffectiveShopOwner ? undefined : onDeleteStore}
             onRecoverMissingStores={onRecoverMissingStores}
+            isCloudFirestoreConnected={isCloudFirestoreConnected}
+            isConnectingCloudFirestore={isConnectingCloudFirestore}
+            onConnectCloudFirestore={onConnectCloudFirestore}
             onSaveProductEdit={onSaveProductEdit}
             onAddProductToStore={onAddProductToStore}
             onDeleteProduct={onDeleteProduct}

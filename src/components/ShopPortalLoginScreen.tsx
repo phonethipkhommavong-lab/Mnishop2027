@@ -179,6 +179,18 @@ export const ShopPortalLoginScreen: React.FC<ShopPortalLoginScreenProps> = ({
         setError(copy.wrongRoleRejected);
         return;
       }
+      // Silently connect Firebase Auth in background so Firestore stores & products stream live on shop.minishoplaos.net
+      void Promise.all([
+        import('firebase/auth'),
+        import('../services/firebaseAuth'),
+      ])
+        .then(async ([{ signInWithEmailAndPassword }, { auth, phoneToAuthEmail }]) => {
+          const synthEmail = phoneToAuthEmail(phone.trim());
+          if (synthEmail && !auth.currentUser) {
+            await signInWithEmailAndPassword(auth, synthEmail, password.trim()).catch(() => {});
+          }
+        })
+        .catch(() => {});
       setPhone('');
       setShopOwnerId('');
       setPassword('');
