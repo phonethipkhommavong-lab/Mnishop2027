@@ -2011,5 +2011,178 @@ html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-footer {
   border-top-color: rgba(148, 163, 184, 0.18) !important;
 }
 
+/* =========================================================================
+   Customer Mode Auth Modal (AuthGateModal: Login / Register / Forgot)
+   Scoped Dark Mode + 60fps GPU-only panel entrance (Customer Mode ONLY)
+   ========================================================================= */
 
+@keyframes msAuthPanelIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 
+.ms-auth-panel-in {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: msAuthPanelIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-auth-panel-in {
+    animation: none !important;
+  }
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] {
+  background: rgba(7, 9, 15, 0.72) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-card {
+  background: #191b23 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.78) !important;
+  color: #e1e2ed !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-header {
+  background: rgba(29, 31, 39, 0.96) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-title,
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-label {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-subtitle,
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-link {
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-muted {
+  color: #a8b3cf !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-close {
+  color: #cbd5e1 !important;
+  background: transparent !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-close:hover {
+  color: #ffffff !important;
+  background: rgba(137, 206, 255, 0.14) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-surface-box {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-avatar-slot {
+  background: #11131b !important;
+  border-color: #60a5fa !important;
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-chip-btn {
+  background: rgba(37, 99, 235, 0.22) !important;
+  border-color: rgba(137, 206, 255, 0.35) !important;
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-chip-btn:hover {
+  background: rgba(37, 99, 235, 0.34) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-input {
+  background: #11131b !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-input:focus {
+  border-color: #89ceff !important;
+  box-shadow: 0 0 0 2px rgba(137, 206, 255, 0.22) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-input::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-input-icon {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-eye-btn {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-eye-btn:hover {
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-primary-btn {
+  background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.62) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-secondary-btn {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #e1e2ed !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-secondary-btn:hover {
+  background: #282a32 !important;
+  border-color: rgba(137, 206, 255, 0.45) !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-otp-btn {
+  background: #7d4ce7 !important;
+  color: #f6edff !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-otp-btn:hover:not(:disabled) {
+  background: #632ecd !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-otp-btn:disabled {
+  background: #282a32 !important;
+  color: #64748b !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-helper-err {
+  color: #ffb4ab !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-error-box {
+  background: rgba(147, 0, 10, 0.34) !important;
+  border-color: rgba(255, 180, 171, 0.38) !important;
+  color: #ffdad6 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-success-box {
+  background: rgba(6, 95, 70, 0.32) !important;
+  border-color: rgba(16, 185, 129, 0.4) !important;
+  color: #d1fae5 !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-auth-otp-preview-card {
+  background: #11131b !important;
+  border-color: rgba(137, 206, 255, 0.28) !important;
+  color: #e1e2ed !important;
+}
+
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-reset-btn-disabled {
+  background: rgba(6, 95, 70, 0.25) !important;
+  border-color: rgba(16, 185, 129, 0.24) !important;
+  color: rgba(209, 250, 229, 0.55) !important;
+}

@@ -65,6 +65,8 @@ const AUTH_COPY = {
   forgotPasswordBtn: 'ລືມລະຫັດຜ່ານ?',
   noAccount: 'ຍັງບໍ່ມີບັນຊີ?',
   registerLink: 'ສະໝັກໃໝ່',
+  hasAccount: 'ມີບັນຊີແລ້ວ?',
+  loginLink: 'ເຂົ້າສູ່ລະບົບ',
   avatarTitle: 'ຮູບໂປຣໄຟລ໌ (ໃສ່ພາຍຫຼັງກໍໄດ້)',
   changeAvatar: 'ປ່ຽນຮູບໂປຣໄຟລ໌',
   uploadAvatar: 'ເລືອກຮູບໂປຣໄຟລ໌',
@@ -207,6 +209,17 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
     }, 1000);
     return () => window.clearInterval(t);
   }, [forgotOtpCountdown]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, isSubmitting, onClose]);
 
   if (!open) return null;
 
@@ -527,27 +540,75 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   const isRegOtpValidForCurrentPhone =
     regOtpVerified && regOtpVerifiedPhone === normalizePhoneForAuth(regPhone);
 
+  const handleBackFromLogin = () => {
+    setLoginError(null);
+    if (initialMode === 'choice') {
+      setMode('choice');
+    } else {
+      onClose();
+    }
+  };
+
+  const handleBackFromRegister = () => {
+    setRegError(null);
+    if (initialMode === 'login') {
+      setMode('login');
+    } else if (initialMode === 'choice') {
+      setMode('choice');
+    } else {
+      onClose();
+    }
+  };
+
+  const inputBaseClass =
+    'w-full py-2.5 sm:py-3 text-sm bg-white text-[#0F172A] placeholder:text-[#64748B]/75 border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-colors ms-auth-input';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/45 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
+      data-customer-auth-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 backdrop-blur-xs p-3.5 sm:p-6 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label="Mini Shop Auth"
     >
-      <div className="w-full max-w-md bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[90dvh] flex flex-col my-auto">
-        <div className="px-5 sm:px-6 py-4 sm:py-5 bg-gradient-to-br from-[#EAF6FD] to-white border-b border-sky-100 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+      {/* Zero-cost GPU radial-gradient ambient glows (replaces heavy blur-3xl) */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none overflow-hidden"
+        style={{ contain: 'strict' }}
+      >
+        <div
+          className="ms-gate-ambient-a absolute -top-24 -left-24 w-[22rem] h-[22rem] sm:w-[28rem] sm:h-[28rem] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(125,211,252,0.28) 0%, rgba(125,211,252,0.08) 45%, rgba(125,211,252,0) 72%)',
+          }}
+        />
+        <div
+          className="ms-gate-ambient-b absolute -bottom-24 -right-24 w-[24rem] h-[24rem] sm:w-[30rem] sm:h-[30rem] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(29,122,224,0.22) 0%, rgba(37,99,235,0.07) 45%, rgba(37,99,235,0) 72%)',
+          }}
+        />
+      </div>
+
+      {/* Unified Responsive Auth Card: max-w-md (Mobile) -> max-w-lg (Tablet & Desktop) */}
+      <div className="relative z-10 w-full max-w-md sm:max-w-lg bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
+        {/* Card Header */}
+        <div className="px-4 sm:px-6 py-4 bg-[#F0F7FF]/80 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0 ms-auth-header">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src={STORE_LOGO_URL}
               alt="Mini Shop"
               referrerPolicy="no-referrer"
-              className="w-12 h-12 object-contain bg-transparent drop-shadow-[0_3px_8px_rgba(2,132,199,0.28)]"
+              className="w-10 h-10 sm:w-11 sm:h-11 object-contain bg-transparent shrink-0"
             />
-            <div>
-              <h2 className="font-display text-lg font-bold text-sky-950">
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-xl font-bold text-[#0F172A] leading-tight truncate ms-auth-title">
                 Mini Shop
               </h2>
-              <p className="text-xs text-sky-700">
+              <p className="text-xs font-medium text-[#0369A1] mt-0.5 truncate ms-auth-subtitle">
                 {mode === 'choice'
                   ? c.welcome
                   : mode === 'login'
@@ -562,36 +623,33 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-sky-50 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#0F172A] hover:bg-[#E6F2FF] transition-colors cursor-pointer shrink-0 ms-auth-close"
             aria-label="ປິດໜ້າຕ່າງ"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Scrollable Body */}
         <div className="p-5 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
           {blockedNotice && (
             <div
               role="alert"
-              className="mb-4 p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 flex items-start gap-2.5 shadow-xs"
+              className="mb-4 p-3.5 rounded-2xl bg-[#FFDAD6]/75 border border-[#BA1A1A]/40 text-[#93000A] flex items-start gap-2.5 shadow-xs ms-auth-error-box"
             >
-              <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-8 h-8 rounded-xl bg-[#BA1A1A] text-white flex items-center justify-center shrink-0 mt-0.5">
                 <Lock className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-xs font-extrabold text-rose-800">
-                  ບັນຊີຖືກບລັອກຊົ່ວຄາວ
-                </p>
-                <p className="text-xs font-semibold text-rose-900 leading-relaxed">
-                  {blockedNotice}
-                </p>
+                <p className="text-xs font-extrabold">ບັນຊີຖືກບລັອກຊົ່ວຄາວ</p>
+                <p className="text-xs font-semibold leading-relaxed">{blockedNotice}</p>
               </div>
               {onClearBlockedNotice && (
                 <button
                   type="button"
                   onClick={onClearBlockedNotice}
                   aria-label="ປິດແຈ້ງເຕືອນ"
-                  className="p-1 text-rose-500 hover:text-rose-800 rounded-lg cursor-pointer shrink-0"
+                  className="p-1 text-[#BA1A1A] hover:opacity-80 rounded-lg cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -600,19 +658,19 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
           )}
 
           {mode === 'choice' && (
-            <div className="space-y-4">
-              <p className="text-sm text-slate-600 text-center leading-relaxed">
+            <div key="choice" className="space-y-4 ms-auth-panel-in">
+              <p className="text-sm text-[#475569] text-center leading-relaxed ms-auth-muted">
                 {c.choiceHint}
               </p>
 
-              <div className="grid grid-cols-1 gap-3 pt-2">
+              <div className="grid grid-cols-1 gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setLoginError(null);
                     setMode('login');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] rounded-xl shadow-[0_8px_22px_-6px_rgba(37,99,235,0.48)] transition-all active:scale-[0.99] cursor-pointer ms-gate-sheen ms-auth-primary-btn"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>{c.loginExisting}</span>
@@ -624,9 +682,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     setMode('register');
                     setRegError(null);
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 text-sm font-semibold text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 text-sm font-semibold text-[#0369A1] bg-[#F0F7FF] hover:bg-[#E6F2FF] border border-[#E2E8F0] rounded-xl transition-colors cursor-pointer ms-auth-secondary-btn"
                 >
-                  <UserPlus className="w-4 h-4 text-sky-600" />
+                  <UserPlus className="w-4 h-4" />
                   <span>{c.registerNew}</span>
                 </button>
               </div>
@@ -634,29 +692,33 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
           )}
 
           {mode === 'login' && (
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <form
+              key="login"
+              onSubmit={handleLoginSubmit}
+              className="space-y-4 ms-auth-panel-in"
+            >
               <button
                 type="button"
-                onClick={() => setMode('choice')}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-900 mb-1 cursor-pointer"
+                onClick={handleBackFromLogin}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] hover:text-[#1D4ED8] transition-colors cursor-pointer ms-auth-link"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{c.back}</span>
               </button>
 
               {loginSuccessNotice && (
-                <div className="flex items-start gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-xs font-semibold text-[#065F46] bg-[#D1FAE5]/75 border border-[#10B981]/35 rounded-xl px-3.5 py-2.5 ms-auth-success-box">
+                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                   <span>{loginSuccessNotice}</span>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                   {c.phoneLabel}
                 </label>
                 <div className="relative">
-                  <Smartphone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Smartphone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                   <input
                     type="tel"
                     inputMode="tel"
@@ -668,14 +730,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     value={loginPhone}
                     onChange={(e) => setLoginPhone(e.target.value)}
                     placeholder="020xxxxxxxx"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                    className={`${inputBaseClass} pl-10 pr-3.5 font-mono-tabular`}
                   />
                 </div>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#0F172A] ms-auth-label">
                     {c.passwordLabel}
                   </label>
                   <button
@@ -684,13 +746,13 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       resetForgotState(loginPhone);
                       setMode('forgot');
                     }}
-                    className="text-xs font-semibold text-sky-700 hover:text-sky-900 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#0369A1] hover:text-[#1D4ED8] hover:underline cursor-pointer ms-auth-link"
                   >
                     {c.forgotPasswordBtn}
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                   <input
                     type={showLoginPassword ? 'text' : 'password'}
                     autoComplete="current-password"
@@ -701,13 +763,13 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder={c.passwordPlaceholder}
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                    className={`${inputBaseClass} pl-10 pr-10`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowLoginPassword((prev) => !prev)}
                     aria-label={showLoginPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0369A1] transition-colors cursor-pointer ms-auth-eye-btn"
                   >
                     {showLoginPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -719,7 +781,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               </div>
 
               {loginError && loginError !== blockedNotice && (
-                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 space-y-1.5">
+                <div className="text-xs text-[#93000A] bg-[#FFDAD6]/65 border border-[#BA1A1A]/35 rounded-xl px-3.5 py-2.5 space-y-1.5 ms-auth-error-box">
                   <p className="font-semibold leading-relaxed">{loginError}</p>
                   {!loginError.includes('ບລັອກ') && (
                     <button
@@ -728,7 +790,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                         resetForgotState(loginPhone);
                         setMode('forgot');
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 hover:text-sky-900 underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1] hover:underline cursor-pointer ms-auth-link"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>ລືມລະຫັດຜ່ານ? ກົດທີ່ນີ້ເພື່ອຕັ້ງລະຫັດຜ່ານໃໝ່ຜ່ານ SMS OTP</span>
@@ -740,7 +802,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors disabled:opacity-60 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] rounded-xl shadow-[0_8px_22px_-6px_rgba(37,99,235,0.48)] transition-all active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ms-gate-sheen ms-auth-primary-btn"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -750,7 +812,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 <span>{isSubmitting ? c.loadingText : c.loginBtn}</span>
               </button>
 
-              <p className="text-xs text-center text-slate-500 pt-1">
+              <p className="text-xs text-center text-[#475569] pt-1 ms-auth-muted">
                 {c.noAccount}{' '}
                 <button
                   type="button"
@@ -758,7 +820,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     setMode('register');
                     setRegError(null);
                   }}
-                  className="text-sky-700 font-semibold hover:underline cursor-pointer"
+                  className="text-[#0369A1] font-bold hover:underline cursor-pointer ms-auth-link"
                 >
                   {c.registerLink}
                 </button>
@@ -767,21 +829,25 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
           )}
 
           {mode === 'forgot' && (
-            <form onSubmit={handleConfirmForgotPassword} className="space-y-4">
+            <form
+              key="forgot"
+              onSubmit={handleConfirmForgotPassword}
+              className="space-y-4 ms-auth-panel-in"
+            >
               <button
                 type="button"
                 onClick={() => {
                   setForgotError(null);
                   setMode('login');
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-900 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] hover:text-[#1D4ED8] transition-colors cursor-pointer ms-auth-link"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>ກັບຄືນໜ້າເຂົ້າສູ່ລະບົບ</span>
               </button>
 
-              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 leading-relaxed flex items-start gap-2.5">
-                <KeyRound className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-xl bg-[#F0F7FF] border border-[#E2E8F0] text-xs text-[#0C4A6E] leading-relaxed flex items-start gap-2.5 ms-auth-surface-box">
+                <KeyRound className="w-4 h-4 text-[#0369A1] shrink-0 mt-0.5 ms-auth-link" />
                 <span>
                   ປ້ອນເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ ແລ້ວກົດ <strong>ສົ່ງລະຫັດ OTP</strong>{' '}
                   ເພື່ອຢືນຢັນຕົວຕົນ ແລະ ຕັ້ງລະຫັດຜ່ານໃໝ່ທັນທີ
@@ -789,12 +855,12 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                   ເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ *
                 </label>
                 <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Smartphone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <div className="relative flex-1 min-w-0">
+                    <Smartphone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                     <input
                       type="tel"
                       inputMode="tel"
@@ -811,14 +877,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                         setForgotError(null);
                       }}
                       placeholder="020xxxxxxxx"
-                      className="w-full pl-10 pr-3 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                      className={`${inputBaseClass} pl-10 pr-3 font-mono-tabular`}
                     />
                   </div>
                   <button
                     type="button"
                     disabled={forgotOtpSending || forgotOtpCountdown > 0}
                     onClick={() => void handleSendForgotOtp()}
-                    className="px-3.5 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-600 rounded-xl shrink-0 transition-colors cursor-pointer"
+                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs font-bold text-white bg-[#632ECD] hover:bg-[#5223B0] disabled:bg-[#CBD5E1] disabled:text-[#475569] rounded-xl shrink-0 transition-colors cursor-pointer shadow-xs ms-auth-otp-btn"
                   >
                     {forgotOtpSending
                       ? 'ກຳລັງສົ່ງ...'
@@ -830,25 +896,25 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               </div>
 
               {forgotOtpNotice && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1.5">
+                <div className="p-3 rounded-xl bg-[#D1FAE5]/65 border border-[#10B981]/35 text-xs text-[#065F46] space-y-2 ms-auth-success-box">
                   <p className="font-semibold flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <MessageSquare className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
                     <span>{forgotOtpNotice}</span>
                   </p>
                   {forgotOtpPreviewCode && (
-                    <div className="p-2.5 rounded-lg bg-white border border-emerald-200 text-[11px] text-slate-700 space-y-1.5">
+                    <div className="p-2.5 rounded-lg bg-white border border-[#10B981]/30 text-[11px] text-[#0F172A] space-y-1.5 ms-auth-otp-preview-card">
                       {forgotOtpPreviewSms && <p>{forgotOtpPreviewSms}</p>}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-bold text-emerald-700">
+                        <p className="font-bold text-[#065F46] ms-auth-subtitle">
                           ລະຫັດ OTP ຂອງທ່ານ:{' '}
-                          <span className="font-mono-tabular text-sm tracking-widest bg-emerald-100 px-2 py-0.5 rounded-md">
+                          <span className="font-mono-tabular text-sm tracking-widest bg-[#D1FAE5] text-[#065F46] px-2 py-0.5 rounded-md">
                             {forgotOtpPreviewCode}
                           </span>
                         </p>
                         <button
                           type="button"
                           onClick={() => setForgotOtpCode(forgotOtpPreviewCode)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-[11px] font-bold cursor-pointer"
                         >
                           ປ້ອນອັດຕະໂນມັດ
                         </button>
@@ -859,11 +925,11 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                   ລະຫັດ OTP 6 ຕົວເລກ *
                 </label>
                 <div className="relative">
-                  <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <ShieldCheck className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                   <input
                     type="text"
                     inputMode="numeric"
@@ -874,73 +940,78 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       setForgotOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                     }
                     placeholder="ປ້ອນລະຫັດ OTP 6 ຕົວເລກ"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono-tabular tracking-widest bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                    className={`${inputBaseClass} pl-10 pr-3.5 font-mono-tabular tracking-widest`}
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  ຕັ້ງລະຫັດຜ່ານໃໝ່ *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showForgotNewPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    required
-                    value={forgotNewPassword}
-                    onChange={(e) => setForgotNewPassword(e.target.value)}
-                    placeholder="ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ"
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotNewPassword((prev) => !prev)}
-                    aria-label={showForgotNewPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-700 cursor-pointer"
-                  >
-                    {showForgotNewPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
+              {/* Password pair: stacked on Mobile, side-by-side 2-col on Tablet & Desktop */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
+                    ຕັ້ງລະຫັດຜ່ານໃໝ່ *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
+                    <input
+                      type={showForgotNewPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      value={forgotNewPassword}
+                      onChange={(e) => setForgotNewPassword(e.target.value)}
+                      placeholder="ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ"
+                      className={`${inputBaseClass} pl-10 pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotNewPassword((prev) => !prev)}
+                      aria-label={showForgotNewPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0369A1] transition-colors cursor-pointer ms-auth-eye-btn"
+                    >
+                      {showForgotNewPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  ຢືນຢັນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ *
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showForgotConfirmPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    required
-                    value={forgotConfirmPassword}
-                    onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                    placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ"
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotConfirmPassword((prev) => !prev)}
-                    aria-label={showForgotConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-700 cursor-pointer"
-                  >
-                    {showForgotConfirmPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
+                    ຢືນຢັນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
+                    <input
+                      type={showForgotConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      value={forgotConfirmPassword}
+                      onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                      placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ"
+                      className={`${inputBaseClass} pl-10 pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showForgotConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0369A1] transition-colors cursor-pointer ms-auth-eye-btn"
+                    >
+                      {showForgotConfirmPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {forgotError && (
-                <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+                <p className="text-xs font-semibold text-[#93000A] bg-[#FFDAD6]/65 border border-[#BA1A1A]/35 rounded-xl px-3.5 py-2.5 ms-auth-error-box">
                   {forgotError}
                 </p>
               )}
@@ -948,7 +1019,11 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || !forgotOtpChallengeToken}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 text-sm font-bold rounded-xl transition-all ${
+                  isSubmitting || !forgotOtpChallengeToken
+                    ? 'bg-[#D1FAE5] text-[#065F46]/75 border border-[#10B981]/30 cursor-not-allowed ms-auth-reset-btn-disabled'
+                    : 'bg-[#10B981] hover:bg-[#059669] text-white shadow-[0_8px_20px_-6px_rgba(16,185,129,0.48)] active:scale-[0.99] cursor-pointer'
+                }`}
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -963,21 +1038,22 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
           )}
 
           {mode === 'register' && (
-            <form onSubmit={handleFinishRegister} className="space-y-4">
+            <form
+              key="register"
+              onSubmit={handleFinishRegister}
+              className="space-y-4 ms-auth-panel-in"
+            >
               <button
                 type="button"
-                onClick={() => {
-                  setRegError(null);
-                  setMode('choice');
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-900 cursor-pointer"
+                onClick={handleBackFromRegister}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] hover:text-[#1D4ED8] transition-colors cursor-pointer ms-auth-link"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{c.back}</span>
               </button>
 
               {/* Optional Square Profile Photo Upload */}
-              <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#F6FBFE] border border-sky-100">
+              <div className="flex items-center gap-4 p-3.5 sm:p-4 rounded-2xl bg-[#F0F7FF] border border-[#E2E8F0] ms-auth-surface-box">
                 <input
                   ref={avatarInputRef}
                   type="file"
@@ -988,7 +1064,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 <button
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
-                  className="w-16 h-16 aspect-square rounded-2xl overflow-hidden bg-white border-2 border-dashed border-sky-300 hover:border-sky-500 flex items-center justify-center text-sky-600 shrink-0 transition-colors cursor-pointer"
+                  className="w-16 h-16 aspect-square rounded-2xl overflow-hidden bg-white border-2 border-dashed border-[#1D7AE0] hover:border-[#1D4ED8] flex items-center justify-center text-[#0369A1] shrink-0 transition-colors cursor-pointer ms-auth-avatar-slot"
                 >
                   {regAvatarUrl ? (
                     <img
@@ -1000,44 +1076,47 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     <User className="w-6 h-6" />
                   )}
                 </button>
-                <div className="min-w-0 space-y-1">
-                  <p className="text-xs font-semibold text-slate-900">
+                <div className="min-w-0 space-y-1.5">
+                  <p className="text-xs font-semibold text-[#0F172A] ms-auth-label">
                     {c.avatarTitle}
                   </p>
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-sky-800 bg-sky-100/70 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0369A1] bg-[#E6F2FF] hover:bg-[#D5EAFF] border border-[#CBD5E1]/70 rounded-xl transition-colors cursor-pointer ms-auth-chip-btn"
                   >
-                    <Camera className="w-3 h-3" />
+                    <Camera className="w-3.5 h-3.5" />
                     <span>{regAvatarUrl ? c.changeAvatar : c.uploadAvatar}</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                   {c.fullNameLabel}
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={regName}
-                  onChange={(e) => setRegName(e.target.value)}
-                  placeholder={c.fullNamePlaceholder}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
+                  <input
+                    type="text"
+                    required
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    placeholder={c.fullNamePlaceholder}
+                    className={`${inputBaseClass} pl-10 pr-3.5`}
+                  />
+                </div>
               </div>
 
-              {/* Phone + SMS OTP Verification Step (Item 4) */}
-              <div className="p-3.5 rounded-2xl bg-[#F6FBFE] border border-sky-200 space-y-3">
+              {/* Phone + SMS OTP Verification Step */}
+              <div className="p-3.5 rounded-2xl bg-[#F0F7FF]/80 border border-[#E2E8F0] space-y-3 ms-auth-surface-box">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                     {c.regPhoneLabel}
                   </label>
                   <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Smartphone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 min-w-0">
+                      <Smartphone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                       <input
                         type="tel"
                         inputMode="tel"
@@ -1058,14 +1137,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                           }
                         }}
                         placeholder="020xxxxxxxx"
-                        className="w-full pl-10 pr-3 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                        className={`${inputBaseClass} pl-10 pr-3 font-mono-tabular`}
                       />
                     </div>
                     <button
                       type="button"
                       disabled={regOtpSending || regOtpCountdown > 0}
                       onClick={() => void handleSendRegisterOtp()}
-                      className="px-3.5 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-600 rounded-xl shrink-0 transition-colors cursor-pointer"
+                      className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs font-bold text-white bg-[#632ECD] hover:bg-[#5223B0] disabled:bg-[#CBD5E1] disabled:text-[#475569] rounded-xl shrink-0 transition-colors cursor-pointer shadow-xs ms-auth-otp-btn"
                     >
                       {regOtpSending
                         ? 'ກຳລັງສົ່ງ...'
@@ -1077,18 +1156,18 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 </div>
 
                 {regOtpNotice && !isRegOtpValidForCurrentPhone && (
-                  <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-1.5">
+                  <div className="p-2.5 rounded-xl bg-[#E6F2FF] border border-[#7DD3FC]/60 text-xs text-[#0C4A6E] space-y-1.5 ms-auth-surface-box">
                     <p className="font-semibold flex items-center gap-1.5">
-                      <MessageSquare className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                      <MessageSquare className="w-3.5 h-3.5 text-[#0369A1] shrink-0 ms-auth-link" />
                       <span>{regOtpNotice}</span>
                     </p>
                     {regOtpPreviewCode && (
-                      <div className="p-2.5 rounded-lg bg-white border border-sky-200 text-[11px] text-slate-700 space-y-1.5">
+                      <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[11px] text-[#0F172A] space-y-1.5 ms-auth-otp-preview-card">
                         {regOtpPreviewSms && <p>{regOtpPreviewSms}</p>}
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-bold text-sky-700">
+                          <p className="font-bold text-[#0369A1] ms-auth-subtitle">
                             ລະຫັດ OTP ຂອງທ່ານ:{' '}
-                            <span className="font-mono-tabular text-sm tracking-widest bg-sky-100 px-2 py-0.5 rounded-md">
+                            <span className="font-mono-tabular text-sm tracking-widest bg-[#E6F2FF] text-[#1D4ED8] px-2 py-0.5 rounded-md">
                               {regOtpPreviewCode}
                             </span>
                           </p>
@@ -1098,7 +1177,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                               setRegOtpCode(regOtpPreviewCode);
                               void handleVerifyRegisterOtp(regOtpPreviewCode);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold cursor-pointer"
                           >
                             ປ້ອນ & ຢືນຢັນທັນທີ
                           </button>
@@ -1110,8 +1189,8 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
 
                 {regOtpChallengeToken && !isRegOtpValidForCurrentPhone && (
                   <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 min-w-0">
+                      <ShieldCheck className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                       <input
                         type="text"
                         inputMode="numeric"
@@ -1121,14 +1200,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                           setRegOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                         }
                         placeholder="ປ້ອນລະຫັດ OTP 6 ຕົວເລກ"
-                        className="w-full pl-10 pr-3 py-2 text-sm font-mono-tabular tracking-widest bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                        className={`${inputBaseClass} pl-10 pr-3 font-mono-tabular tracking-widest`}
                       />
                     </div>
                     <button
                       type="button"
                       disabled={regOtpVerifying || regOtpCode.length !== 6}
                       onClick={() => void handleVerifyRegisterOtp()}
-                      className="px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-600 rounded-xl shrink-0 transition-colors cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-bold text-white bg-[#10B981] hover:bg-[#059669] disabled:bg-[#CBD5E1] disabled:text-[#475569] rounded-xl shrink-0 transition-colors cursor-pointer"
                     >
                       {regOtpVerifying ? 'ກຳລັງກວດ...' : 'ຢືນຢັນ OTP'}
                     </button>
@@ -1136,83 +1215,86 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 )}
 
                 {isRegOtpValidForCurrentPhone && (
-                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#065F46] bg-[#D1FAE5]/80 border border-[#10B981]/35 rounded-xl px-3 py-2 ms-auth-success-box">
+                    <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
                     <span>ຢືນຢັນເບີໂທລະສັບດ້ວຍລະຫັດ OTP ສຳເລັດແລ້ວ</span>
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  {c.setPasswordLabel}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showRegPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    required
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder={c.setPasswordPlaceholder}
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegPassword((prev) => !prev)}
-                    aria-label={showRegPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-700 cursor-pointer"
-                  >
-                    {showRegPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
+              {/* Password pair: stacked on Mobile, side-by-side 2-col on Tablet & Desktop */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
+                    {c.setPasswordLabel}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder={c.setPasswordPlaceholder}
+                      className={`${inputBaseClass} pl-10 pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword((prev) => !prev)}
+                      aria-label={showRegPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0369A1] transition-colors cursor-pointer ms-auth-eye-btn"
+                    >
+                      {showRegPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  {c.confirmPasswordLabel}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showRegConfirmPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    required
-                    value={regConfirmPassword}
-                    onChange={(e) => setRegConfirmPassword(e.target.value)}
-                    placeholder={c.confirmPasswordPlaceholder}
-                    className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegConfirmPassword((prev) => !prev)}
-                    aria-label={
-                      showRegConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'
-                    }
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-700 cursor-pointer"
-                  >
-                    {showRegConfirmPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
+                    {c.confirmPasswordLabel}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
+                    <input
+                      type={showRegConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required
+                      value={regConfirmPassword}
+                      onChange={(e) => setRegConfirmPassword(e.target.value)}
+                      placeholder={c.confirmPasswordPlaceholder}
+                      className={`${inputBaseClass} pl-10 pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showRegConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0369A1] transition-colors cursor-pointer ms-auth-eye-btn"
+                    >
+                      {showRegConfirmPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {regError && regError !== blockedNotice && (
-                <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                <p className="text-xs font-semibold text-[#93000A] bg-[#FFDAD6]/65 border border-[#BA1A1A]/35 rounded-xl px-3.5 py-2.5 leading-relaxed ms-auth-error-box">
                   {regError}
                 </p>
               )}
@@ -1220,17 +1302,37 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || !isRegOtpValidForCurrentPhone}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] rounded-xl shadow-[0_8px_22px_-6px_rgba(37,99,235,0.48)] transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ms-auth-primary-btn ${
+                  isRegOtpValidForCurrentPhone && !isSubmitting ? 'ms-gate-sheen' : ''
+                }`}
               >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <UserPlus className="w-4 h-4" />
+                )}
                 <span>{isSubmitting ? c.loadingText : c.finishRegisterBtn}</span>
               </button>
 
               {!isRegOtpValidForCurrentPhone && (
-                <p className="text-[11px] text-center text-amber-700 font-medium">
+                <p className="text-xs text-center text-[#BA1A1A] font-medium leading-relaxed ms-auth-helper-err">
                   * ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ແລະ ຢືນຢັນລະຫັດ 6 ຕົວເລກໃຫ້ສຳເລັດກ່ອນກົດລົງທະບຽນ
                 </p>
               )}
+
+              <p className="text-xs text-center text-[#475569] ms-auth-muted">
+                {c.hasAccount}{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginError(null);
+                    setMode('login');
+                  }}
+                  className="text-[#0369A1] font-bold hover:underline cursor-pointer ms-auth-link"
+                >
+                  {c.loginLink}
+                </button>
+              </p>
             </form>
           )}
         </div>
