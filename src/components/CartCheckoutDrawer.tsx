@@ -835,33 +835,33 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           isCheckoutView ? 'md:h-full md:min-h-0' : ''
         }`}
       >
-        {/* Desktop/iPad Top #0284C7 Accent Bar */}
-        {isCheckoutView && (
+        {/* Top #0284C7 Accent Bar (Desktop/iPad & Mobile Cart/Checkout) */}
+        {(isCheckoutView || (activeTab === 'cart' && step === 'cart')) && (
           <div
             aria-hidden="true"
-            className="hidden md:block w-full h-1 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#0369A1] shrink-0"
+            className="w-full h-1 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#0369A1] shrink-0"
           />
         )}
 
         {/* Top Header — Frosted Translucent Glass */}
         <header className="w-full shrink-0 bg-white/74 backdrop-blur-2xl border-b border-white/85 shadow-[0_6px_24px_-12px_rgba(7,37,79,0.2)]">
           <div
-            className={`w-full flex items-center justify-between gap-4 ${
+            className={`w-full flex items-center justify-between gap-2.5 sm:gap-4 ${
               isCheckoutView
-                ? 'md:max-w-[1440px] md:mx-auto px-4 sm:px-6 md:px-5 lg:px-6 xl:px-8 py-4 md:py-2.5 lg:py-3'
-                : 'max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-4'
+                ? 'md:max-w-[1440px] md:mx-auto px-3 sm:px-5 md:px-5 lg:px-6 xl:px-8 py-2.5 sm:py-3 md:py-2.5 lg:py-3'
+                : 'max-w-none px-3 sm:px-6 lg:px-8 xl:px-12 py-2.5 sm:py-4'
             }`}
           >
             <div className="min-w-0">
               <h2
                 className={`font-display font-extrabold text-[#0A2540] truncate ${
-                  isCheckoutView ? 'text-lg sm:text-xl md:text-lg lg:text-xl' : 'text-lg sm:text-xl'
+                  isCheckoutView ? 'text-base sm:text-lg md:text-lg lg:text-xl' : 'text-base sm:text-lg md:text-xl'
                 }`}
               >
                 {getHeaderTitle()}
               </h2>
               {isCheckoutView && (
-                <p className="text-xs md:text-[11px] text-[#3C5675] mt-0.5 md:truncate">
+                <p className="text-[11px] leading-snug text-[#3C5675] mt-0.5 line-clamp-1 md:truncate">
                   {language === 'th'
                     ? 'ตรวจสอบรายการสินค้า เลือกที่ตั้งจัดส่ง ใช้โค้ดส่วนลด/พอยต์ และสรุปยอดชำระในหน้าเดียว'
                     : language === 'en'
@@ -885,13 +885,16 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           </div>
         </header>
 
-        {/* 5-Menu Order Tracking Hub Bar — Frosted Glass (kept under header on Mobile & non-checkout tabs; moved into Left Column on Desktop/iPad Checkout) */}
+        {/* 5-Menu Order Tracking Hub Bar — Unified Sky Card on Mobile & non-checkout tabs (moved into Left Column on Desktop/iPad Checkout) */}
         <div
-          className={`w-full bg-white/62 backdrop-blur-xl border-b border-white/80 shrink-0 ${
+          className={`w-full shrink-0 px-2.5 pt-2 pb-1 sm:px-4 md:px-6 lg:px-8 xl:px-12 ${
             isCheckoutView ? 'md:hidden' : ''
           }`}
         >
-          <div className="w-full max-w-none px-1 sm:px-4 lg:px-6 xl:px-10">
+          <div
+            data-checkout-block="true"
+            className="w-full bg-[#F0F7FF] border border-sky-200 rounded-2xl p-1 sm:p-1.5 shadow-xs"
+          >
             <CartHubTabsBar
               activeTab={activeTab}
               onChangeTab={handleTabChange}
@@ -906,8 +909,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
         <div
           className={
             isCheckoutView
-              ? 'w-full md:max-w-[1440px] md:mx-auto px-4 sm:px-6 md:px-4 lg:px-6 xl:px-8 py-6 sm:py-8 pb-20 md:py-2.5 lg:py-3 md:pb-3 md:flex-1 md:min-h-0 md:overflow-hidden'
-              : 'w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8 pb-20'
+              ? 'w-full md:max-w-[1440px] md:mx-auto px-3 sm:px-5 md:px-4 lg:px-6 xl:px-8 py-3 pb-24 md:py-2.5 lg:py-3 md:pb-3 md:flex-1 md:min-h-0 md:overflow-hidden'
+              : 'w-full max-w-none px-3 sm:px-6 lg:px-8 xl:px-12 py-3 sm:py-6 pb-24 md:pb-16'
           }
         >
           {activeTab !== 'cart' && !(activeTab === 'payment' && step === 'payment-qr' && pendingOrder) ? (
@@ -925,7 +928,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               onOpenReceipt={onOpenReceipt}
               onGoToCart={() => {
                 onChangeTab('cart');
-                setStep('checkout');
+                setStep('cart');
               }}
             />
           ) : step === 'payment-qr' && pendingOrder ? (
@@ -1151,7 +1154,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
                       {/* 2-Tab Bar: QR Code | Attach Payment Proof */}
                       <div
-                        className="grid grid-cols-2 gap-1.5 p-1 bg-sky-50 border border-sky-200 rounded-xl"
+                        data-checkout-block="true"
+                        className="grid grid-cols-2 gap-1.5 p-1 bg-[#F0F7FF] border border-sky-200 rounded-xl"
                         role="tablist"
                       >
                         <button
@@ -1159,10 +1163,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           role="tab"
                           aria-selected={paymentTab === 'qr'}
                           onClick={() => setPaymentTab('qr')}
-                          className={`py-2 px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                          className={`py-2 px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                             paymentTab === 'qr'
-                              ? 'bg-sky-600 text-white shadow-xs'
-                              : 'text-sky-900 hover:bg-white/70'
+                              ? 'bg-[#0284C7] text-white shadow-xs'
+                              : 'text-[#0A2540] hover:bg-white/70'
                           }`}
                         >
                           <QrCode className="w-3.5 h-3.5 shrink-0" />
@@ -1174,10 +1178,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           role="tab"
                           aria-selected={paymentTab === 'proof'}
                           onClick={() => setPaymentTab('proof')}
-                          className={`py-2 px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                          className={`py-2 px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                             paymentTab === 'proof'
-                              ? 'bg-sky-600 text-white shadow-xs'
-                              : 'text-sky-900 hover:bg-white/70'
+                              ? 'bg-[#0284C7] text-white shadow-xs'
+                              : 'text-[#0A2540] hover:bg-white/70'
                           }`}
                         >
                           <Upload className="w-3.5 h-3.5 shrink-0" />
@@ -1189,7 +1193,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       </div>
 
                       {paymentTab === 'qr' ? (
-                        <div className="rounded-3xl p-5 border border-sky-200 bg-gradient-to-b from-[#EFF7FF] to-white text-center space-y-4">
+                        <div
+                          data-checkout-block="true"
+                          className="rounded-2xl p-4 sm:p-5 border border-sky-200 bg-[#F0F7FF] text-center space-y-3.5"
+                        >
                           {/* Store's Official Linked Bank Header */}
                           <div className="flex flex-col items-center gap-1.5">
                             <BankLogo
@@ -1297,7 +1304,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => setPaymentTab('proof')}
-                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors"
+                              className="ms-customer-cta w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors cursor-pointer"
                             >
                               <Upload className="w-4 h-4 shrink-0" />
                               <span>{t.attachProofTabLabel}</span>
@@ -1323,8 +1330,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       ) : (
                         /* Tab 2: Attach Payment Proof / Transfer Slip */
                         <form
+                          data-checkout-block="true"
                           onSubmit={handleSubmitProof}
-                          className="rounded-3xl p-5 border border-sky-200 bg-white space-y-4"
+                          className="rounded-2xl p-4 sm:p-5 border border-sky-200 bg-[#F0F7FF] space-y-3.5"
                         >
                           <div className="flex items-center justify-between gap-3 pb-3 border-b border-sky-100">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -1457,30 +1465,33 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               );
             })()
           ) : cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-400 mb-4">
-                <ShoppingBag className="w-8 h-8" />
+            <div
+              data-checkout-block="true"
+              className="max-w-lg mx-auto rounded-2xl bg-[#F0F7FF] border border-sky-200 flex flex-col items-center justify-center text-center py-12 px-5 my-4 shadow-xs"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-white/90 border border-sky-200 flex items-center justify-center mb-3.5">
+                <ShoppingBag className="w-7 h-7 ms-status-icon" />
               </div>
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-bold text-slate-900">
                 {t.emptyCartTitle}
               </p>
-              <p className="text-sm text-slate-500 mt-1 mb-5">
+              <p className="text-xs sm:text-sm text-slate-600 mt-1 mb-5">
                 {t.emptyCartSubtitle}
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors"
+                className="ms-customer-cta px-6 py-2.5 text-sm font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors cursor-pointer"
               >
                 {t.browseProductsBtn}
               </button>
             </div>
           ) : step === 'cart' ? (
-            <div className="max-w-4xl mx-auto space-y-4">
+            <div className="max-w-4xl mx-auto space-y-3 sm:space-y-4 pb-24 md:pb-4">
               {/* Separated Cart Items Review Page */}
               <section
                 data-checkout-block="true"
-                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3"
+                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sky-200/80">
                   <button
@@ -1522,7 +1533,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     return (
                       <div
                         key={`cart-page-${key}`}
-                        className={`p-3 sm:p-3.5 rounded-2xl border transition-colors ${
+                        className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-colors ${
                           isChecked
                             ? 'bg-white border-[#0284C7]/70 shadow-2xs'
                             : 'bg-white/75 border-sky-100 hover:border-sky-300'
@@ -1545,7 +1556,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
                           <div
                             onClick={() => toggleSelectItem(key)}
-                            className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl bg-[#F0F7FF] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
+                            className="w-14 h-14 sm:w-18 sm:h-18 rounded-xl bg-[#F0F7FF] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
                           >
                             {item.product.image?.trim() ? (
                               <img
@@ -1668,8 +1679,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           </div>
                         )}
 
-                        <div className="mt-2.5 pt-2.5 border-t border-sky-100 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="mt-2 pt-2 border-t border-sky-100 flex items-center justify-between gap-1.5 flex-nowrap sm:flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-nowrap">
                             <div className="inline-flex items-center border border-sky-200 rounded-lg bg-white h-7">
                               <button
                                 type="button"
@@ -1714,10 +1725,12 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                 onClick={() =>
                                   setEditingCartKey((prev) => (prev === key ? null : key))
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 h-7 text-[11px] font-semibold text-slate-900 bg-[#F0F7FF] hover:bg-[#E0F2FE] border border-sky-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                                title="ແກ້ໄຂຕົວເລືອກ"
+                                aria-label="ແກ້ໄຂຕົວເລືອກ"
+                                className="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-7 text-[11px] font-semibold text-slate-900 bg-[#F0F7FF] hover:bg-[#E0F2FE] border border-sky-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                               >
                                 <Pencil className="w-3 h-3 ms-status-icon shrink-0" />
-                                <span>ແກ້ໄຂຕົວເລືອກ</span>
+                                <span className="hidden sm:inline">ແກ້ໄຂຕົວເລືອກ</span>
                               </button>
                             )}
 
@@ -1731,10 +1744,12 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                   item.selectedBrand
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2.5 h-7 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                              title={t.deleteItemBtn}
+                              aria-label={t.deleteItemBtn}
+                              className="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-7 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                             >
                               <Trash2 className="w-3 h-3 shrink-0" />
-                              <span>{t.deleteItemBtn}</span>
+                              <span className="hidden sm:inline">{t.deleteItemBtn}</span>
                             </button>
                           </div>
 
@@ -1753,16 +1768,16 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 </div>
               </section>
 
-              {/* Separated Cart Footer CTA -> Proceeds to Checkout Page */}
+              {/* Separated Cart Footer CTA -> Sticky on Mobile for effortless access, static on Desktop/iPad */}
               <div
                 data-checkout-block="true"
-                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+                className="sticky bottom-2 z-20 md:static bg-[#F0F7FF]/95 backdrop-blur-md border border-sky-200 rounded-2xl px-3.5 py-3 sm:p-5 flex flex-row items-center justify-between gap-3 shadow-[0_10px_28px_-8px_rgba(2,132,199,0.35)] md:shadow-xs"
               >
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-slate-600">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-600 truncate">
                     {t.selectedItemsLabel}: {selectedItems.length}/{cart.length} ({totals.totalUnits} {t.itemsUnit})
                   </p>
-                  <p className="font-mono-tabular text-xl font-extrabold text-[#0284C7]">
+                  <p className="font-mono-tabular text-base sm:text-xl font-extrabold text-[#0284C7] leading-tight">
                     {formatPrice(totals.subtotal)}
                   </p>
                 </div>
@@ -1774,7 +1789,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     setFormError(null);
                     setStep('checkout');
                   }}
-                  className="ms-customer-cta inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm sm:text-base font-bold shadow-[0_8px_22px_-6px_rgba(2,132,199,0.48)] transition-all cursor-pointer"
+                  className="ms-customer-cta inline-flex items-center justify-center gap-1.5 sm:gap-2 px-5 sm:px-7 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-base font-bold shadow-[0_8px_22px_-6px_rgba(2,132,199,0.48)] transition-all shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <CreditCardCheckIcon className="w-5 h-5 shrink-0" />
                   <span>
@@ -1791,9 +1806,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
             </div>
           ) : (
-            <div className="space-y-6 md:space-y-0 md:grid md:grid-cols-12 md:gap-3 lg:gap-4 xl:gap-5 md:h-full md:min-h-0 md:items-stretch">
+            <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-12 md:gap-3 lg:gap-4 xl:gap-5 md:h-full md:min-h-0 md:items-stretch">
               {/* LEFT COLUMN: 5-Step Status Card (Desktop/iPad) + Section 1 (Items) + Section 2 (Delivery Address) */}
-              <div className="space-y-6 md:space-y-0 md:col-span-7 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
+              <div className="space-y-3.5 md:space-y-0 md:col-span-7 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
                 {/* Desktop/iPad 5-Step Status Card (all 5 existing 3D icons preserved) */}
                 <div data-checkout-block="true" className="hidden md:block bg-[#F0F7FF] border border-sky-200 rounded-2xl p-2 shadow-xs shrink-0">
                   <CartHubTabsBar
@@ -1807,8 +1822,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 </div>
 
                 {/* SECTION 1: Ordered Items List */}
-                <section data-checkout-block="true" className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-4 md:space-y-2 md:shrink-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 md:pb-2 border-b border-sky-100">
+                <section data-checkout-block="true" className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3 sm:p-4 md:p-3 lg:p-3.5 shadow-xs space-y-2.5 md:space-y-2 md:shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 md:pb-2 border-b border-sky-200/80">
                     <div className="flex items-center gap-2.5 md:gap-2">
                       <span className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                         1
@@ -1825,7 +1840,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2.5 md:gap-3">
-                      <span className="text-xs md:text-[11px] font-semibold text-[#0284C7] md:bg-[#F0F7FF] md:border md:border-[#7DD3FC]/70 md:px-2 md:py-0.5 md:rounded-full font-mono-tabular">
+                      <span className="text-[11px] font-semibold text-[#0284C7] bg-white/90 border border-sky-200 px-2 py-0.5 rounded-full md:bg-[#F0F7FF] md:border-[#7DD3FC]/70 font-mono-tabular">
                         {t.selectedItemsLabel}: {selectedItems.length}/{cart.length} ({totals.totalUnits} {t.itemsUnit})
                       </span>
                       <button
@@ -1848,16 +1863,16 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   </div>
 
                   {/* Compact Select All Row (Mobile only; Desktop/iPad uses inline header toggle above) */}
-                  <div className="flex md:hidden items-center justify-between px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-100">
+                  <div className="flex md:hidden items-center justify-between px-2.5 py-2 rounded-xl bg-white/90 border border-sky-200">
                     <button
                       type="button"
                       onClick={toggleSelectAll}
-                      className="inline-flex items-center gap-2 text-xs font-bold text-slate-900"
+                      className="inline-flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer"
                     >
                       <span
                         className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
                           allSelected
-                            ? 'bg-sky-600 border-sky-600 text-white'
+                            ? 'bg-[#0284C7] border-[#0284C7] text-white'
                             : 'bg-white border-slate-300 text-transparent'
                         }`}
                       >
@@ -1865,16 +1880,16 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       </span>
                       <span>{t.selectAllItems}</span>
                     </button>
-                    <span className="text-[11px] font-semibold text-sky-800 font-mono-tabular">
+                    <span className="text-[11px] font-semibold text-[#0284C7] font-mono-tabular">
                       {t.selectedItemsLabel}: {selectedItems.length}/{cart.length}
                     </span>
                   </div>
 
-                  {/* Product List: <=5 normal flow; >5 shows first 5 + "ดูเพิ่มเติม" button opening internal scroll box (Desktop/iPad only) */}
+                  {/* Product List: <=5 normal flow; >5 shows first 5 + "ดูเพิ่มเติม" button opening internal scroll box (Mobile, Tablet & Desktop) */}
                   <div
                     className={`flex flex-col space-y-2 md:space-y-1.5 ${
                       hasMoreThanFiveItems && isDesktopItemsExpanded
-                        ? 'md:max-h-[260px] lg:max-h-[295px] xl:max-h-[340px] md:overflow-y-auto md:overscroll-contain md:pr-1.5 md:rounded-xl md:border md:border-sky-100 md:bg-sky-50/25 md:p-1.5 ms-checkout-scroll'
+                        ? 'max-h-[300px] overflow-y-auto overscroll-contain pr-1 rounded-xl border border-sky-200/80 bg-white/60 p-1.5 md:max-h-[260px] lg:max-h-[295px] xl:max-h-[340px] md:pr-1.5 md:border-sky-100 md:bg-sky-50/25 ms-checkout-scroll'
                         : ''
                     }`}
                   >
@@ -1897,8 +1912,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       return (
                         <div
                           key={key}
-                          className={`p-2.5 sm:p-3 md:p-2 rounded-xl border transition-colors ${
-                            hiddenOnCollapsedDesktop ? 'md:hidden' : ''
+                          className={`p-2.5 md:p-2 rounded-xl border transition-colors ${
+                            hiddenOnCollapsedDesktop ? 'hidden' : ''
                           } ${
                             isChecked
                               ? 'bg-sky-50/45 border-[#0284C7]/65'
@@ -1926,7 +1941,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                               {/* Uncropped Product Thumbnail */}
                               <div
                                 onClick={() => toggleSelectItem(key)}
-                                className="w-14 h-14 sm:w-16 sm:h-16 md:w-11 md:h-11 lg:w-12 lg:h-12 rounded-lg bg-[#F4F9FD] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
+                                className="w-12 h-12 sm:w-14 sm:h-14 md:w-11 md:h-11 lg:w-12 lg:h-12 rounded-lg bg-[#F4F9FD] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
                               >
                                 {item.product.image?.trim() ? (
                                   <img
@@ -1985,8 +2000,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             </div>
 
                             {/* Bottom Row on Mobile / Right Controls & Price on Desktop/iPad */}
-                            <div className="mt-2 pt-2 border-t border-sky-100/80 md:mt-0 md:pt-0 md:border-t-0 flex flex-wrap md:flex-nowrap items-center justify-between md:justify-end gap-2 shrink-0">
-                              <div className="flex items-center gap-1.5 flex-wrap md:flex-nowrap">
+                            <div className="mt-2 pt-2 border-t border-sky-100/80 md:mt-0 md:pt-0 md:border-t-0 flex flex-nowrap items-center justify-between md:justify-end gap-1.5 md:gap-2 shrink-0">
+                              <div className="flex items-center gap-1.5 flex-nowrap">
                                 <div className="inline-flex items-center border border-sky-200 rounded-lg bg-white h-7 md:h-6">
                                   <button
                                     type="button"
@@ -2035,7 +2050,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                     title="ແກ້ໄຂຕົວເລືອກ"
                                   >
                                     <Pencil className="w-3 h-3 ms-status-icon shrink-0" />
-                                    <span className="md:hidden lg:inline">ແກ້ໄຂຕົວເລືອກ</span>
+                                    <span className="hidden sm:inline md:hidden lg:inline">ແກ້ໄຂຕົວເລືອກ</span>
                                   </button>
                                 )}
 
@@ -2054,7 +2069,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                   title={t.deleteItemBtn}
                                 >
                                   <Trash2 className="w-3 h-3 shrink-0" />
-                                  <span className="md:hidden lg:inline">{t.deleteItemBtn}</span>
+                                  <span className="hidden sm:inline md:hidden lg:inline">{t.deleteItemBtn}</span>
                                 </button>
                               </div>
 
@@ -2194,9 +2209,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     })}
                   </div>
 
-                  {/* Desktop/iPad "ดูเพิ่มเติม" / "ย่อรายการ" toggle ONLY when cart has > 5 items */}
+                  {/* "ดูเพิ่มเติม" / "ย่อรายการ" toggle ONLY when cart has > 5 items (Mobile, Tablet & Desktop) */}
                   {hasMoreThanFiveItems && (
-                    <div className="hidden md:flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() => setIsDesktopItemsExpanded((prev) => !prev)}
@@ -2231,7 +2246,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                         )}
                       </button>
                       {isDesktopItemsExpanded && (
-                        <span className="text-[10.5px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                        <span className="hidden sm:inline text-[10.5px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
                           {language === 'th'
                             ? 'เลื่อนดูทั้งหมดภายในกล่องนี้'
                             : language === 'en'
@@ -2254,7 +2269,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               {/* SECTION 2: Shipping Location Dropdown & Recipient Contact */}
               <section
                 data-checkout-block="true"
-                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-3.5 md:space-y-2.5 md:shrink-0"
+                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3 sm:p-4 md:p-3 lg:p-3.5 shadow-xs space-y-3 md:space-y-2.5 md:shrink-0"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 md:pb-2 border-b border-sky-200/80">
                   <div className="flex items-center gap-2.5 md:gap-2">
@@ -2541,11 +2556,11 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
 
               {/* RIGHT COLUMN: Section 3 (Discounts & Points) + Section 4 (Bank Selection & Order Summary) */}
-              <div className="space-y-6 md:space-y-0 md:col-span-5 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
+              <div className="space-y-3.5 md:space-y-0 md:col-span-5 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
               {/* SECTION 3: Compact Vertical Store Credit & Discount Voucher */}
               <section
                 data-checkout-block="true"
-                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3.5 sm:p-4 md:p-3 shadow-xs space-y-2 md:shrink-0"
+                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3 sm:p-4 md:p-3 shadow-xs space-y-2 md:shrink-0"
               >
                 <div className="flex items-center gap-2 pb-2 border-b border-sky-200/80">
                   <span className="w-6 h-6 rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
@@ -3005,7 +3020,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               {/* SECTION 4: Payment Bank Selection & Grand Total Summary */}
               <section
                 data-checkout-block="true"
-                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-4 sm:p-5 md:p-3 lg:p-3.5 shadow-xs space-y-3.5 md:space-y-2.5 md:flex-1 md:flex md:flex-col md:justify-between"
+                className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3 sm:p-4 md:p-3 lg:p-3.5 shadow-xs space-y-3 md:space-y-2.5 md:flex-1 md:flex md:flex-col md:justify-between"
               >
                 <div className="space-y-3 md:space-y-2">
                   <div className="flex items-center gap-2.5 md:gap-2 pb-2.5 md:pb-2 border-b border-sky-200/80">
@@ -3022,8 +3037,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     </div>
                   </div>
 
-                  {/* 4 Customer Banks Grid (all existing BankLogo icons preserved) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-1.5 lg:gap-2">
+                  {/* 4 Customer Banks Grid: 2×2 compact tiles on Mobile & Tablet, 4-col on Desktop */}
+                  <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-1.5 lg:gap-2">
                     {CUSTOMER_BANK_OPTIONS.map((bank) => {
                       const isSelected = paymentMethod === bank.id;
                       const linkedAcc = currentCustomer?.bankAccounts?.find(
@@ -3035,33 +3050,33 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           key={bank.id}
                           type="button"
                           onClick={() => setPaymentMethod(bank.id)}
-                          className={`relative w-full p-3 md:p-2 rounded-xl border-2 text-left lg:text-center transition-colors flex lg:flex-col items-center justify-between lg:justify-center gap-2.5 md:gap-1.5 lg:gap-1 cursor-pointer min-w-0 ${
+                          className={`relative w-full p-2.5 md:p-2 rounded-xl border-2 text-left lg:text-center transition-colors flex lg:flex-col items-center justify-start lg:justify-center gap-2 md:gap-1.5 lg:gap-1 cursor-pointer min-w-0 ${
                             isSelected
                               ? 'border-[#0284C7] bg-sky-100/80'
                               : 'border-sky-200 bg-white hover:border-[#0284C7]/60'
                           }`}
                         >
-                          <div className="flex lg:flex-col items-center gap-2.5 md:gap-1.5 lg:gap-1 min-w-0 lg:w-full">
+                          <div className="flex lg:flex-col items-center gap-2 md:gap-1.5 lg:gap-1 min-w-0 lg:w-full pr-4 md:pr-5 lg:pr-0">
                             <BankLogo
                               bankId={bank.id}
-                              className="w-10 h-10 md:w-8 md:h-8 lg:w-9 lg:h-9 shrink-0"
+                              className="w-8 h-8 md:w-8 md:h-8 lg:w-9 lg:h-9 shrink-0"
                             />
                             <div className="min-w-0 lg:w-full">
-                              <div className="flex flex-wrap lg:justify-center items-center gap-1.5 lg:gap-1">
-                                <p className="text-xs font-bold text-slate-900 truncate max-w-full">
+                              <div className="flex flex-wrap lg:justify-center items-center gap-1">
+                                <p className="text-[11.5px] sm:text-xs font-bold text-slate-900 truncate max-w-full">
                                   {bank.shortName}
                                 </p>
                                 {linkedAcc && (
-                                  <span className="lg:hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                  <span className="hidden sm:inline-flex lg:hidden text-[9.5px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
                                     {t.linkedAccountBadge}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[10.5px] lg:hidden text-slate-600 truncate mt-0.5">
+                              <p className="hidden sm:block lg:hidden text-[10.5px] text-slate-600 truncate mt-0.5">
                                 {bank.fullName[language]}
                               </p>
                               {linkedAcc && (
-                                <p className="text-[10px] lg:hidden text-slate-500 font-mono-tabular truncate mt-0.5">
+                                <p className="hidden sm:block lg:hidden text-[10px] text-slate-500 font-mono-tabular truncate mt-0.5">
                                   {linkedAcc.accountName} · {linkedAcc.accountNumber}
                                 </p>
                               )}
@@ -3069,7 +3084,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           </div>
 
                           <span
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 lg:absolute lg:top-1.5 lg:right-1.5 ${
+                            className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                               isSelected
                                 ? 'border-[#0284C7] bg-[#0284C7] text-white'
                                 : 'border-slate-300 bg-white'
@@ -3195,7 +3210,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 </div>
 
                 {/* Grand Total Summary Box */}
-                <div className="p-4 sm:p-5 md:p-3 rounded-xl bg-white/90 border border-sky-200 space-y-3 md:space-y-2.5">
+                <div className="p-3 sm:p-4 md:p-3 rounded-xl bg-white/90 border border-sky-200 space-y-2.5">
                   {renderFeeSummary()}
 
                   {formError && (

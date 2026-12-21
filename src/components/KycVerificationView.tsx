@@ -11,6 +11,8 @@ import {
   Lock,
   RefreshCw,
   ScanFace,
+  Search,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AppLanguage,
@@ -306,772 +308,836 @@ export const KycVerificationView: React.FC<KycVerificationViewProps> = ({
   };
 
   return (
-    <section className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-16 min-h-[75vh] space-y-5">
-      {/* Header + PageNavBar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="ms-logo-box ms-logo-box-sky w-12 h-12 rounded-2xl p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
-            <img
-              src={LOGO_KYC_URL}
-              alt="ຢືນຢັນຕົວຕົນ KYC"
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div>
-            <h1 className="font-display text-lg sm:text-xl font-bold text-sky-950">
-              ຢືນຢັນຕົວຕົນ (KYC)
-            </h1>
-            <p className="text-xs text-slate-500">
-              ຢືນຢັນຕົວຕົນເພື່ອຄວາມປອດໄພຂອງບັນຊີ ແລະ ຜູກບັນຊີທະນາຄານຈິງ
-            </p>
-          </div>
-        </div>
+    <section className="w-full min-h-[75vh] pb-16 md:pb-12">
+      {/* Top Brand Accent Bar matching Checkout */}
+      <div
+        aria-hidden="true"
+        className="w-full h-1 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#0369A1]"
+      />
 
-        <PageNavBar language={language} onBack={onBack} onGoHome={onGoHome} />
-      </div>
-
-      {/* Once Verified, Lock Re-Submission & Self-Edits */}
-      {isVerifiedLocked && existingKyc ? (
-        <div className="bg-white border-2 border-emerald-200 rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm">
-          <div className="flex items-center gap-3.5 pb-4 border-b border-emerald-100">
-            <div className="ms-logo-box ms-logo-box-emerald w-14 h-14 rounded-2xl p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3.5 md:pt-5 space-y-4 md:space-y-5">
+        {/* Responsive Header: Stacked cleanly on Mobile, single row on Desktop/iPad */}
+        <header className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="ms-logo-box ms-logo-box-sky w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl p-1 md:p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
               <img
                 src={LOGO_KYC_URL}
-                alt="ຢືນຢັນສຳເລັດ KYC"
+                alt="ຢືນຢັນຕົວຕົນ KYC"
                 className="w-full h-full object-contain"
               />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                <h2 className="font-display text-lg font-extrabold text-emerald-900">
-                  ຢືນຢັນສຳເລັດ
-                </h2>
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-lg md:text-xl font-extrabold text-[#0A2540] leading-tight">
+                ຢືນຢັນຕົວຕົນ (KYC)
+              </h1>
+              <p className="text-[11px] sm:text-xs text-[#3C5675] leading-snug">
+                ຢືນຢັນຕົວຕົນເພື່ອຄວາມປອດໄພຂອງບັນຊີ ແລະ ຜູກບັນຊີທະນາຄານຈິງ
+              </p>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <PageNavBar compact language={language} onBack={onBack} onGoHome={onGoHome} />
+          </div>
+        </header>
+
+        {/* Once Verified, Lock Re-Submission & Self-Edits */}
+        {isVerifiedLocked && existingKyc ? (
+          <div
+            data-checkout-block="true"
+            className="bg-[#F0F7FF] border-2 border-emerald-300 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs"
+          >
+            <div className="flex items-center gap-3 pb-3.5 border-b border-sky-200/80">
+              <div className="ms-logo-box ms-logo-box-emerald w-12 h-12 sm:w-14 sm:h-14 rounded-2xl p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  src={LOGO_KYC_URL}
+                  alt="ຢືນຢັນສຳເລັດ KYC"
+                  className="w-full h-full object-contain"
+                />
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                ຢືນຢັນຕົວຕົນເມື່ອ: {existingKyc.verifiedAt}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
-            <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <p className="leading-relaxed font-semibold">
-              ລະບົບໄດ້ລັອກຂໍ້ມູນຢືນຢັນຕົວຕົນ ແລະ ບັນຊີທະນາຄານຂອງທ່ານຮຽບຮ້ອຍແລ້ວ ບໍ່ສາມາດຍື່ນຢືນຢັນຕົວຕົນຊ້ຳ ຫຼື ແກ້ໄຂດ້ວຍຕົນເອງໄດ້ ຫາກຕ້ອງການປ່ຽນແປງຂໍ້ມູນກະລຸນາຕິດຕໍ່ແອັດມິນຜ່ານແຊັດສູນບໍລິການ
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-sky-50/50 border border-sky-100 rounded-2xl p-4">
-            <div>
-              <span className="text-slate-500">ຊື່-ນາມສະກຸນແທ້:</span>
-              <p className="font-bold text-slate-900 mt-0.5">{existingKyc.fullName}</p>
-            </div>
-            <div>
-              <span className="text-slate-500">ເອກະສານຢືນຢັນຕົວຕົນ:</span>
-              <p className="font-bold text-slate-900 mt-0.5 font-mono-tabular">
-                {DOC_TYPES.find((d) => d.id === existingKyc.docType)?.label} ·{' '}
-                {existingKyc.docNumber}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-500">ບັນຊີທະນາຄານທີ່ຜູກ (ຖາວອນ):</span>
-              <p className="font-bold text-slate-900 mt-0.5">
-                {existingKyc.bankName} · {existingKyc.bankAccountName}
-              </p>
-              <p className="font-mono-tabular text-sky-700 font-bold">
-                {existingKyc.bankAccountNumber}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-500">ສັນຊາດ / ປະເທດ:</span>
-              <p className="font-bold text-slate-900 mt-0.5">{existingKyc.countryLabel}</p>
-            </div>
-            <div>
-              <span className="text-slate-500">ເພດ / ອາຍຸ / ວັນເກີດ:</span>
-              <p className="font-bold text-slate-900 mt-0.5">
-                {existingKyc.gender === 'male' ? 'ເພດຊາຍ' : 'ເພດຍິງ'} · {existingKyc.age} ປີ ({existingKyc.birthDate})
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-500">ທີ່ຢູ່ປັດຈຸບັນ / ສາສະໜາ:</span>
-              <p className="font-bold text-slate-900 mt-0.5">
-                ບ້ານ {existingKyc.addressVillage}, ເມືອງ {existingKyc.addressDistrict}, ແຂວງ {existingKyc.addressProvince} · {existingKyc.religion}
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : isPendingReview && existingKyc ? (
-        <div className="bg-white border-2 border-amber-300 rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm">
-          <div className="flex items-center gap-3.5 pb-4 border-b border-amber-100">
-            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-              <Clock className="w-7 h-7 text-amber-600 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse inline-block" />
-                <h2 className="font-display text-lg font-extrabold text-amber-950">
-                  {language === 'th'
-                    ? 'ส่งคำขอยืนยันตัวตนแล้ว — รอแอดมินตรวจสอบอนุมัติ'
-                    : language === 'en'
-                    ? 'KYC Submitted — Pending Admin Approval'
-                    : language === 'zh'
-                    ? '实名认证已提交 — 等待管理员审核'
-                    : 'ສົ່ງຄຳຂໍຢືນຢັນຕົວຕົນແລ້ວ — ລໍຖ້າແອັດມິນກວດສອບອະນຸມັດ'}
-                </h2>
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {language === 'th' ? 'ส่งคำขอเมื่อ:' : 'ສົ່ງຄຳຂໍເມື່ອ:'}{' '}
-                {existingKyc.submittedAt || '-'}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed font-semibold">
-            {language === 'th'
-              ? 'คำขอยืนยันตัวตนของคุณถูกส่งไปยังหน้ารายการรออนุมัติของแอดมินเรียบร้อยแล้ว เมื่อแอดมินตรวจสอบและอนุมัติ (หรือแจ้งให้แก้ไข) ระบบจะส่งข้อความเข้ากล่องแจ้งเตือนของคุณทันที'
-              : language === 'en'
-              ? 'Your identity verification request has been sent to the Admin review queue. You will receive an instant notification once reviewed.'
-              : language === 'zh'
-              ? '您的实名认证申请已发送至管理员待审核列表，审核结果将第一时间推送到您的消息通知中心。'
-              : 'ຄຳຂໍຢືນຢັນຕົວຕົນຂອງທ່ານຖືກສົ່ງໄປຍັງໜ້າລາຍການລໍຖ້າອະນຸມັດຂອງແອັດມິນແລ້ວ ເມື່ອແອັດມິນກວດສອບສຳເລັດ ລະບົບຈະແຈ້ງເຕືອນເຂົ້າກ່ອງແຈ້ງເຕືອນຂອງທ່ານທັນທີ'}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-sky-50/50 border border-sky-100 rounded-2xl p-4">
-            <div>
-              <span className="text-slate-500">ຊື່-ນາມສະກຸນແທ້:</span>
-              <p className="font-bold text-slate-900 mt-0.5">{existingKyc.fullName}</p>
-            </div>
-            <div>
-              <span className="text-slate-500">ເອກະສານຢືນຢັນຕົວຕົນ:</span>
-              <p className="font-bold text-slate-900 mt-0.5 font-mono-tabular">
-                {DOC_TYPES.find((d) => d.id === existingKyc.docType)?.label} ·{' '}
-                {existingKyc.docNumber}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-500">ບັນຊີທະນາຄານທີ່ຍື່ນຜູກ:</span>
-              <p className="font-bold text-slate-900 mt-0.5">
-                {existingKyc.bankName} · {existingKyc.bankAccountName}
-              </p>
-              <p className="font-mono-tabular text-sky-700 font-bold">
-                {existingKyc.bankAccountNumber}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-500">ສັນຊາດ / ປະເທດ:</span>
-              <p className="font-bold text-slate-900 mt-0.5">{existingKyc.countryLabel}</p>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {isRejected && existingKyc && (
-            <div className="p-4 sm:p-5 rounded-3xl bg-rose-50 border-2 border-rose-300 space-y-2 shadow-xs">
-              <div className="flex items-center gap-2 text-rose-800 font-extrabold text-sm">
-                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                <span>
-                  {language === 'th'
-                    ? 'คำขอยืนยันตัวตนครั้งก่อนถูกปฏิเสธโดยแอดมิน — กรุณาแก้ไขและส่งใหม่'
-                    : language === 'en'
-                    ? 'Previous KYC Submission Rejected — Please Revise & Resubmit'
-                    : language === 'zh'
-                    ? '上次实名认证未通过 — 请修改后重新提交'
-                    : 'ຄຳຂໍຢືນຢັນຕົວຕົນຄັ້ງກ່ອນຖືກປະຕິເສດໂດຍແອັດມິນ — ກະລຸນາແກ້ໄຂ ແລະ ສົ່ງໃໝ່'}
-                </span>
-              </div>
-              {existingKyc.rejectionReason && (
-                <div className="px-3.5 py-2.5 rounded-2xl bg-white border border-rose-200 text-xs sm:text-sm text-rose-900 font-bold">
-                  {language === 'th' ? 'เหตุผลจากแอดมิน: ' : 'ເຫດຜົນຈາກແອັດມິນ: '}
-                  {existingKyc.rejectionReason}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shrink-0" />
+                  <h2 className="font-display text-base sm:text-lg font-extrabold text-emerald-900">
+                    ຢືນຢັນສຳເລັດ
+                  </h2>
                 </div>
-              )}
-              {existingKyc.reviewedAt && (
-                <p className="text-[11px] text-rose-600 font-mono-tabular">
-                  {existingKyc.reviewedAt}
+                <p className="text-xs text-slate-600 mt-0.5">
+                  ຢືນຢັນຕົວຕົນເມື່ອ: {existingKyc.verifiedAt}
                 </p>
-              )}
-            </div>
-          )}
-
-          {/* Section 1: Real Name + ID Document */}
-          <div className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-sky-950 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-sky-600" />
-              <span>1. ຂໍ້ມູນຊື່ແທ້ ແລະ ເອກະສານຢືນຢັນຕົວຕົນ</span>
-            </h2>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                ຊື່-ນາມສະກຸນແທ້ *
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="ປ້ອນຊື່-ນາມສະກຸນແທ້ຕາມເອກະສານທາງການ"
-                className="w-full px-3.5 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-              />
+              </div>
             </div>
 
-            {/* Dropdown 4 ID choices — once picked, hide other choices */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                ເລືອກເອກະສານຢືນຢັນຕົວຕົນ *
-              </label>
+            <div className="p-3.5 rounded-xl bg-white/85 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
+              <Lock className="w-4 h-4 ms-status-icon shrink-0 mt-0.5" />
+              <p className="leading-relaxed font-semibold">
+                ລະບົບໄດ້ລັອກຂໍ້ມູນຢືນຢັນຕົວຕົນ ແລະ ບັນຊີທະນາຄານຂອງທ່ານຮຽບຮ້ອຍແລ້ວ ບໍ່ສາມາດຍື່ນຢືນຢັນຕົວຕົນຊ້ຳ ຫຼື ແກ້ໄຂດ້ວຍຕົນເອງໄດ້ ຫາກຕ້ອງການປ່ຽນແປງຂໍ້ມູນກະລຸນາຕິດຕໍ່ແອັດມິນຜ່ານແຊັດສູນບໍລິການ
+              </p>
+            </div>
 
-              {!docType ? (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setDocDropdownOpen((o) => !o)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F6FBFE] border border-sky-200 rounded-xl flex items-center justify-between text-slate-700 font-semibold hover:border-sky-400"
-                  >
-                    <span>-- ກົດເລືອກເອກະສານຢືນຢັນຕົວຕົນ (4 ຕົວເລືອກ) --</span>
-                    <ChevronDown className="w-4 h-4 text-sky-600" />
-                  </button>
-
-                  {docDropdownOpen && (
-                    <div className="mt-1.5 bg-white border border-sky-200 rounded-2xl shadow-lg divide-y divide-sky-50 overflow-hidden">
-                      {DOC_TYPES.map((dt) => (
-                        <button
-                          key={dt.id}
-                          type="button"
-                          onClick={() => {
-                            setDocType(dt.id);
-                            setDocDropdownOpen(false);
-                          }}
-                          className="w-full px-4 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-sky-50 hover:text-sky-800 transition-colors"
-                        >
-                          {dt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white/85 border border-sky-200 rounded-xl p-3.5">
+              <div>
+                <span className="text-slate-500">ຊື່-ນາມສະກຸນແທ້:</span>
+                <p className="font-bold text-slate-900 mt-0.5">{existingKyc.fullName}</p>
+              </div>
+              <div>
+                <span className="text-slate-500">ເອກະສານຢືນຢັນຕົວຕົນ:</span>
+                <p className="font-bold text-slate-900 mt-0.5 font-mono-tabular">
+                  {DOC_TYPES.find((d) => d.id === existingKyc.docType)?.label} ·{' '}
+                  {existingKyc.docNumber}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">ບັນຊີທະນາຄານທີ່ຜູກ (ຖາວອນ):</span>
+                <p className="font-bold text-slate-900 mt-0.5">
+                  {existingKyc.bankName} · {existingKyc.bankAccountName}
+                </p>
+                <p className="font-mono-tabular text-[#0284C7] font-bold">
+                  {existingKyc.bankAccountNumber}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">ສັນຊາດ / ປະເທດ:</span>
+                <p className="font-bold text-slate-900 mt-0.5">{existingKyc.countryLabel}</p>
+              </div>
+              <div>
+                <span className="text-slate-500">ເພດ / ອາຍຸ / ວັນເກີດ:</span>
+                <p className="font-bold text-slate-900 mt-0.5">
+                  {existingKyc.gender === 'male' ? 'ເພດຊາຍ' : 'ເພດຍິງ'} · {existingKyc.age} ປີ ({existingKyc.birthDate})
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">ທີ່ຢູ່ປັດຈຸບັນ / ສາສະໜາ:</span>
+                <p className="font-bold text-slate-900 mt-0.5">
+                  ບ້ານ {existingKyc.addressVillage}, ເມືອງ {existingKyc.addressDistrict}, ແຂວງ {existingKyc.addressProvince} · {existingKyc.religion}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : isPendingReview && existingKyc ? (
+          <div
+            data-checkout-block="true"
+            className="bg-[#F0F7FF] border-2 border-amber-300 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xs"
+          >
+            <div className="flex items-center gap-3 pb-3.5 border-b border-sky-200/80">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/85 border border-amber-200 flex items-center justify-center shrink-0">
+                <Clock className="w-6 h-6 sm:w-7 sm:h-7 ms-status-icon animate-pulse" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse inline-block shrink-0" />
+                  <h2 className="font-display text-sm sm:text-lg font-extrabold text-amber-950 leading-snug">
+                    {language === 'th'
+                      ? 'ส่งคำขอยืนยันตัวตนแล้ว — รอแอดมินตรวจสอบอนุมัติ'
+                      : language === 'en'
+                      ? 'KYC Submitted — Pending Admin Approval'
+                      : language === 'zh'
+                      ? '实名认证已提交 — 等待管理员审核'
+                      : 'ສົ່ງຄຳຂໍຢືນຢັນຕົວຕົນແລ້ວ — ລໍຖ້າແອັດມິນກວດສອບອະນຸມັດ'}
+                  </h2>
                 </div>
-              ) : (
-                <div className="space-y-3 p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-950">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>
-                        ເອກະສານທີ່ເລືອກ: {DOC_TYPES.find((d) => d.id === docType)?.label}
-                      </span>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {language === 'th' ? 'ส่งคำขอเมื่อ:' : 'ສົ່ງຄຳຂໍເມື່ອ:'}{' '}
+                  {existingKyc.submittedAt || '-'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white/85 border border-amber-200 text-xs text-amber-900 leading-relaxed font-semibold">
+              {language === 'th'
+                ? 'คำขอยืนยันตัวตนของคุณถูกส่งไปยังหน้ารายการรออนุมัติของแอดมินเรียบร้อยแล้ว เมื่อแอดมินตรวจสอบและอนุมัติ (หรือแจ้งให้แก้ไข) ระบบจะส่งข้อความเข้ากล่องแจ้งเตือนของคุณทันที'
+                : language === 'en'
+                ? 'Your identity verification request has been sent to the Admin review queue. You will receive an instant notification once reviewed.'
+                : language === 'zh'
+                ? '您的实名认证申请已发送至管理员待审核列表，审核结果将第一时间推送到您的消息通知中心。'
+                : 'ຄຳຂໍຢືນຢັນຕົວຕົນຂອງທ່ານຖືກສົ່ງໄປຍັງໜ້າລາຍການລໍຖ້າອະນຸມັດຂອງແອັດມິນແລ້ວ ເມື່ອແອັດມິນກວດສອບສຳເລັດ ລະບົບຈະແຈ້ງເຕືອນເຂົ້າກ່ອງແຈ້ງເຕືອນຂອງທ່ານທັນທີ'}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white/85 border border-sky-200 rounded-xl p-3.5">
+              <div>
+                <span className="text-slate-500">ຊື່-ນາມສະກຸນແທ້:</span>
+                <p className="font-bold text-slate-900 mt-0.5">{existingKyc.fullName}</p>
+              </div>
+              <div>
+                <span className="text-slate-500">ເອກະສານຢືນຢັນຕົວຕົນ:</span>
+                <p className="font-bold text-slate-900 mt-0.5 font-mono-tabular">
+                  {DOC_TYPES.find((d) => d.id === existingKyc.docType)?.label} ·{' '}
+                  {existingKyc.docNumber}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">ບັນຊີທະນາຄານທີ່ຍື່ນຜູກ:</span>
+                <p className="font-bold text-slate-900 mt-0.5">
+                  {existingKyc.bankName} · {existingKyc.bankAccountName}
+                </p>
+                <p className="font-mono-tabular text-[#0284C7] font-bold">
+                  {existingKyc.bankAccountNumber}
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-500">ສັນຊາດ / ປະເທດ:</span>
+                <p className="font-bold text-slate-900 mt-0.5">{existingKyc.countryLabel}</p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-3.5 md:space-y-5">
+            {isRejected && existingKyc && (
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-2 shadow-xs">
+                <div className="flex items-center gap-2 text-rose-800 font-extrabold text-xs sm:text-sm">
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  <span>
+                    {language === 'th'
+                      ? 'คำขอยืนยันตัวตนครั้งก่อนถูกปฏิเสธโดยแอดมิน — กรุณาแก้ไขและส่งใหม่'
+                      : language === 'en'
+                      ? 'Previous KYC Submission Rejected — Please Revise & Resubmit'
+                      : language === 'zh'
+                      ? '上次实名认证未通过 — 请修改后重新提交'
+                      : 'ຄຳຂໍຢືນຢັນຕົວຕົນຄັ້ງກ່ອນຖືກປະຕິເສດໂດຍແອັດມິນ — ກະລຸນາແກ້ໄຂ ແລະ ສົ່ງໃໝ່'}
+                  </span>
+                </div>
+                {existingKyc.rejectionReason && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-white border border-rose-200 text-xs sm:text-sm text-rose-900 font-bold">
+                    {language === 'th' ? 'เหตุผลจากแอดมิน: ' : 'ເຫດຜົນຈາກແອັດມິນ: '}
+                    {existingKyc.rejectionReason}
+                  </div>
+                )}
+                {existingKyc.reviewedAt && (
+                  <p className="text-[11px] text-rose-600 font-mono-tabular">
+                    {existingKyc.reviewedAt}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Split 50/50 Grid on Desktop/iPad (md:), Clean Vertical Stack on Mobile */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 md:gap-5 lg:gap-6 items-start">
+              {/* LEFT COLUMN: Section 1 (Identity & Documents) + Section 2 (Real Bank Binding) */}
+              <div className="md:col-span-6 flex flex-col gap-3.5 md:gap-5">
+                {/* Section 1: Real Name + ID Document */}
+                <section
+                  data-checkout-block="true"
+                  className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-3.5"
+                >
+                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-sky-200/80">
+                    <span className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                      1
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDocType('');
-                        setDocNumber('');
-                      }}
-                      className="text-[11px] font-semibold text-sky-700 hover:underline"
-                    >
-                      ປ່ຽນເອກະສານ
-                    </button>
+                    <FileText className="w-4 h-4 ms-status-icon shrink-0" />
+                    <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                      ຂໍ້ມູນຊື່ແທ້ ແລະ ເອກະສານຢືນຢັນຕົວຕົນ
+                    </h2>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      ເລກທີ{DOC_TYPES.find((d) => d.id === docType)?.label} (ຮອງຮັບຕົວອັກສອນ ຕົວເລກ ແລະ ສັນຍາລັກ) *
+                    <label className="block text-xs font-bold text-slate-800 mb-1">
+                      ຊື່-ນາມສະກຸນແທ້ <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="text"
                       required
-                      value={docNumber}
-                      onChange={(e) => setDocNumber(e.target.value)}
-                      placeholder="ເຊັ່ນ P1234567 / 01-23456789"
-                      className="w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="ປ້ອນຊື່-ນາມສະກຸນແທ້ຕາມເອກະສານທາງການ"
+                      className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
                     />
                   </div>
-                </div>
-              )}
-            </div>
 
-            {/* Selfie with Document (Live Camera ONLY — Gallery Upload Disabled) */}
-            <div className="space-y-2 pt-2 border-t border-sky-100">
-              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-cyan-600" />
-                <span>
-                  ຮູບຖ່າຍຢືນຢັນຕົວຕົນຄູ່ກັບເອກະສານ (ເປີດກ້ອງຖ່າຍສົດເທົ່ານັ້ນ — ຫ້າມອັບໂຫຼດຈາກອັນລະບັ້ມ) *
-                </span>
-              </label>
+                  {/* Dropdown 4 ID choices — once picked, hide other choices */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-800">
+                      ເລືອກເອກະສານຢືນຢັນຕົວຕົນ <span className="text-rose-600">*</span>
+                    </label>
 
-              <input
-                ref={docCameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleDocSelfieUpload}
-                className="hidden"
-              />
-
-              {docSelfiePhotoUrl ? (
-                <div className="relative rounded-2xl border-2 border-emerald-400 bg-slate-50 p-2">
-                  <img
-                    src={docSelfiePhotoUrl}
-                    alt="Document Selfie"
-                    className="w-full max-h-56 object-contain rounded-xl bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDocSelfiePhotoUrl('');
-                      setShowDocCameraModal(true);
-                    }}
-                    className="mt-2 w-full py-2 text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>ເປີດກ້ອງຖ່າຍຮູບເອກະສານໃໝ່</span>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowDocCameraModal(true)}
-                  className="w-full py-4 px-4 rounded-xl border-2 border-dashed border-cyan-400 bg-cyan-50/50 hover:bg-cyan-50 text-xs sm:text-sm font-bold text-cyan-900 flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  <Camera className="w-4 h-4 text-cyan-600" />
-                  <span>ເປີດກ້ອງຖ່າຍພາບຄູ່ກັບເອກະສານ (ກ້ອງສົດເທົ່ານັ້ນ)</span>
-                </button>
-              )}
-            </div>
-
-            {/* Live Face Scan ONLY — Strictly NO gallery file upload! */}
-            <div className="space-y-2.5 pt-2 border-t border-sky-100">
-              <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <ScanFace className="w-4 h-4 text-indigo-600" />
-                <span>ສະແກນໃບໜ້າແບບສົດ (ເປີດກ້ອງເທົ່ານັ້ນ — ຫ້າມເລືອກຮູບຈາກອັນລະບັ້ມ) *</span>
-              </label>
-
-              {liveFacePhotoUrl ? (
-                <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/40 p-3 space-y-2">
-                  <img
-                    src={liveFacePhotoUrl}
-                    alt="Live Face Scan"
-                    className="w-48 h-48 mx-auto object-cover rounded-2xl border border-emerald-200"
-                  />
-                  <div className="flex items-center justify-center gap-2 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>ສະແກນໃບໜ້າສົດສຳເລັດ</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLiveFacePhotoUrl('');
-                      void startLiveFaceCamera();
-                    }}
-                    className="w-full py-2 text-xs font-semibold text-sky-800 bg-white border border-sky-200 rounded-xl hover:bg-sky-50 inline-flex items-center justify-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>ສະແກນໃບໜ້າໃໝ່ອີກຄັ້ງ</span>
-                  </button>
-                </div>
-              ) : cameraActive ? (
-                <div className="rounded-2xl border-2 border-sky-400 bg-slate-950 p-3 space-y-3 text-center">
-                  <div className="relative mx-auto w-60 h-60 rounded-full overflow-hidden border-4 border-cyan-400 shadow-lg">
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="w-full h-full object-cover scale-x-[-1]"
-                    />
-                  </div>
-                  <p className="text-xs text-cyan-200 font-medium">
-                    ກະລຸນາວາງໃບໜ້າໃຫ້ຢູ່ເຄິ່ງກາງກອບ ແລ້ວກົດຖ່າຍສະແກນສົດ
-                  </p>
-                  <div className="flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={stopCamera}
-                      className="px-4 py-2 rounded-xl bg-white/15 text-white text-xs font-semibold"
-                    >
-                      ຍົກເລີກ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={captureLiveFace}
-                      className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5"
-                    >
-                      <Camera className="w-4 h-4" />
-                      <span>ຈັບພາບໃບໜ້າສົດ</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => void startLiveFaceCamera()}
-                    className="ms-customer-cta w-full py-4 px-4 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-                  >
-                    <ScanFace className="w-5 h-5" />
-                    <span>ເປີດກ້ອງສະແກນໃບໜ້າແບບສົດ</span>
-                  </button>
-                  {cameraError && (
-                    <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-                      {cameraError}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Section 2: Bind Real Bank Account (Replaces old profile bank & locks forever) */}
-          <div className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="space-y-1.5">
-              <h2 className="text-sm font-bold text-sky-950">
-                2. ຜູກບັນຊີທະນາຄານຈິງ
-              </h2>
-              <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>ເມື່ອຜູກແລ້ວຈະບໍ່ສາມາດປ່ຽນແປງໄດ້</span>
-              </div>
-            </div>
-
-            {!selectedBank ? (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700">
-                  ເລືອກທະນາຄານຫຼັກ (ເລືອກແລ້ວຈະຊ່ອນທະນາຄານອື່ນທັນທີ):
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {CUSTOMER_BANK_OPTIONS.map((bank) => (
-                    <button
-                      key={bank.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedBankId(bank.id);
-                        setBankConfirmed(false);
-                      }}
-                      className="p-3 rounded-2xl border-2 border-sky-100 hover:border-sky-400 bg-white hover:bg-sky-50/50 flex items-center gap-3 text-left transition-all"
-                    >
-                      <BankLogo bankId={bank.id} className="w-10 h-10 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900">{bank.shortName}</p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {bank.fullName[language]}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3 p-4 rounded-2xl bg-sky-50/60 border border-sky-200">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <BankLogo bankId={selectedBank.id} className="w-10 h-10 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-sky-950 truncate">
-                        {selectedBank.fullName[language]}
-                      </p>
-                      <p className="text-[11px] text-slate-500">{selectedBank.shortName}</p>
-                    </div>
-                  </div>
-                  {!bankConfirmed && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedBankId('');
-                        setBankConfirmed(false);
-                      }}
-                      className="text-[11px] font-semibold text-sky-700 hover:underline shrink-0"
-                    >
-                      ປ່ຽນທະນາຄານ
-                    </button>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
-                    ຊື່ບັນຊີ (ປ້ອນໄດ້ສະເພາະຕົວອັກສອນເທົ່ານັ້ນ ຫ້າມມີຕົວເລກ) *
-                  </label>
-                  <input
-                    type="text"
-                    disabled={bankConfirmed}
-                    value={bankAccountName}
-                    onChange={(e) => {
-                      setBankAccountName(e.target.value);
-                      setBankConfirmed(false);
-                    }}
-                    placeholder="ເຊັ່ນ BOUNMEE XAYYAVONG MR"
-                    className={`w-full px-3.5 py-2.5 text-sm bg-white border-2 rounded-xl focus:outline-none ${
-                      hasDigitsInBankName
-                        ? 'border-rose-500 text-rose-900'
-                        : 'border-sky-200 focus:border-sky-500'
-                    }`}
-                  />
-                  {hasDigitsInBankName && (
-                    <p className="text-[11px] font-semibold text-rose-600 mt-1">
-                      ຊື່ບັນຊີຫ້າມມີຕົວເລກ ປ້ອນໄດ້ສະເພາະຕົວອັກສອນເທົ່ານັ້ນ
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
-                    ເລກບັນຊີ (ປ້ອນໄດ້ສະເພາະຕົວເລກເທົ່ານັ້ນ) *
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    disabled={bankConfirmed}
-                    value={bankAccountNumber}
-                    onChange={(e) => {
-                      setBankAccountNumber(e.target.value);
-                      setBankConfirmed(false);
-                    }}
-                    placeholder="ເຊັ່ນ 0191213197000"
-                    className={`w-full px-3.5 py-2.5 text-sm font-mono-tabular bg-white border-2 rounded-xl focus:outline-none ${
-                      hasNonDigitsInBankNum
-                        ? 'border-rose-500 text-rose-900'
-                        : 'border-sky-200 focus:border-sky-500'
-                    }`}
-                  />
-                  {hasNonDigitsInBankNum && (
-                    <p className="text-[11px] font-semibold text-rose-600 mt-1">
-                      ເລກບັນຊີຕ້ອງເປັນຕົວເລກເທົ່ານັ້ນ (ຫ້າມມີຕົວອັກສອນ ຫຼື ສັນຍາລັກ)
-                    </p>
-                  )}
-                </div>
-
-                {!bankConfirmed ? (
-                  <button
-                    type="button"
-                    disabled={!isBankNameValid || !isBankNumValid}
-                    onClick={() => setBankConfirmed(true)}
-                    className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>ຢືນຢັນບັນຊີທະນາຄານນີ້</span>
-                  </button>
-                ) : (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs font-bold text-emerald-800">
-                    <span className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>ຢືນຢັນຂໍ້ມູນບັນຊີທະນາຄານຮຽບຮ້ອຍ</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setBankConfirmed(false)}
-                      className="text-[11px] underline text-slate-600"
-                    >
-                      ແກ້ໄຂກ່ອນສົ່ງ
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Section 3: Personal Info + World Country Multilingual Search */}
-          <div className="bg-white border border-sky-100 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-            <h2 className="text-sm font-bold text-sky-950 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-sky-600" />
-              <span>3. ຂໍ້ມູນສ່ວນຕົວ ແລະ ສັນຊາດ/ປະເທດ</span>
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ວັນເດືອນປີເກີດ *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ເພດ *
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setGender('male')}
-                    className={`py-2.5 rounded-xl text-xs font-bold border transition-colors ${
-                      gender === 'male'
-                        ? 'bg-sky-600 text-white border-sky-600'
-                        : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
-                    }`}
-                  >
-                    ເພດຊາຍ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGender('female')}
-                    className={`py-2.5 rounded-xl text-xs font-bold border transition-colors ${
-                      gender === 'female'
-                        ? 'bg-sky-600 text-white border-sky-600'
-                        : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
-                    }`}
-                  >
-                    ເພດຍິງ
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ອາຍຸ (ປີ) *
-                </label>
-                <input
-                  type="number"
-                  min={12}
-                  max={120}
-                  required
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  placeholder="ເຊັ່ນ 25"
-                  className="w-full px-3 py-2.5 text-sm font-mono-tabular border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ບ້ານ *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={addressVillage}
-                  onChange={(e) => setAddressVillage(e.target.value)}
-                  placeholder="ຊື່ບ້ານ"
-                  className="w-full px-3 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ເມືອງ *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={addressDistrict}
-                  onChange={(e) => setAddressDistrict(e.target.value)}
-                  placeholder="ຊື່ເມືອງ"
-                  className="w-full px-3 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  ແຂວງ *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={addressProvince}
-                  onChange={(e) => setAddressProvince(e.target.value)}
-                  placeholder="ຊື່ແຂວງ"
-                  className="w-full px-3 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">
-                ສາສະໜາ *
-              </label>
-              <input
-                type="text"
-                required
-                value={religion}
-                onChange={(e) => setReligion(e.target.value)}
-                placeholder="ເຊັ່ນ ພຸດ, ຄຣິດ, ອິດສະລາມ"
-                className="w-full px-3.5 py-2.5 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
-              />
-            </div>
-
-            {/* Multilingual Country Search (Lao, Thai, English, Chinese) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                ສັນຊາດ / ປະເທດ (ຄົ້ນຫາໄດ້ທັງພາສາລາວ ໄທ ອັງກິດ ຈີນ — ຕ້ອງກົດເລືອກຈາກລາຍການ) *
-              </label>
-
-              {selectedCountry ? (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
-                      {selectedCountry.lo} · {selectedCountry.en} ({selectedCountry.zh})
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCountry(null);
-                      setCountryQuery('');
-                    }}
-                    className="text-xs font-semibold text-sky-700 hover:underline shrink-0"
-                  >
-                    ປ່ຽນ
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <input
-                    type="text"
-                    value={countryQuery}
-                    onChange={(e) => setCountryQuery(e.target.value)}
-                    placeholder="ພິມຊື່ປະເທດ ເຊັ່ນ ລາວ, ໄທ, Laos, Thailand, 老挝, 中国..."
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F6FBFE] border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
-                  />
-                  <div className="max-h-48 overflow-y-auto bg-white border border-sky-200 rounded-2xl divide-y divide-sky-50 shadow-xs">
-                    {countryResults.length === 0 ? (
-                      <p className="p-3 text-xs text-slate-500 text-center">
-                        ບໍ່ພົບປະເທດທີ່ກົງກັບຄຳຄົ້ນຫາ ກະລຸນາລອງພິມໃໝ່ອີກຄັ້ງ
-                      </p>
-                    ) : (
-                      countryResults.map((c) => (
+                    {!docType ? (
+                      <div className="relative">
                         <button
-                          key={c.code}
                           type="button"
-                          onClick={() => {
-                            setSelectedCountry(c);
-                            setCountryQuery(c.lo);
-                          }}
-                          className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-sky-50 flex items-center justify-between gap-2 transition-colors"
+                          onClick={() => setDocDropdownOpen((o) => !o)}
+                          className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl flex items-center justify-between gap-2 text-slate-700 font-semibold hover:border-[#0284C7] cursor-pointer transition-colors"
                         >
-                          <span className="font-bold text-slate-900">
-                            {c.lo}
-                          </span>
-                          <span className="text-slate-500">
-                            {c.en} · {c.zh}
-                          </span>
+                          <span className="truncate">-- ກົດເລືອກເອກະສານຢືນຢັນຕົວຕົນ (4 ຕົວເລືອກ) --</span>
+                          <ChevronDown
+                            className={`w-4 h-4 ms-status-icon shrink-0 transition-transform duration-150 ${
+                              docDropdownOpen ? 'rotate-180' : ''
+                            }`}
+                          />
                         </button>
-                      ))
+
+                        {docDropdownOpen && (
+                          <div className="mt-1.5 bg-white border border-sky-200 rounded-xl shadow-lg divide-y divide-sky-100 overflow-hidden">
+                            {DOC_TYPES.map((dt) => (
+                              <button
+                                key={dt.id}
+                                type="button"
+                                onClick={() => {
+                                  setDocType(dt.id);
+                                  setDocDropdownOpen(false);
+                                }}
+                                className="w-full px-4 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-[#F0F7FF] hover:text-[#0284C7] transition-colors cursor-pointer"
+                              >
+                                {dt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-white/90 border border-sky-200">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 min-w-0">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span className="truncate">
+                              ເອກະສານທີ່ເລືອກ: {DOC_TYPES.find((d) => d.id === docType)?.label}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocType('');
+                              setDocNumber('');
+                            }}
+                            className="text-[11px] font-bold text-[#0284C7] hover:underline shrink-0 cursor-pointer"
+                          >
+                            ປ່ຽນເອກະສານ
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            ເລກທີ{DOC_TYPES.find((d) => d.id === docType)?.label} (ຮອງຮັບຕົວອັກສອນ ຕົວເລກ ແລະ ສັນຍາລັກ) *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={docNumber}
+                            onChange={(e) => setDocNumber(e.target.value)}
+                            placeholder="ເຊັ່ນ P1234567 / 01-23456789"
+                            className="w-full px-3 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
 
-          {errorMsg && (
-            <div
-              role="alert"
-              className="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-bold text-rose-700 flex items-center gap-2"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+                  {/* Selfie with Document (Live Camera ONLY — Gallery Upload Disabled) */}
+                  <div className="space-y-2 pt-2.5 border-t border-sky-200/80">
+                    <label className="text-xs font-bold text-slate-800 flex items-start gap-1.5 leading-snug">
+                      <Camera className="w-4 h-4 ms-status-icon shrink-0 mt-0.5" />
+                      <span>
+                        ຮູບຖ່າຍຢືນຢັນຕົວຕົນຄູ່ກັບເອກະສານ (ເປີດກ້ອງຖ່າຍສົດເທົ່ານັ້ນ — ຫ້າມອັບໂຫຼດຈາກອັນລະບັ້ມ) <span className="text-rose-600">*</span>
+                      </span>
+                    </label>
 
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 via-cyan-500 to-teal-500 hover:from-sky-700 hover:to-teal-600 text-white text-sm sm:text-base font-extrabold shadow-md transition-all"
-          >
-            ສົ່ງຂໍ້ມູນຢືນຢັນຕົວຕົນ (KYC)
-          </button>
-        </form>
-      )}
+                    <input
+                      ref={docCameraInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleDocSelfieUpload}
+                      className="hidden"
+                    />
+
+                    {docSelfiePhotoUrl ? (
+                      <div className="relative rounded-xl border-2 border-emerald-400 bg-white/90 p-2.5 space-y-2">
+                        <img
+                          src={docSelfiePhotoUrl}
+                          alt="Document Selfie"
+                          className="w-full max-h-52 object-contain rounded-lg bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDocSelfiePhotoUrl('');
+                            setShowDocCameraModal(true);
+                          }}
+                          className="w-full py-2 text-xs font-bold text-[#0284C7] bg-[#F0F7FF] hover:bg-sky-100 border border-sky-200 rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Camera className="w-3.5 h-3.5 ms-status-icon shrink-0" />
+                          <span>ເປີດກ້ອງຖ່າຍຮູບເອກະສານໃໝ່</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowDocCameraModal(true)}
+                        className="w-full py-3.5 px-3 rounded-xl border-2 border-dashed border-[#0284C7]/60 bg-white/85 hover:bg-sky-50 text-xs sm:text-sm font-bold text-[#0284C7] flex items-center justify-center gap-2 cursor-pointer transition-colors text-center"
+                      >
+                        <Camera className="w-4 h-4 ms-status-icon shrink-0" />
+                        <span>ເປີດກ້ອງຖ່າຍພາບຄູ່ກັບເອກະສານ (ກ້ອງສົດເທົ່ານັ້ນ)</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Live Face Scan ONLY — Strictly NO gallery file upload! */}
+                  <div className="space-y-2 pt-2.5 border-t border-sky-200/80">
+                    <label className="text-xs font-bold text-slate-800 flex items-start gap-1.5 leading-snug">
+                      <ScanFace className="w-4 h-4 ms-status-icon shrink-0 mt-0.5" />
+                      <span>
+                        ສະແກນໃບໜ້າແບບສົດ (ເປີດກ້ອງເທົ່ານັ້ນ — ຫ້າມເລືອກຮູບຈາກອັນລະບັ້ມ) <span className="text-rose-600">*</span>
+                      </span>
+                    </label>
+
+                    {liveFacePhotoUrl ? (
+                      <div className="rounded-xl border-2 border-emerald-400 bg-white/90 p-3 space-y-2">
+                        <img
+                          src={liveFacePhotoUrl}
+                          alt="Live Face Scan"
+                          className="w-44 h-44 sm:w-48 sm:h-48 mx-auto object-cover rounded-2xl border border-emerald-200"
+                        />
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>ສະແກນໃບໜ້າສົດສຳເລັດ</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLiveFacePhotoUrl('');
+                            void startLiveFaceCamera();
+                          }}
+                          className="w-full py-2 text-xs font-bold text-[#0284C7] bg-[#F0F7FF] border border-sky-200 rounded-lg hover:bg-sky-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 ms-status-icon shrink-0" />
+                          <span>ສະແກນໃບໜ້າໃໝ່ອີກຄັ້ງ</span>
+                        </button>
+                      </div>
+                    ) : cameraActive ? (
+                      <div className="rounded-xl border-2 border-[#0284C7] bg-slate-950 p-3 space-y-3 text-center">
+                        <div className="relative mx-auto w-52 h-52 sm:w-60 sm:h-60 rounded-full overflow-hidden border-4 border-[#38BDF8] shadow-lg">
+                          <video
+                            ref={videoRef}
+                            autoPlay
+                            playsInline
+                            muted
+                            className="w-full h-full object-cover scale-x-[-1]"
+                          />
+                        </div>
+                        <p className="text-xs text-sky-200 font-medium">
+                          ກະລຸນາວາງໃບໜ້າໃຫ້ຢູ່ເຄິ່ງກາງກອບ ແລ້ວກົດຖ່າຍສະແກນສົດ
+                        </p>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={stopCamera}
+                            className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer"
+                          >
+                            ຍົກເລີກ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={captureLiveFace}
+                            className="px-5 py-2 rounded-xl bg-[#38BDF8] hover:bg-[#0EA5E9] text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4 shrink-0" />
+                            <span>ຈັບພາບໃບໜ້າສົດ</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => void startLiveFaceCamera()}
+                          className="ms-customer-cta w-full py-3.5 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-[0_6px_18px_-6px_rgba(2,132,199,0.45)] cursor-pointer transition-colors"
+                        >
+                          <ScanFace className="w-5 h-5 shrink-0" />
+                          <span>ເປີດກ້ອງສະແກນໃບໜ້າແບບສົດ</span>
+                        </button>
+                        {cameraError && (
+                          <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                            {cameraError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* Section 2: Bind Real Bank Account (Replaces old profile bank & locks forever) */}
+                <section
+                  data-checkout-block="true"
+                  className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-sky-200/80">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
+                        ຜູກບັນຊີທະນາຄານຈິງ
+                      </h2>
+                    </div>
+                    {selectedBank && !bankConfirmed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBankId('');
+                          setBankConfirmed(false);
+                        }}
+                        className="text-[11px] font-bold text-[#0284C7] hover:underline shrink-0 cursor-pointer"
+                      >
+                        ປ່ຽນທະນາຄານ
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>ເມື່ອຜູກແລ້ວຈະບໍ່ສາມາດປ່ຽນແປງໄດ້</span>
+                  </div>
+
+                  {!selectedBank ? (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-slate-700">
+                        ເລືອກທະນາຄານຫຼັກ (ເລືອກແລ້ວຈະຊ່ອນທະນາຄານອື່ນທັນທີ):
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-2.5">
+                        {CUSTOMER_BANK_OPTIONS.map((bank) => (
+                          <button
+                            key={bank.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedBankId(bank.id);
+                              setBankConfirmed(false);
+                            }}
+                            className="p-2.5 md:p-3 rounded-xl border border-sky-200 hover:border-[#0284C7] bg-white hover:bg-sky-50/70 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                          >
+                            <BankLogo
+                              bankId={bank.id}
+                              className="w-9 h-9 md:w-10 md:h-10 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900">{bank.shortName}</p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {bank.fullName[language]}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 p-3.5 rounded-xl bg-white/90 border border-sky-200">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BankLogo bankId={selectedBank.id} className="w-10 h-10 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {selectedBank.fullName[language]}
+                          </p>
+                          <p className="text-[11px] text-slate-500">{selectedBank.shortName}</p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 mb-1">
+                          ຊື່ບັນຊີ (ປ້ອນໄດ້ສະເພາະຕົວອັກສອນເທົ່ານັ້ນ ຫ້າມມີຕົວເລກ) *
+                        </label>
+                        <input
+                          type="text"
+                          disabled={bankConfirmed}
+                          value={bankAccountName}
+                          onChange={(e) => {
+                            setBankAccountName(e.target.value);
+                            setBankConfirmed(false);
+                          }}
+                          placeholder="ເຊັ່ນ BOUNMEE XAYYAVONG MR"
+                          className={`w-full px-3 py-2.5 text-sm bg-white border-2 rounded-xl focus:outline-none ${
+                            hasDigitsInBankName
+                              ? 'border-rose-500 text-rose-900'
+                              : 'border-sky-200 focus:border-[#0284C7]'
+                          }`}
+                        />
+                        {hasDigitsInBankName && (
+                          <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                            ຊື່ບັນຊີຫ້າມມີຕົວເລກ ປ້ອນໄດ້ສະເພາະຕົວອັກສອນເທົ່ານັ້ນ
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 mb-1">
+                          ເລກບັນຊີ (ປ້ອນໄດ້ສະເພາະຕົວເລກເທົ່ານັ້ນ) *
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          disabled={bankConfirmed}
+                          value={bankAccountNumber}
+                          onChange={(e) => {
+                            setBankAccountNumber(e.target.value);
+                            setBankConfirmed(false);
+                          }}
+                          placeholder="ເຊັ່ນ 0191213197000"
+                          className={`w-full px-3 py-2.5 text-sm font-mono-tabular bg-white border-2 rounded-xl focus:outline-none ${
+                            hasNonDigitsInBankNum
+                              ? 'border-rose-500 text-rose-900'
+                              : 'border-sky-200 focus:border-[#0284C7]'
+                          }`}
+                        />
+                        {hasNonDigitsInBankNum && (
+                          <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                            ເລກບັນຊີຕ້ອງເປັນຕົວເລກເທົ່ານັ້ນ (ຫ້າມມີຕົວອັກສອນ ຫຼື ສັນຍາລັກ)
+                          </p>
+                        )}
+                      </div>
+
+                      {!bankConfirmed ? (
+                        <button
+                          type="button"
+                          disabled={!isBankNameValid || !isBankNumValid}
+                          onClick={() => setBankConfirmed(true)}
+                          className="ms-customer-cta w-full py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Check className="w-4 h-4 shrink-0" />
+                          <span>ຢືນຢັນບັນຊີທະນາຄານນີ້</span>
+                        </button>
+                      ) : (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs font-bold text-emerald-800">
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span className="truncate">ຢືນຢັນຂໍ້ມູນບັນຊີທະນາຄານຮຽບຮ້ອຍ</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setBankConfirmed(false)}
+                            className="text-[11px] underline text-slate-600 shrink-0 cursor-pointer"
+                          >
+                            ແກ້ໄຂກ່ອນສົ່ງ
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* RIGHT COLUMN: Section 3 (Personal Info & Nationality/Country + Submit CTA) */}
+              <div className="md:col-span-6 flex flex-col gap-3.5 md:gap-5">
+                <section
+                  data-checkout-block="true"
+                  className="bg-[#F0F7FF] border border-sky-200 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-3.5"
+                >
+                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-sky-200/80">
+                    <span className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                      3
+                    </span>
+                    <Globe className="w-4 h-4 ms-status-icon shrink-0" />
+                    <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                      ຂໍ້ມູນສ່ວນຕົວ ແລະ ສັນຊາດ/ປະເທດ
+                    </h2>
+                  </div>
+
+                  {/* Row 1: DOB, Gender, Age — stacked comfortably on Mobile, 12-col grid on Desktop/iPad */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3">
+                    <div className="md:col-span-4">
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ວັນເດືອນປີເກີດ <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={birthDate}
+                        onChange={(e) => setBirthDate(e.target.value)}
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                      />
+                    </div>
+
+                    <div className="md:col-span-5">
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ເພດ <span className="text-rose-600">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setGender('male')}
+                          className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            gender === 'male'
+                              ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                              : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
+                          }`}
+                        >
+                          ເພດຊາຍ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGender('female')}
+                          className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            gender === 'female'
+                              ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                              : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
+                          }`}
+                        >
+                          ເພດຍິງ
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ອາຍຸ (ປີ) <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min={12}
+                        max={120}
+                        required
+                        value={age}
+                        onChange={(e) => setAge(e.target.value)}
+                        placeholder="ເຊັ່ນ 25"
+                        className="w-full px-3 py-2.5 text-sm font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 2: Village, District, Province */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ບ້ານ <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={addressVillage}
+                        onChange={(e) => setAddressVillage(e.target.value)}
+                        placeholder="ຊື່ບ້ານ"
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ເມືອງ <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={addressDistrict}
+                        onChange={(e) => setAddressDistrict(e.target.value)}
+                        placeholder="ຊື່ເມືອງ"
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 mb-1">
+                        ແຂວງ <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={addressProvince}
+                        onChange={(e) => setAddressProvince(e.target.value)}
+                        placeholder="ຊື່ແຂວງ"
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 3: Religion */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1">
+                      ສາສະໜາ <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={religion}
+                      onChange={(e) => setReligion(e.target.value)}
+                      placeholder="ເຊັ່ນ ພຸດ, ຄຣິດ, ອິດສະລາມ"
+                      className="w-full px-3 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                    />
+                  </div>
+
+                  {/* Row 4: Multilingual Country Search (Lao, Thai, English, Chinese) */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-800 leading-snug">
+                      ສັນຊາດ / ປະເທດ (ຄົ້ນຫາໄດ້ທັງພາສາລາວ ໄທ ອັງກິດ ຈີນ — ຕ້ອງກົດເລືອກຈາກລາຍການ) <span className="text-rose-600">*</span>
+                    </label>
+
+                    {selectedCountry ? (
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900 min-w-0">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span className="truncate">
+                            {selectedCountry.lo} · {selectedCountry.en} ({selectedCountry.zh})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCountry(null);
+                            setCountryQuery('');
+                          }}
+                          className="text-xs font-bold text-[#0284C7] hover:underline shrink-0 cursor-pointer"
+                        >
+                          ປ່ຽນ
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={countryQuery}
+                            onChange={(e) => setCountryQuery(e.target.value)}
+                            placeholder="ພິມຊື່ປະເທດ ເຊັ່ນ ລາວ, ໄທ, Laos, Thailand, 老挝, 中国..."
+                            className="w-full pl-3 pr-9 py-2.5 text-sm bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-[#0284C7]"
+                          />
+                          <Search className="w-4 h-4 ms-status-icon absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                        <div className="max-h-44 overflow-y-auto bg-white border border-sky-200 rounded-xl divide-y divide-sky-100 shadow-xs ms-checkout-scroll">
+                          {countryResults.length === 0 ? (
+                            <p className="p-3 text-xs text-slate-500 text-center">
+                              ບໍ່ພົບປະເທດທີ່ກົງກັບຄຳຄົ້ນຫາ ກະລຸນາລອງພິມໃໝ່ອີກຄັ້ງ
+                            </p>
+                          ) : (
+                            countryResults.map((c) => (
+                              <button
+                                key={c.code}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCountry(c);
+                                  setCountryQuery(c.lo);
+                                }}
+                                className="w-full px-3.5 py-2.5 text-left text-xs hover:bg-[#F0F7FF] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                              >
+                                <span className="font-bold text-slate-900">{c.lo}</span>
+                                <span className="text-slate-500 truncate">
+                                  {c.en} · {c.zh}
+                                </span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {errorMsg && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-bold text-rose-700 flex items-center gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  {/* Submit KYC CTA */}
+                  <div className="pt-1">
+                    <button
+                      type="submit"
+                      className="ms-customer-cta w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] text-white text-sm sm:text-base font-extrabold shadow-[0_8px_22px_-6px_rgba(2,132,199,0.45)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <ShieldCheck className="w-5 h-5 shrink-0" />
+                      <span>ສົ່ງຂໍ້ມູນຢືນຢັນຕົວຕົນ (KYC)</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
 
       <LiveCameraCaptureModal
         isOpen={showDocCameraModal}

@@ -61,10 +61,18 @@ export const OrderTabLogo: React.FC<{
   active: boolean;
   compact?: boolean;
 }> = ({ tab, active, compact = false }) => {
-  const boxSize = compact ? 'w-9 h-9 rounded-[12px]' : 'w-11 h-11 rounded-[15px]';
-  const iconSize = compact ? 'w-[20px] h-[20px]' : 'w-[23px] h-[23px]';
-  const iconSizeLg = compact ? 'w-[21px] h-[21px]' : 'w-[24px] h-[24px]';
-  const iconSizeSm = compact ? 'w-[19px] h-[19px]' : 'w-[22px] h-[22px]';
+  const boxSize = compact
+    ? 'w-9 h-9 rounded-[12px]'
+    : 'w-9 h-9 rounded-[11px] sm:w-11 sm:h-11 sm:rounded-[15px]';
+  const iconSize = compact
+    ? 'w-[20px] h-[20px]'
+    : 'w-[18px] h-[18px] sm:w-[23px] sm:h-[23px]';
+  const iconSizeLg = compact
+    ? 'w-[21px] h-[21px]'
+    : 'w-[19px] h-[19px] sm:w-[24px] sm:h-[24px]';
+  const iconSizeSm = compact
+    ? 'w-[19px] h-[19px]'
+    : 'w-[18px] h-[18px] sm:w-[22px] sm:h-[22px]';
 
   if (tab === 'cart') {
     return (
@@ -469,12 +477,12 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
       className={
         compact
           ? 'px-1 py-0.5 bg-transparent shrink-0 space-y-1.5'
-          : 'px-2 sm:px-4 py-3 bg-transparent shrink-0 space-y-2.5'
+          : 'px-1.5 sm:px-4 py-2 sm:py-3 bg-transparent shrink-0 space-y-2 sm:space-y-2.5'
       }
       role="tablist"
       aria-label="Cart and order tracking navigation"
     >
-      <div className={compact ? 'grid grid-cols-5 gap-1 sm:gap-1.5' : 'grid grid-cols-5 gap-1.5 sm:gap-2.5'}>
+      <div className={compact ? 'grid grid-cols-5 gap-1 sm:gap-1.5' : 'grid grid-cols-5 gap-1 sm:gap-2.5'}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const badgeCount = counts[tab.id] || 0;
@@ -488,7 +496,7 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
               className={`group relative flex flex-col items-center justify-start transition-all duration-200 cursor-pointer ${
                 compact
                   ? 'gap-1 py-1.5 px-1 rounded-xl'
-                  : 'gap-1.5 py-2.5 px-1.5 rounded-2xl'
+                  : 'gap-1 py-1.5 px-0.5 sm:gap-1.5 sm:py-2.5 sm:px-1.5 rounded-xl sm:rounded-2xl'
               } ${
                 isActive
                   ? 'bg-gradient-to-b from-[#EAF6FF]/95 via-[#DEF1FF]/90 to-[#CEE9FF]/86 border border-white/95 shadow-[0_10px_24px_-10px_rgba(2,132,199,0.42),inset_0_1.5px_2px_rgba(255,255,255,1)]'
@@ -520,7 +528,7 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
                 className={`leading-tight text-center font-extrabold ${
                   compact
                     ? 'text-[10.5px] truncate max-w-full'
-                    : 'text-[10.5px] sm:text-xs line-clamp-2'
+                    : 'text-[9.5px] sm:text-xs line-clamp-2'
                 } ${
                   isActive ? 'text-[#0A2540]' : 'text-[#3C5675] group-hover:text-[#0A2540]'
                 }`}
@@ -990,10 +998,11 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
             return (
               <div
                 key={order.orderId}
-                className="rounded-2xl border border-sky-200 bg-white overflow-hidden shadow-xs"
+                data-checkout-block="true"
+                className="rounded-2xl border border-sky-200 bg-[#F0F7FF] overflow-hidden shadow-xs"
               >
                 {/* Row Header: Bill ID + Time + Mandatory Color Status Badge */}
-                <div className="px-3 py-2.5 bg-[#F8FCFF] border-b border-sky-100 flex items-start justify-between gap-2">
+                <div className="px-3 py-2.5 bg-[#F0F7FF]/70 border-b border-sky-200/80 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {typeof billRoundIndex === 'number' && (
@@ -1031,7 +1040,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                 )}
 
                 {/* Compact Vertical Product Rows (Uncropped Thumbnails + Right-Side Review Button in History) */}
-                <div className="divide-y divide-slate-100 px-3">
+                <div className="divide-y divide-sky-100 bg-white/90 px-3">
                   {order.items.map((item, idx) => (
                     <div
                       key={`${order.orderId}-${item.productId}-${idx}`}
@@ -1089,7 +1098,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                 </div>
 
                 {/* Shipping + Total Summary Strip */}
-                <div className="px-3 py-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <div className="px-3 py-2 bg-[#F0F7FF]/70 border-t border-sky-200/80 flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5 min-w-0 text-slate-600">
                     {carrierInfo ? (
                       <>
@@ -1127,7 +1136,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                   order.deliveryProofImageUrl) && (
                   <div className="px-3 py-2.5 bg-sky-50/70 border-t border-sky-100 space-y-1.5">
                     <p className="text-[11px] font-bold text-sky-900 flex items-center gap-1.5">
-                      <Camera className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                      <Camera className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                       <span>{reviewLabels.proofSectionTitle}</span>
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1262,7 +1271,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                         </p>
                       )}
                       <p className="flex items-start gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                        <MapPin className="w-3.5 h-3.5 ms-status-icon shrink-0 mt-0.5" />
                         <span>
                           <strong className="text-slate-900">{t.addressLabel}:</strong>{' '}
                           {fullAddress || order.shippingBranch}
@@ -1310,7 +1319,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                 )}
 
                 {/* Stage-Specific Actions (Strictly Customer-Allowed Actions Only) */}
-                <div className="px-3 py-2.5 border-t border-sky-100 bg-white space-y-2.5">
+                <div className="px-3 py-2.5 border-t border-sky-200/80 bg-white/90 space-y-2.5">
                   {stage === 'pending_payment' && (
                     <div className="space-y-2">
                       {order.paymentApprovalState === 'rejected' ? (
@@ -1426,9 +1435,9 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenReceipt(order)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-[#0284C7] bg-[#F0F7FF] hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors shrink-0 cursor-pointer"
                       >
-                        <ReceiptText className="w-3.5 h-3.5 shrink-0" />
+                        <ReceiptText className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                         <span>{t.viewReceiptBtn}</span>
                       </button>
                     </div>
@@ -1448,9 +1457,9 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenReceipt(order)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-[#0284C7] bg-[#F0F7FF] hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors shrink-0 cursor-pointer"
                       >
-                        <ReceiptText className="w-3.5 h-3.5 shrink-0" />
+                        <ReceiptText className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                         <span>{t.viewReceiptBtn}</span>
                       </button>
                     </div>
@@ -1491,7 +1500,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenReceipt(order)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors cursor-pointer"
+                          className="ms-customer-cta flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors cursor-pointer"
                         >
                           <ReceiptText className="w-3.5 h-3.5 shrink-0" />
                           <span>{t.viewReceiptBtn}</span>
@@ -1524,7 +1533,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenReceipt(order)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors"
+                          className="ms-customer-cta flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-xl transition-colors cursor-pointer"
                         >
                           <ReceiptText className="w-3.5 h-3.5 shrink-0" />
                           <span>{t.viewReceiptBtn}</span>
@@ -1600,7 +1609,10 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
     <div className="space-y-3">
       {/* Empty State */}
       {displayedOrders.length === 0 ? (
-        <div className="py-12 px-4 rounded-2xl bg-[#F8FCFF] border border-sky-100 text-center space-y-3">
+        <div
+          data-checkout-block="true"
+          className="py-12 px-4 rounded-2xl bg-[#F0F7FF] border border-sky-200 text-center space-y-3"
+        >
           <div className="mx-auto w-12 h-12 flex items-center justify-center">
             <OrderTabLogo tab={activeTab} active={false} />
           </div>
@@ -1628,20 +1640,21 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
             return (
               <div
                 key={group.storeKey}
-                className="rounded-2xl border border-sky-200 bg-white overflow-hidden shadow-xs"
+                data-checkout-block="true"
+                className="rounded-2xl border border-sky-200 bg-[#F0F7FF] overflow-hidden shadow-xs"
               >
                 {/* Store Group Header — Tap to Expand / Collapse Full Bill Details */}
                 <button
                   type="button"
                   onClick={() => toggleStoreGroup(group.storeKey)}
-                  className="w-full px-3.5 py-3 bg-gradient-to-r from-[#F4FAFF] via-[#EEF7FF] to-[#F8FCFF] hover:from-[#EAF5FF] hover:to-[#F0F9FF] border-b border-sky-100 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+                  className="w-full px-3.5 py-3 bg-[#F0F7FF]/70 hover:bg-sky-100/70 border-b border-sky-200/80 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {group.storeProfile ? (
                       <StoreLogoAvatar store={group.storeProfile} size="sm" />
                     ) : (
                       <div className="w-9 h-9 rounded-xl bg-sky-100 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
-                        <Store className="w-4 h-4" />
+                        <Store className="w-4 h-4 ms-status-icon" />
                       </div>
                     )}
                     <div className="min-w-0">
@@ -1675,7 +1688,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
 
                 {/* Collapsed Default View: Clean Compact Summary (Order ID + Progress Bar + Quick Proof Photo Pill) */}
                 {!isStoreExpanded ? (
-                  <div className="divide-y divide-sky-100">
+                  <div className="divide-y divide-sky-100 bg-white/90">
                     {group.orders.map((order, idx) => {
                       const stage = resolveOrderStage(order);
                       const firstProof = order.packingProofImageUrl
@@ -1749,7 +1762,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                                 }
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[10.5px] font-extrabold transition-colors cursor-zoom-in"
                               >
-                                <Camera className="w-3 h-3 text-indigo-600 shrink-0" />
+                                <Camera className="w-3 h-3 ms-status-icon shrink-0" />
                                 <span>{firstProof.label}</span>
                               </button>
                             </div>
@@ -1760,7 +1773,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                   </div>
                 ) : (
                   /* Expanded Deep-Dive View: Full Order Details Separated Clearly by Payment Round / Bill */
-                  <div className="p-3 bg-[#F6FBFE] space-y-3">
+                  <div className="p-3 bg-[#F0F7FF]/60 space-y-3">
                     {group.orders.map((order, idx) =>
                       renderOrderDetailCard(
                         order,

@@ -2648,18 +2648,36 @@ html[data-theme="dark"] [data-checkout-block="true"] .text-slate-950 {
 }
 
 html[data-theme="dark"] [data-checkout-block="true"] .text-slate-600,
-html[data-theme="dark"] [data-checkout-block="true"] .text-slate-700 {
+html[data-theme="dark"] [data-checkout-block="true"] .text-slate-700,
+html[data-theme="dark"] [data-checkout-block="true"] .text-\[\#3C5675\] {
   color: #cbd5e1 !important;
 }
 
+html[data-theme="dark"] [data-checkout-block="true"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] [data-checkout-block="true"] .text-sky-950 {
+  color: #e0f2fe !important;
+}
+
 html[data-theme="dark"] [data-checkout-block="true"] .bg-white,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-white\/75,
 html[data-theme="dark"] [data-checkout-block="true"] .bg-white\/80,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-white\/85,
 html[data-theme="dark"] [data-checkout-block="true"] .bg-white\/90,
 html[data-theme="dark"] [data-checkout-block="true"] .bg-white\/95,
 html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F0F7FF\],
+html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F0F7FF\]\/60,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F0F7FF\]\/70,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F0F7FF\]\/95,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F8FCFF\],
+html[data-theme="dark"] [data-checkout-block="true"] .bg-\[\#F6FBFE\],
 html[data-theme="dark"] [data-checkout-block="true"] .bg-sky-50\/45,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-sky-50\/70,
 html[data-theme="dark"] [data-checkout-block="true"] .bg-sky-50\/80,
-html[data-theme="dark"] [data-checkout-block="true"] .bg-sky-100\/80 {
+html[data-theme="dark"] [data-checkout-block="true"] .bg-sky-100\/80,
+html[data-theme="dark"] [data-checkout-block="true"] .bg-slate-50\/70 {
   background-color: rgba(15, 23, 42, 0.86) !important;
   border-color: rgba(56, 189, 248, 0.25) !important;
 }
