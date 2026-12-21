@@ -59,11 +59,16 @@ export function resolveOrderStage(order: OrderRecord): OrderFulfillmentStage {
 export const OrderTabLogo: React.FC<{
   tab: CartHubTab;
   active: boolean;
-}> = ({ tab, active }) => {
+  compact?: boolean;
+}> = ({ tab, active, compact = false }) => {
+  const boxSize = compact ? 'w-9 h-9 rounded-[12px]' : 'w-11 h-11 rounded-[15px]';
+  const iconSize = compact ? 'w-[21px] h-[21px]' : 'w-[25px] h-[25px]';
+  const iconSizeLg = compact ? 'w-[22px] h-[22px]' : 'w-[26px] h-[26px]';
+  const iconSizeSm = compact ? 'w-[20px] h-[20px]' : 'w-[24px] h-[24px]';
   if (tab === 'cart') {
     return (
       <span
-        className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
+        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
           active
             ? 'bg-gradient-to-br from-[#38BDF8] via-[#0EA5E9] to-[#0284C7] border-white/85 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.6),0_0_16px_-2px_rgba(56,189,248,0.65),inset_0_2px_4px_rgba(255,255,255,0.65)]'
             : 'bg-gradient-to-br from-white/94 via-[#E2F2FF]/88 to-[#BCE0FF]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(2,132,199,0.34),0_0_14px_-2px_rgba(56,189,248,0.42),inset_0_2px_4px_rgba(255,255,255,0.98)]'
@@ -75,7 +80,7 @@ export const OrderTabLogo: React.FC<{
         />
         <svg
           viewBox="0 0 32 32"
-          className={`relative z-10 w-[25px] h-[25px] ${
+          className={`relative z-10 ${iconSize} ${
             active
               ? 'drop-shadow-[0_3px_5px_rgba(7,37,79,0.42)]'
               : 'drop-shadow-[0_3px_5px_rgba(2,132,199,0.38)]'
@@ -136,7 +141,7 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'payment') {
     return (
       <span
-        className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
+        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
           active
             ? 'bg-gradient-to-br from-[#67E8F9] via-[#0EA5E9] to-[#0284C7] border-white/90 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.56),0_0_16px_-2px_rgba(56,189,248,0.6),inset_0_2px_4px_rgba(255,255,255,0.75)]'
             : 'bg-gradient-to-br from-white/94 via-[#E2F7F6]/90 to-[#BEEBF4]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(14,165,233,0.34),0_0_14px_-2px_rgba(56,189,248,0.44),inset_0_2px_4px_rgba(255,255,255,0.98)]'
@@ -149,7 +154,7 @@ export const OrderTabLogo: React.FC<{
         {/* Sleek 3D diagonal blue credit card + glossy gold coin (matching uploaded images (1).png) */}
         <svg
           viewBox="0 0 32 32"
-          className="relative z-10 w-[26px] h-[26px] drop-shadow-[0_3px_5px_rgba(29,78,216,0.38)]"
+          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(29,78,216,0.38)]`}
           aria-hidden="true"
         >
           <defs>
@@ -227,7 +232,7 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'packing') {
     return (
       <span
-        className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
+        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
           active
             ? 'bg-gradient-to-br from-[#818CF8] via-[#6366F1] to-[#4338CA] border-white/90 shadow-[0_10px_22px_-4px_rgba(79,70,229,0.56),0_0_16px_-2px_rgba(129,140,248,0.6),inset_0_2px_4px_rgba(255,255,255,0.72)]'
             : 'bg-gradient-to-br from-white/94 via-[#F1EEFF]/90 to-[#DBD0FF]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(99,102,241,0.34),0_0_14px_-2px_rgba(165,180,252,0.46),inset_0_2px_4px_rgba(255,255,255,0.98)]'
@@ -240,7 +245,7 @@ export const OrderTabLogo: React.FC<{
         {/* Volumetric 3D indigo/purple & white parcel box with tape & shipping label lines (matching uploaded images (2).png) */}
         <svg
           viewBox="0 0 32 32"
-          className="relative z-10 w-[26px] h-[26px] drop-shadow-[0_3px_5px_rgba(67,56,202,0.38)]"
+          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(67,56,202,0.38)]`}
           aria-hidden="true"
         >
           <defs>
@@ -314,7 +319,7 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'shipping') {
     return (
       <span
-        className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
+        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
           active
             ? 'bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] border-white/90 shadow-[0_10px_22px_-4px_rgba(234,88,12,0.56),0_0_16px_-2px_rgba(251,146,60,0.6),inset_0_2px_4px_rgba(255,255,255,0.72)]'
             : 'bg-gradient-to-br from-white/94 via-[#FFF1E6]/90 to-[#FFD8BA]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(249,115,22,0.34),0_0_14px_-2px_rgba(251,146,60,0.44),inset_0_2px_4px_rgba(255,255,255,0.98)]'
@@ -327,7 +332,7 @@ export const OrderTabLogo: React.FC<{
         {/* Modern 3D orange-and-white delivery rider on scooter with speed lines (matching uploaded images (3).png) */}
         <svg
           viewBox="0 0 32 32"
-          className="relative z-10 w-[26px] h-[26px] drop-shadow-[0_3px_5px_rgba(194,65,12,0.38)]"
+          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(194,65,12,0.38)]`}
           aria-hidden="true"
         >
           <defs>
@@ -403,7 +408,7 @@ export const OrderTabLogo: React.FC<{
   /* 5. Order History (ປະຫວັດສັ່ງຊື້) — Clean 3D slate-blue and white receipt icon */
   return (
     <span
-      className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
+      className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
         active
           ? 'bg-gradient-to-br from-[#475569] via-[#1E3A5F] to-[#0A2540] border-white/85 shadow-[0_10px_22px_-4px_rgba(15,23,42,0.52),0_0_16px_-2px_rgba(100,116,139,0.55),inset_0_2px_4px_rgba(255,255,255,0.5)]'
           : 'bg-gradient-to-br from-white/94 via-[#EFF4FA]/90 to-[#D3E0EE]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(51,65,85,0.28),0_0_14px_-2px_rgba(148,163,184,0.4),inset_0_2px_4px_rgba(255,255,255,0.98)]'
@@ -415,7 +420,7 @@ export const OrderTabLogo: React.FC<{
       />
       <svg
         viewBox="0 0 32 32"
-        className="relative z-10 w-[24px] h-[24px] drop-shadow-[0_3px_5px_rgba(15,23,42,0.32)]"
+        className={`relative z-10 ${iconSizeSm} drop-shadow-[0_3px_5px_rgba(15,23,42,0.32)]`}
         aria-hidden="true"
       >
         <defs>
@@ -727,6 +732,7 @@ interface CartHubTabsBarProps {
   language: AppLanguage;
   counts: Record<CartHubTab, number>;
   orders?: OrderRecord[];
+  compact?: boolean;
 }
 
 export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
@@ -735,6 +741,7 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
   language,
   counts,
   orders = [],
+  compact = false,
 }) => {
   const t = TRANSLATIONS[language];
   const tabs: Array<{ id: CartHubTab; label: string }> = [
@@ -787,11 +794,15 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
 
   return (
     <div
-      className="px-2 sm:px-4 py-3 bg-transparent shrink-0 space-y-2.5"
+      className={
+        compact
+          ? 'px-1 py-0.5 bg-transparent shrink-0 space-y-1.5'
+          : 'px-2 sm:px-4 py-3 bg-transparent shrink-0 space-y-2.5'
+      }
       role="tablist"
       aria-label="Cart and order tracking navigation"
     >
-      <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+      <div className={compact ? 'grid grid-cols-5 gap-1 sm:gap-1.5' : 'grid grid-cols-5 gap-1.5 sm:gap-2.5'}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const badgeCount = counts[tab.id] || 0;
@@ -802,18 +813,26 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => onChangeTab(tab.id)}
-              className={`group relative flex flex-col items-center justify-start gap-1.5 py-2.5 px-1.5 rounded-2xl transition-all duration-200 cursor-pointer ${
+              className={`group relative flex flex-col items-center justify-start transition-all duration-200 cursor-pointer ${
+                compact
+                  ? 'gap-1 py-1.5 px-1 rounded-xl'
+                  : 'gap-1.5 py-2.5 px-1.5 rounded-2xl'
+              } ${
                 isActive
                   ? 'bg-gradient-to-b from-[#EAF6FF]/95 via-[#DEF1FF]/90 to-[#CEE9FF]/86 border border-white/95 shadow-[0_10px_24px_-10px_rgba(2,132,199,0.42),inset_0_1.5px_2px_rgba(255,255,255,1)]'
                   : 'border border-transparent hover:bg-white/60 hover:border-white/85 hover:shadow-[0_6px_16px_-8px_rgba(7,37,79,0.18)]'
               }`}
             >
               <div className="relative">
-                <OrderTabLogo tab={tab.id} active={isActive} />
+                <OrderTabLogo tab={tab.id} active={isActive} compact={compact} />
                 {badgeCount > 0 && (
                   <span
                     key={`${tab.id}-${badgeCount}`}
-                    className={`absolute -top-1.5 -right-2 min-w-[20px] h-[20px] px-1 rounded-full text-[10px] font-extrabold font-mono-tabular flex items-center justify-center animate-cart-pop ${
+                    className={`absolute -top-1.5 -right-2 px-1 rounded-full font-extrabold font-mono-tabular flex items-center justify-center animate-cart-pop ${
+                      compact
+                        ? 'min-w-[18px] h-[18px] text-[9.5px]'
+                        : 'min-w-[20px] h-[20px] text-[10px]'
+                    } ${
                       tab.id === 'shipping'
                         ? 'bg-gradient-to-b from-[#FB923C] to-[#EA580C] text-white border border-white/85 shadow-[0_4px_10px_rgba(234,88,12,0.55)]'
                         : tab.id === 'history'
@@ -826,14 +845,22 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
                 )}
               </div>
               <span
-                className={`text-[10.5px] sm:text-xs leading-tight text-center font-extrabold line-clamp-2 ${
+                className={`leading-tight text-center font-extrabold ${
+                  compact
+                    ? 'text-[10.5px] truncate max-w-full'
+                    : 'text-[10.5px] sm:text-xs line-clamp-2'
+                } ${
                   isActive ? 'text-[#0A2540]' : 'text-[#3C5675] group-hover:text-[#0A2540]'
                 }`}
               >
                 {tab.label}
               </span>
               {isActive && (
-                <span className="w-7 h-[3px] rounded-full bg-gradient-to-r from-[#38BDF8] to-[#0284C7] shadow-[0_0_8px_rgba(14,165,233,0.7)] mt-0.5" />
+                <span
+                  className={`h-[3px] rounded-full bg-gradient-to-r from-[#38BDF8] to-[#0284C7] shadow-[0_0_8px_rgba(14,165,233,0.7)] ${
+                    compact ? 'w-6' : 'w-7 mt-0.5'
+                  }`}
+                />
               )}
             </button>
           );

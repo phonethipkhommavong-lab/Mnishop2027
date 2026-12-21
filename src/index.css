@@ -2514,3 +2514,39 @@ html.ms-tab-hidden [data-customer-portal="true"] .floating-pill-nav .fp-center .
     display: none !important;
   }
 }
+
+/* Thin sky-blue internal scrollbar for Desktop/iPad Checkout columns & >5 items box */
+.ms-checkout-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(2, 132, 199, 0.28) transparent;
+}
+
+.ms-checkout-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.ms-checkout-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ms-checkout-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(2, 132, 199, 0.28);
+  border-radius: 9999px;
+}
+
+.ms-checkout-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(2, 132, 199, 0.5);
+}
+
+html[data-theme="dark"] .ms-checkout-scroll {
+  scrollbar-color: rgba(125, 211, 252, 0.32) transparent;
+}
+
+html[data-theme="dark"] .ms-checkout-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(125, 211, 252, 0.32);
+}
+
+html[data-theme="dark"] .ms-checkout-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(125, 211, 252, 0.55);
+}

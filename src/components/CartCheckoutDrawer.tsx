@@ -20,6 +20,9 @@ import {
   X,
   XCircle,
   SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  Copy,
 } from 'lucide-react';
 import { CreditCardCheckIcon } from './ChatAndPayIcons';
 import {
@@ -230,6 +233,15 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   const [slipError, setSlipError] = useState<string | null>(null);
   const slipFileInputRef = useRef<HTMLInputElement | null>(null);
   const notifiedQrOrdersRef = useRef<Set<string>>(new Set());
+  const [isDesktopItemsExpanded, setIsDesktopItemsExpanded] = useState(false);
+  const [copiedBankAccount, setCopiedBankAccount] = useState(false);
+
+  // Reset desktop >5 items expansion when drawer closes or cart drops to <= 5 items
+  useEffect(() => {
+    if (!open || cart.length <= 5) {
+      setIsDesktopItemsExpanded(false);
+    }
+  }, [open, cart.length]);
 
   // Sync selected keys when items are added/removed from cart; newly added items default to checked
   useEffect(() => {
@@ -681,8 +693,20 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     onClose();
   };
 
+  const isCheckoutView =
+    activeTab === 'cart' && step !== 'payment-qr' && cart.length > 0;
+  const hasMoreThanFiveItems = cart.length > 5;
+
+  const handleCopyBankAccount = () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(adminReceivingBank.accountNumber).catch(() => {});
+    }
+    setCopiedBankAccount(true);
+    window.setTimeout(() => setCopiedBankAccount(false), 1500);
+  };
+
   const renderFeeSummary = () => (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-2 md:space-y-1 text-sm md:text-xs">
       <div className="flex items-center justify-between text-slate-600">
         <span>
           {t.subtotalLabel} ({totals.totalUnits} {t.itemsUnit})
@@ -704,7 +728,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       <div className="flex items-start justify-between gap-2 text-slate-600">
         <div>
           <p className="leading-snug">{t.systemFeeLabel}</p>
-          <p className="text-[11px] text-slate-400 font-mono-tabular">
+          <p className="text-[11px] md:text-[10px] text-slate-400 font-mono-tabular">
             {formatPrice(SYSTEM_FEE_PER_ITEM)} / {t.itemsUnit}
             {totals.totalUnits > 0 ? ` × ${totals.totalUnits}` : ''}
           </p>
@@ -717,7 +741,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       <div className="flex items-start justify-between gap-2 text-slate-600">
         <div>
           <p className="leading-snug">{t.shippingSizeFeeLabel}</p>
-          <p className="text-[11px] text-slate-400 font-mono-tabular">
+          <p className="text-[11px] md:text-[10px] text-slate-400 font-mono-tabular">
             S {formatPrice(7000)} · M {formatPrice(10000)} · L+ {formatPrice(15000)}
           </p>
         </div>
@@ -742,9 +766,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between text-base font-bold text-sky-950 pt-2.5 border-t border-sky-200">
+      <div className="flex items-center justify-between text-base md:text-sm font-bold text-sky-950 pt-2.5 md:pt-1.5 border-t border-sky-200">
         <span>{t.grandTotalLabel}</span>
-        <span className="font-mono-tabular text-lg text-sky-700">
+        <span className="font-mono-tabular text-lg md:text-xl text-[#0284C7]">
           {formatPrice(finalPayableTotal)}
         </span>
       </div>
@@ -754,26 +778,50 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   return (
     <div
       data-fullscreen-dialog="true"
-      className="fixed inset-0 z-40 w-full h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y bg-transparent"
+      className={`fixed inset-0 z-40 w-full h-[100dvh] overflow-y-auto overscroll-contain touch-pan-y bg-transparent ${
+        isCheckoutView ? 'md:overflow-hidden' : ''
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={t.myCartTitle}
     >
-      <AmbientGlassBackground />
-      <div className="relative z-10 w-full min-h-full flex flex-col glass-surface-scope">
+      <AmbientGlassBackground variant="customer" />
+      <div
+        className={`relative z-10 w-full min-h-full flex flex-col glass-surface-scope ${
+          isCheckoutView ? 'md:h-full md:min-h-0' : ''
+        }`}
+      >
+        {/* Desktop/iPad Top #0284C7 Accent Bar */}
+        {isCheckoutView && (
+          <div
+            aria-hidden="true"
+            className="hidden md:block w-full h-1 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#0369A1] shrink-0"
+          />
+        )}
+
         {/* Top Header — Frosted Translucent Glass */}
-        <header className="w-full bg-white/74 backdrop-blur-2xl border-b border-white/85 shadow-[0_6px_24px_-12px_rgba(7,37,79,0.2)]">
-          <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-4 flex items-center justify-between gap-4">
+        <header className="w-full shrink-0 bg-white/74 backdrop-blur-2xl border-b border-white/85 shadow-[0_6px_24px_-12px_rgba(7,37,79,0.2)]">
+          <div
+            className={`w-full flex items-center justify-between gap-4 ${
+              isCheckoutView
+                ? 'md:max-w-[1440px] md:mx-auto px-4 sm:px-6 md:px-5 lg:px-6 xl:px-8 py-4 md:py-2.5 lg:py-3'
+                : 'max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-4'
+            }`}
+          >
             <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#0A2540] truncate">
+              <h2
+                className={`font-display font-extrabold text-[#0A2540] truncate ${
+                  isCheckoutView ? 'text-lg sm:text-xl md:text-lg lg:text-xl' : 'text-lg sm:text-xl'
+                }`}
+              >
                 {getHeaderTitle()}
               </h2>
-              {activeTab === 'cart' && step !== 'payment-qr' && cart.length > 0 && (
-                <p className="text-xs text-[#3C5675] mt-0.5">
+              {isCheckoutView && (
+                <p className="text-xs md:text-[11px] text-[#3C5675] mt-0.5 md:truncate">
                   {language === 'th'
                     ? 'ตรวจสอบรายการสินค้า เลือกที่ตั้งจัดส่ง ใช้โค้ดส่วนลด/พอยต์ และสรุปยอดชำระในหน้าเดียว'
                     : language === 'en'
-                    ? 'Review items, select delivery address, apply vouchers/credits & pay all in one scrollable page'
+                    ? 'Review items, select delivery address, apply vouchers/credits & pay all in one page'
                     : language === 'zh'
                     ? '单页顺畅结算：核对商品、选择收货地址、使用优惠券/积分并完成支付'
                     : 'ກວດສອບລາຍການສິນຄ້າ ເລືອກທີ່ຕັ້ງຈັດສົ່ງ ໃຊ້ສ່ວນຫຼຸດ/ຍອດສະສົມ ແລະ ສະຫຼຸບຍອດຊຳລະໃນໜ້າດຽວ'}
@@ -793,8 +841,12 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           </div>
         </header>
 
-        {/* 5-Menu Order Tracking Hub Bar — Frosted Glass */}
-        <div className="w-full bg-white/62 backdrop-blur-xl border-b border-white/80">
+        {/* 5-Menu Order Tracking Hub Bar — Frosted Glass (kept under header on Mobile & non-checkout tabs; moved into Left Column on Desktop/iPad Checkout) */}
+        <div
+          className={`w-full bg-white/62 backdrop-blur-xl border-b border-white/80 shrink-0 ${
+            isCheckoutView ? 'md:hidden' : ''
+          }`}
+        >
           <div className="w-full max-w-none px-1 sm:px-4 lg:px-6 xl:px-10">
             <CartHubTabsBar
               activeTab={activeTab}
@@ -806,8 +858,14 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           </div>
         </div>
 
-        {/* Full-Screen Scrollable Main Content */}
-        <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8 pb-20">
+        {/* Full-Screen Main Content (Fit-to-Screen on Desktop/iPad Checkout) */}
+        <div
+          className={
+            isCheckoutView
+              ? 'w-full md:max-w-[1440px] md:mx-auto px-4 sm:px-6 md:px-4 lg:px-6 xl:px-8 py-6 sm:py-8 pb-20 md:py-2.5 lg:py-3 md:pb-3 md:flex-1 md:min-h-0 md:overflow-hidden'
+              : 'w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8 pb-20'
+          }
+        >
           {activeTab !== 'cart' && !(activeTab === 'payment' && step === 'payment-qr' && pendingOrder) ? (
             <CartOrderStatusPanels
               activeTab={activeTab}
@@ -1374,380 +1432,478 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </button>
             </div>
           ) : (
-            <div className="space-y-6">
-              {/* SECTION 1: Ordered Items List */}
-              <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sky-100">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-7 h-7 rounded-xl bg-sky-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                      1
-                    </span>
-                    <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
-                      {language === 'th'
-                        ? 'รายการสินค้าที่สั่งซื้อ'
-                        : language === 'en'
-                        ? 'Ordered Items'
-                        : language === 'zh'
-                        ? '订购商品清单'
-                        : 'ລາຍການສິນຄ້າທີ່ສັ່ງຊື້'}
-                    </h3>
-                  </div>
-                  <span className="text-xs font-semibold text-sky-800 font-mono-tabular">
-                    {t.selectedItemsLabel}: {selectedItems.length}/{cart.length} ({totals.totalUnits} {t.itemsUnit})
-                  </span>
+            <div className="space-y-6 md:space-y-0 md:grid md:grid-cols-12 md:gap-3 lg:gap-4 xl:gap-5 md:h-full md:min-h-0 md:items-stretch">
+              {/* LEFT COLUMN: 5-Step Status Card (Desktop/iPad) + Section 1 (Items) + Section 2 (Delivery Address) */}
+              <div className="space-y-6 md:space-y-0 md:col-span-7 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
+                {/* Desktop/iPad 5-Step Status Card (all 5 existing 3D icons preserved) */}
+                <div className="hidden md:block bg-white/95 border border-sky-100 rounded-2xl p-2 shadow-xs shrink-0">
+                  <CartHubTabsBar
+                    compact
+                    activeTab={activeTab}
+                    onChangeTab={handleTabChange}
+                    language={language}
+                    counts={tabCounts}
+                    orders={orders}
+                  />
                 </div>
 
-                {/* Compact Select All Row */}
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-100">
-                <button
-                  type="button"
-                  onClick={toggleSelectAll}
-                  className="inline-flex items-center gap-2 text-xs font-bold text-slate-900"
-                >
-                  <span
-                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                      allSelected
-                        ? 'bg-sky-600 border-sky-600 text-white'
-                        : 'bg-white border-slate-300 text-transparent'
-                    }`}
-                  >
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </span>
-                  <span>{t.selectAllItems}</span>
-                </button>
-                <span className="text-[11px] font-semibold text-sky-800 font-mono-tabular">
-                  {t.selectedItemsLabel}: {selectedItems.length}/{cart.length}
-                </span>
-              </div>
+                {/* SECTION 1: Ordered Items List */}
+                <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-4 md:space-y-2 md:shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 md:pb-2 border-b border-sky-100">
+                    <div className="flex items-center gap-2.5 md:gap-2">
+                      <span className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <h3 className="font-display text-sm sm:text-base md:text-sm font-bold text-slate-900">
+                        {language === 'th'
+                          ? 'รายการสินค้าที่สั่งซื้อ'
+                          : language === 'en'
+                          ? 'Ordered Items'
+                          : language === 'zh'
+                          ? '订购商品清单'
+                          : 'ລາຍການສິນຄ້າທີ່ສັ່ງຊື້'}
+                      </h3>
+                    </div>
 
-              {/* Compact, Full-Visibility Vertical Rows (No Cropped Images / No Cut-Off Text) */}
-              <div className="flex flex-col space-y-2">
-                {cart.map((item) => {
-                  const key = getCartItemKey(item);
-                  const isChecked = selectedKeys.includes(key);
-                  const unitPrice =
-                    item.product.price +
-                    (item.selectedSize?.priceDelta || 0) +
-                    (item.customOptionsPriceDelta || 0);
-                  const sizeId = item.selectedSize?.id;
-                  const sizeTier = getShippingSizeTier(item.selectedSize);
-                  const sizeShippingUnit = getProductUnitShippingFee(
-                    item.product,
-                    item.selectedSize
-                  );
-
-                  return (
-                    <div
-                      key={key}
-                      className={`p-2.5 sm:p-3 rounded-xl border transition-colors ${
-                        isChecked
-                          ? 'bg-sky-50/45 border-sky-500'
-                          : 'bg-white border-slate-200 hover:border-sky-200'
-                      }`}
-                    >
-                      {/* Top Row: Checkbox + Uncropped Thumbnail + Full Title & Specs */}
-                      <div className="flex items-start gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleSelectItem(key)}
-                          aria-pressed={isChecked}
-                          aria-label={getLocalizedProductName(item.product, language)}
-                          className={`mt-1 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                            isChecked
-                              ? 'bg-sky-600 border-sky-600 text-white'
-                              : 'bg-white border-slate-300 text-transparent hover:border-sky-400'
+                    <div className="flex items-center gap-2.5 md:gap-3">
+                      <span className="text-xs md:text-[11px] font-semibold text-[#0284C7] md:bg-[#F0F7FF] md:border md:border-[#7DD3FC]/70 md:px-2 md:py-0.5 md:rounded-full font-mono-tabular">
+                        {t.selectedItemsLabel}: {selectedItems.length}/{cart.length} ({totals.totalUnits} {t.itemsUnit})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={toggleSelectAll}
+                        className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 hover:text-[#0284C7] cursor-pointer transition-colors"
+                      >
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                            allSelected
+                              ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                              : 'bg-white border-slate-300 text-transparent'
                           }`}
                         >
                           <Check className="w-3 h-3 stroke-[3]" />
-                        </button>
+                        </span>
+                        <span>{t.selectAllItems}</span>
+                      </button>
+                    </div>
+                  </div>
 
-                        {/* Uncropped Product Thumbnail */}
+                  {/* Compact Select All Row (Mobile only; Desktop/iPad uses inline header toggle above) */}
+                  <div className="flex md:hidden items-center justify-between px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-100">
+                    <button
+                      type="button"
+                      onClick={toggleSelectAll}
+                      className="inline-flex items-center gap-2 text-xs font-bold text-slate-900"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                          allSelected
+                            ? 'bg-sky-600 border-sky-600 text-white'
+                            : 'bg-white border-slate-300 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                      <span>{t.selectAllItems}</span>
+                    </button>
+                    <span className="text-[11px] font-semibold text-sky-800 font-mono-tabular">
+                      {t.selectedItemsLabel}: {selectedItems.length}/{cart.length}
+                    </span>
+                  </div>
+
+                  {/* Product List: <=5 normal flow; >5 shows first 5 + "ดูเพิ่มเติม" button opening internal scroll box (Desktop/iPad only) */}
+                  <div
+                    className={`flex flex-col space-y-2 md:space-y-1.5 ${
+                      hasMoreThanFiveItems && isDesktopItemsExpanded
+                        ? 'md:max-h-[260px] lg:max-h-[295px] xl:max-h-[340px] md:overflow-y-auto md:overscroll-contain md:pr-1.5 md:rounded-xl md:border md:border-sky-100 md:bg-sky-50/25 md:p-1.5 ms-checkout-scroll'
+                        : ''
+                    }`}
+                  >
+                    {cart.map((item, idx) => {
+                      const key = getCartItemKey(item);
+                      const isChecked = selectedKeys.includes(key);
+                      const hiddenOnCollapsedDesktop =
+                        hasMoreThanFiveItems && !isDesktopItemsExpanded && idx >= 5;
+                      const unitPrice =
+                        item.product.price +
+                        (item.selectedSize?.priceDelta || 0) +
+                        (item.customOptionsPriceDelta || 0);
+                      const sizeId = item.selectedSize?.id;
+                      const sizeTier = getShippingSizeTier(item.selectedSize);
+                      const sizeShippingUnit = getProductUnitShippingFee(
+                        item.product,
+                        item.selectedSize
+                      );
+
+                      return (
                         <div
-                          onClick={() => toggleSelectItem(key)}
-                          className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-[#F4F9FD] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
+                          key={key}
+                          className={`p-2.5 sm:p-3 md:p-2 rounded-xl border transition-colors ${
+                            hiddenOnCollapsedDesktop ? 'md:hidden' : ''
+                          } ${
+                            isChecked
+                              ? 'bg-sky-50/45 border-[#0284C7]/65'
+                              : 'bg-white border-slate-200 hover:border-sky-200'
+                          }`}
                         >
-                          {item.product.image?.trim() ? (
-                            <img
-                              src={item.product.image.trim()}
-                              alt={getLocalizedProductName(item.product, language)}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-contain"
-                            />
-                          ) : null}
-                        </div>
+                          {/* Responsive Row: Stacked on Mobile, Compact Single-Row on Desktop/iPad */}
+                          <div className="md:flex md:items-center md:justify-between md:gap-2.5">
+                            {/* Checkbox + Uncropped Thumbnail + Full Title & Specs */}
+                            <div className="flex items-start md:items-center gap-2.5 md:gap-2 min-w-0 md:flex-1">
+                              <button
+                                type="button"
+                                onClick={() => toggleSelectItem(key)}
+                                aria-pressed={isChecked}
+                                aria-label={getLocalizedProductName(item.product, language)}
+                                className={`mt-1 md:mt-0 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                                  isChecked
+                                    ? 'bg-[#0284C7] border-[#0284C7] text-white'
+                                    : 'bg-white border-slate-300 text-transparent hover:border-sky-400'
+                                }`}
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </button>
 
-                        {/* Full Product Title & Metadata (No Truncation) */}
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <button
-                            type="button"
-                            onClick={() => toggleSelectItem(key)}
-                            className="text-left block w-full"
-                          >
-                            <h3 className="text-xs font-bold text-slate-900 leading-snug break-words">
-                              {getLocalizedProductName(item.product, language)}
-                            </h3>
-                          </button>
+                              {/* Uncropped Product Thumbnail */}
+                              <div
+                                onClick={() => toggleSelectItem(key)}
+                                className="w-14 h-14 sm:w-16 sm:h-16 md:w-11 md:h-11 lg:w-12 lg:h-12 rounded-lg bg-[#F4F9FD] border border-sky-100 p-1 flex items-center justify-center shrink-0 cursor-pointer"
+                              >
+                                {item.product.image?.trim() ? (
+                                  <img
+                                    src={item.product.image.trim()}
+                                    alt={getLocalizedProductName(item.product, language)}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-contain"
+                                  />
+                                ) : null}
+                              </div>
 
-                          <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-600">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200">
-                              <span
-                                className="w-2 h-2 rounded-full border border-slate-300 shrink-0"
-                                style={{ backgroundColor: item.variant.colorHex }}
-                              />
-                              <span>{getLocalizedColorLabel(item.variant, language)}</span>
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-900 font-semibold">
-                              {t.sizeLabel}: {item.selectedSize?.label || 'M'}
-                            </span>
-                            {item.selectedBrand && (
-                              <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold">
-                                {item.selectedBrand}
-                              </span>
-                            )}
-                            {item.selectedCustomOptions &&
-                              Object.entries(item.selectedCustomOptions).map(
-                                ([groupName, choiceLabel]) => (
-                                  <span
-                                    key={`${groupName}-${choiceLabel}`}
-                                    className="px-1.5 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-800 font-semibold"
-                                  >
-                                    {groupName}: {choiceLabel}
-                                  </span>
-                                )
-                              )}
-                            <span className="text-[10px] text-slate-500 font-mono-tabular">
-                              ({sizeTier} {formatPrice(sizeShippingUnit)})
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                              {/* Product Title & Metadata */}
+                              <div className="flex-1 min-w-0 space-y-1 md:space-y-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSelectItem(key)}
+                                  className="text-left block w-full cursor-pointer"
+                                >
+                                  <h3 className="text-xs font-bold text-slate-900 leading-snug break-words md:truncate">
+                                    {getLocalizedProductName(item.product, language)}
+                                  </h3>
+                                </button>
 
-                      {/* Inline Edit Variant (Color / Size / Brand) inside Cart */}
-                      {editingCartKey === key && onUpdateCartItemVariant && (
-                        <div className="mt-2.5 p-3 rounded-xl bg-white border border-sky-200 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <p className="text-[11px] font-bold text-sky-950">
-                              ແກ້ໄຂສີ / ຂະໜາດ / ແບຣນກ່ອນຊຳລະເງິນ
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setEditingCartKey(null)}
-                              className="text-[11px] font-bold text-sky-700 hover:underline"
-                            >
-                              ສຳເລັດ
-                            </button>
-                          </div>
-
-                          {/* Color */}
-                          <div className="space-y-1">
-                            <p className="text-[10px] font-semibold text-slate-500">ສີສິນຄ້າ:</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {item.product.variants.map((v) => {
-                                const isActive = v.id === item.variant.id;
-                                return (
-                                  <button
-                                    key={v.id}
-                                    type="button"
-                                    onClick={() => {
-                                      onUpdateCartItemVariant(key, { variant: v });
-                                      const nextKey = getCartItemKey({ ...item, variant: v });
-                                      setEditingCartKey(nextKey);
-                                      setSelectedKeys((prev) =>
-                                        prev.map((k) => (k === key ? nextKey : k))
-                                      );
-                                    }}
-                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border ${
-                                      isActive
-                                        ? 'border-sky-600 bg-sky-50 text-sky-900'
-                                        : 'border-slate-200 bg-white text-slate-700'
-                                    }`}
-                                  >
+                                <div className="flex flex-wrap items-center gap-1 text-[11px] md:text-[10px] text-slate-600">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 md:py-0 rounded bg-white border border-slate-200">
                                     <span
-                                      className="w-2.5 h-2.5 rounded-full border border-slate-300"
-                                      style={{ backgroundColor: v.colorHex }}
+                                      className="w-2 h-2 rounded-full border border-slate-300 shrink-0"
+                                      style={{ backgroundColor: item.variant.colorHex }}
                                     />
-                                    <span>{getLocalizedColorLabel(v, language)}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* Size */}
-                          <div className="space-y-1">
-                            <p className="text-[10px] font-semibold text-slate-500">ຂະໜາດ:</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {(item.product.sizes?.length
-                                ? item.product.sizes
-                                : getDefaultSizesForCategory(item.product.category)
-                              ).map((sz) => {
-                                const isActive = sz.id === item.selectedSize?.id;
-                                return (
-                                  <button
-                                    key={sz.id}
-                                    type="button"
-                                    onClick={() => {
-                                      onUpdateCartItemVariant(key, { selectedSize: sz });
-                                      const nextKey = getCartItemKey({ ...item, selectedSize: sz });
-                                      setEditingCartKey(nextKey);
-                                      setSelectedKeys((prev) =>
-                                        prev.map((k) => (k === key ? nextKey : k))
-                                      );
-                                    }}
-                                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
-                                      isActive
-                                        ? 'border-sky-600 bg-sky-50 text-sky-900'
-                                        : 'border-slate-200 bg-white text-slate-700'
-                                    }`}
-                                  >
-                                    {sz.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* Brand */}
-                          {item.product.brandOptions && item.product.brandOptions.length > 0 && (
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-semibold text-slate-500">ແບຣນ:</p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {item.product.brandOptions.map((br) => {
-                                  const isActive =
-                                    (item.selectedBrand || item.product.brandOptions?.[0]) === br;
-                                  return (
-                                    <button
-                                      key={br}
-                                      type="button"
-                                      onClick={() => {
-                                        onUpdateCartItemVariant(key, { selectedBrand: br });
-                                        const nextKey = getCartItemKey({ ...item, selectedBrand: br });
-                                        setEditingCartKey(nextKey);
-                                        setSelectedKeys((prev) =>
-                                          prev.map((k) => (k === key ? nextKey : k))
-                                        );
-                                      }}
-                                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
-                                        isActive
-                                          ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
-                                          : 'border-slate-200 bg-white text-slate-700'
-                                      }`}
-                                    >
-                                      {br}
-                                    </button>
-                                  );
-                                })}
+                                    <span>{getLocalizedColorLabel(item.variant, language)}</span>
+                                  </span>
+                                  <span className="px-1.5 py-0.5 md:py-0 rounded bg-white border border-sky-200 text-sky-900 font-semibold">
+                                    {t.sizeLabel}: {item.selectedSize?.label || 'M'}
+                                  </span>
+                                  {item.selectedBrand && (
+                                    <span className="px-1.5 py-0.5 md:py-0 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold">
+                                      {item.selectedBrand}
+                                    </span>
+                                  )}
+                                  {item.selectedCustomOptions &&
+                                    Object.entries(item.selectedCustomOptions).map(
+                                      ([groupName, choiceLabel]) => (
+                                        <span
+                                          key={`${groupName}-${choiceLabel}`}
+                                          className="px-1.5 py-0.5 md:py-0 rounded bg-violet-50 border border-violet-200 text-violet-800 font-semibold"
+                                        >
+                                          {groupName}: {choiceLabel}
+                                        </span>
+                                      )
+                                    )}
+                                  <span className="text-[10px] text-slate-500 font-mono-tabular">
+                                    ({sizeTier} {formatPrice(sizeShippingUnit)})
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          )}
-                        </div>
-                      )}
 
-                      {/* Bottom Row: Quantity Stepper + Edit Variant + Delete Button + Price */}
-                      <div className="mt-2 pt-2 border-t border-sky-100/80 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <div className="inline-flex items-center border border-sky-200 rounded-lg bg-white h-7">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onUpdateQuantity(
-                                  item.product.id,
-                                  item.variant.id,
-                                  sizeId,
-                                  -1,
-                                  item.selectedBrand
-                                )
-                              }
-                              className="px-2 h-full text-slate-600 hover:bg-sky-50 rounded-l-lg flex items-center justify-center"
-                              aria-label="Decrease quantity"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="px-2.5 text-xs font-bold font-mono-tabular text-slate-900">
-                              {item.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onUpdateQuantity(
-                                  item.product.id,
-                                  item.variant.id,
-                                  sizeId,
-                                  1,
-                                  item.selectedBrand
-                                )
-                              }
-                              className="px-2 h-full text-slate-600 hover:bg-sky-50 rounded-r-lg flex items-center justify-center"
-                              aria-label="Increase quantity"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
+                            {/* Bottom Row on Mobile / Right Controls & Price on Desktop/iPad */}
+                            <div className="mt-2 pt-2 border-t border-sky-100/80 md:mt-0 md:pt-0 md:border-t-0 flex flex-wrap md:flex-nowrap items-center justify-between md:justify-end gap-2 shrink-0">
+                              <div className="flex items-center gap-1.5 flex-wrap md:flex-nowrap">
+                                <div className="inline-flex items-center border border-sky-200 rounded-lg bg-white h-7 md:h-6">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateQuantity(
+                                        item.product.id,
+                                        item.variant.id,
+                                        sizeId,
+                                        -1,
+                                        item.selectedBrand
+                                      )
+                                    }
+                                    className="px-2 md:px-1.5 h-full text-slate-600 hover:bg-sky-50 rounded-l-lg flex items-center justify-center cursor-pointer"
+                                    aria-label="Decrease quantity"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="px-2.5 md:px-2 text-xs md:text-[11px] font-bold font-mono-tabular text-slate-900">
+                                    {item.quantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateQuantity(
+                                        item.product.id,
+                                        item.variant.id,
+                                        sizeId,
+                                        1,
+                                        item.selectedBrand
+                                      )
+                                    }
+                                    className="px-2 md:px-1.5 h-full text-slate-600 hover:bg-sky-50 rounded-r-lg flex items-center justify-center cursor-pointer"
+                                    aria-label="Increase quantity"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </div>
+
+                                {onUpdateCartItemVariant && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingCartKey((prev) => (prev === key ? null : key))
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 md:px-1.5 h-7 md:h-6 text-[11px] md:text-[10.5px] font-semibold text-[#0284C7] bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                                    title="ແກ້ໄຂຕົວເລືອກ"
+                                  >
+                                    <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                                    <span className="md:hidden lg:inline">ແກ້ໄຂຕົວເລືອກ</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onRemoveItem(
+                                      item.product.id,
+                                      item.variant.id,
+                                      sizeId,
+                                      item.selectedBrand
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 md:px-1.5 h-7 md:h-6 text-[11px] md:text-[10.5px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                                  aria-label={`${t.deleteItemBtn} ${getLocalizedProductName(item.product, language)}`}
+                                  title={t.deleteItemBtn}
+                                >
+                                  <Trash2 className="w-3 h-3 shrink-0" />
+                                  <span className="md:hidden lg:inline">{t.deleteItemBtn}</span>
+                                </button>
+                              </div>
+
+                              <div className="text-right ml-auto md:ml-1 md:min-w-[78px]">
+                                <p className="font-mono-tabular text-xs sm:text-sm md:text-xs font-bold text-[#0284C7] whitespace-nowrap">
+                                  {formatPrice(unitPrice * item.quantity)}
+                                </p>
+                                <p className="text-[10px] text-slate-400 font-mono-tabular whitespace-nowrap">
+                                  {formatPrice(unitPrice)} × {item.quantity}
+                                </p>
+                              </div>
+                            </div>
                           </div>
 
-                          {onUpdateCartItemVariant && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditingCartKey((prev) => (prev === key ? null : key))
-                              }
-                              className="inline-flex items-center gap-1 px-2 h-7 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition-colors whitespace-nowrap"
-                            >
-                              <SlidersHorizontal className="w-3 h-3 shrink-0" />
-                              <span>ແກ້ໄຂຕົວເລືອກ</span>
-                            </button>
+                          {/* Inline Edit Variant (Color / Size / Brand) inside Cart */}
+                          {editingCartKey === key && onUpdateCartItemVariant && (
+                            <div className="mt-2.5 p-3 rounded-xl bg-white border border-sky-200 space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <p className="text-[11px] font-bold text-sky-950">
+                                  ແກ້ໄຂສີ / ຂະໜາດ / ແບຣນກ່ອນຊຳລະເງິນ
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingCartKey(null)}
+                                  className="text-[11px] font-bold text-sky-700 hover:underline"
+                                >
+                                  ສຳເລັດ
+                                </button>
+                              </div>
+
+                              {/* Color */}
+                              <div className="space-y-1">
+                                <p className="text-[10px] font-semibold text-slate-500">ສີສິນຄ້າ:</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {item.product.variants.map((v) => {
+                                    const isActive = v.id === item.variant.id;
+                                    return (
+                                      <button
+                                        key={v.id}
+                                        type="button"
+                                        onClick={() => {
+                                          onUpdateCartItemVariant(key, { variant: v });
+                                          const nextKey = getCartItemKey({ ...item, variant: v });
+                                          setEditingCartKey(nextKey);
+                                          setSelectedKeys((prev) =>
+                                            prev.map((k) => (k === key ? nextKey : k))
+                                          );
+                                        }}
+                                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border ${
+                                          isActive
+                                            ? 'border-sky-600 bg-sky-50 text-sky-900'
+                                            : 'border-slate-200 bg-white text-slate-700'
+                                        }`}
+                                      >
+                                        <span
+                                          className="w-2.5 h-2.5 rounded-full border border-slate-300"
+                                          style={{ backgroundColor: v.colorHex }}
+                                        />
+                                        <span>{getLocalizedColorLabel(v, language)}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* Size */}
+                              <div className="space-y-1">
+                                <p className="text-[10px] font-semibold text-slate-500">ຂະໜາດ:</p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(item.product.sizes?.length
+                                    ? item.product.sizes
+                                    : getDefaultSizesForCategory(item.product.category)
+                                  ).map((sz) => {
+                                    const isActive = sz.id === item.selectedSize?.id;
+                                    return (
+                                      <button
+                                        key={sz.id}
+                                        type="button"
+                                        onClick={() => {
+                                          onUpdateCartItemVariant(key, { selectedSize: sz });
+                                          const nextKey = getCartItemKey({ ...item, selectedSize: sz });
+                                          setEditingCartKey(nextKey);
+                                          setSelectedKeys((prev) =>
+                                            prev.map((k) => (k === key ? nextKey : k))
+                                          );
+                                        }}
+                                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
+                                          isActive
+                                            ? 'border-sky-600 bg-sky-50 text-sky-900'
+                                            : 'border-slate-200 bg-white text-slate-700'
+                                        }`}
+                                      >
+                                        {sz.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* Brand */}
+                              {item.product.brandOptions && item.product.brandOptions.length > 0 && (
+                                <div className="space-y-1">
+                                  <p className="text-[10px] font-semibold text-slate-500">ແບຣນ:</p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {item.product.brandOptions.map((br) => {
+                                      const isActive =
+                                        (item.selectedBrand || item.product.brandOptions?.[0]) === br;
+                                      return (
+                                        <button
+                                          key={br}
+                                          type="button"
+                                          onClick={() => {
+                                            onUpdateCartItemVariant(key, { selectedBrand: br });
+                                            const nextKey = getCartItemKey({ ...item, selectedBrand: br });
+                                            setEditingCartKey(nextKey);
+                                            setSelectedKeys((prev) =>
+                                              prev.map((k) => (k === key ? nextKey : k))
+                                            );
+                                          }}
+                                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold border ${
+                                            isActive
+                                              ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
+                                              : 'border-slate-200 bg-white text-slate-700'
+                                          }`}
+                                        >
+                                          {br}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           )}
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onRemoveItem(
-                                item.product.id,
-                                item.variant.id,
-                                sizeId,
-                                item.selectedBrand
-                              )
-                            }
-                            className="inline-flex items-center gap-1 px-2 h-7 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap"
-                            aria-label={`${t.deleteItemBtn} ${getLocalizedProductName(item.product, language)}`}
-                          >
-                            <Trash2 className="w-3 h-3 shrink-0" />
-                            <span>{t.deleteItemBtn}</span>
-                          </button>
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        <div className="text-right ml-auto">
-                          <p className="font-mono-tabular text-xs sm:text-sm font-bold text-sky-900 whitespace-nowrap">
-                            {formatPrice(unitPrice * item.quantity)}
-                          </p>
-                          <p className="text-[10px] text-slate-400 font-mono-tabular whitespace-nowrap">
-                            {formatPrice(unitPrice)} × {item.quantity}
-                          </p>
-                        </div>
-                      </div>
+                  {/* Desktop/iPad "ดูเพิ่มเติม" / "ย่อรายการ" toggle ONLY when cart has > 5 items */}
+                  {hasMoreThanFiveItems && (
+                    <div className="hidden md:flex items-center justify-between gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsDesktopItemsExpanded((prev) => !prev)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#F0F7FF] hover:bg-[#E0F2FE] text-[#0284C7] border border-[#7DD3FC]/80 rounded-xl py-1.5 px-3 text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        {isDesktopItemsExpanded ? (
+                          <>
+                            <ChevronUp className="w-4 h-4 shrink-0" />
+                            <span>
+                              {language === 'th'
+                                ? 'ย่อรายการสินค้า'
+                                : language === 'en'
+                                ? 'Show Less'
+                                : language === 'zh'
+                                ? '收起列表'
+                                : 'ຫຍໍ້ລາຍການສິນຄ້າ'}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-4 h-4 shrink-0" />
+                            <span>
+                              {language === 'th'
+                                ? `ดูเพิ่มเติม (อีก ${cart.length - 5} รายการ · ทั้งหมด ${cart.length} รายการ)`
+                                : language === 'en'
+                                ? `View More (+${cart.length - 5} more · ${cart.length} items)`
+                                : language === 'zh'
+                                ? `查看更多 (+${cart.length - 5} 件 · 共 ${cart.length} 件)`
+                                : `ເບິ່ງເພີ່ມເຕີມ (ອີກ ${cart.length - 5} ລາຍການ · ທັງໝົດ ${cart.length} ລາຍການ)`}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                      {isDesktopItemsExpanded && (
+                        <span className="text-[10.5px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                          {language === 'th'
+                            ? 'เลื่อนดูทั้งหมดภายในกล่องนี้'
+                            : language === 'en'
+                            ? 'Scroll inside box'
+                            : language === 'zh'
+                            ? '框内滚动查看'
+                            : 'ເລື່ອນເບິ່ງພາຍໃນກ່ອງນີ້'}
+                        </span>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
+                  )}
 
-              {selectedItems.length === 0 && (
-                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 text-center font-medium">
-                  {t.selectItemToPayHint}
-                </p>
-              )}
-              </section>
+                  {selectedItems.length === 0 && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 text-center font-medium">
+                      {t.selectItemToPayHint}
+                    </p>
+                  )}
+                </section>
 
               {/* SECTION 2: Shipping Location Selector & Recipient Contact */}
-              <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sky-100">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-7 h-7 rounded-xl bg-red-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+              <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-5 md:space-y-2.5 md:shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 md:pb-2 border-b border-sky-100">
+                  <div className="flex items-center gap-2.5 md:gap-2">
+                    <span className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                       2
                     </span>
-                    <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
+                    <h3 className="font-display text-sm sm:text-base md:text-sm font-bold text-slate-900">
                       {t.confirmAddressStepTitle} ({savedAddresses.length}/3)
                     </h3>
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-[11px] md:text-[10.5px] font-semibold text-slate-500">
                     {language === 'th'
                       ? 'เลือกจากโปรไฟล์เท่านั้น'
                       : language === 'en'
@@ -1759,14 +1915,14 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 </div>
 
                 {!currentCustomer && (
-                  <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="p-3.5 md:p-2.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3 text-xs">
                     <span className="text-sky-900">
                       ເຂົ້າສູ່ລະບົບເພື່ອໃຊ້ທີ່ຢູ່ທີ່ບັນທຶກໄວ້
                     </span>
                     <button
                       type="button"
                       onClick={onRequireLogin}
-                      className="px-3 py-1.5 font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg whitespace-nowrap shrink-0"
+                      className="px-3 py-1.5 font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       ເຂົ້າສູ່ລະບົບ
                     </button>
@@ -1774,10 +1930,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 )}
 
                 {/* Strictly Select Only From Saved Profile Shipping Addresses */}
-                <div className="space-y-3">
+                <div className="space-y-3 md:space-y-2">
                   {currentCustomer && savedAddresses.length > 0 ? (
                     <>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-2">
                       {savedAddresses.map((addr) => {
                         const isSelected = selectedAddressId === addr.id;
                         const cInfo = getCarrierInfoByNameOrId(
@@ -1791,32 +1947,32 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             key={addr.id}
                             type="button"
                             onClick={() => handleSelectSavedAddress(addr)}
-                            className={`w-full p-3.5 rounded-2xl border-2 text-left text-xs transition-colors flex items-center justify-between gap-3 ${
+                            className={`w-full p-3.5 md:p-2 rounded-2xl md:rounded-xl border-2 text-left text-xs transition-colors flex items-center justify-between gap-3 md:gap-2 cursor-pointer ${
                               isSelected
                                 ? 'border-red-600 bg-red-50/80 text-red-950'
                                 : 'border-red-100 bg-white text-slate-700 hover:border-red-300'
                             }`}
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-3 md:gap-2 min-w-0">
                               {cInfo && (
                                 <img
                                   src={cInfo.logoUrl}
                                   alt={cInfo.labels[language]}
-                                  className="w-10 h-10 rounded-xl bg-white p-1 border border-red-100 object-contain shrink-0"
+                                  className="w-10 h-10 md:w-8 md:h-8 rounded-xl md:rounded-lg bg-white p-1 border border-red-100 object-contain shrink-0"
                                 />
                               )}
                               <div className="min-w-0">
-                                <p className="font-bold text-sm truncate">
+                                <p className="font-bold text-sm md:text-xs truncate">
                                   {cInfo
                                     ? cInfo.labels[language]
                                     : addr.shippingBranch}
                                 </p>
-                                <p className="text-slate-700 truncate mt-0.5">
+                                <p className="text-slate-700 md:text-[11px] truncate mt-0.5">
                                   {addr.province}
                                   {addr.district ? ` · ${addr.district}` : ''}
                                 </p>
                                 {branchDisplay && (
-                                  <p className="text-red-700 font-semibold truncate mt-0.5">
+                                  <p className="text-red-700 font-semibold md:text-[10.5px] truncate mt-0.5">
                                     {t.branchNameLabel}: {branchDisplay}
                                   </p>
                                 )}
@@ -1824,7 +1980,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             </div>
 
                             <span
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              className={`w-5 h-5 md:w-4 md:h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                                 isSelected
                                   ? 'border-red-600 bg-red-600 text-white'
                                   : 'border-slate-300 bg-white'
@@ -1839,7 +1995,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       })}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 leading-relaxed">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] md:text-[10.5px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 md:px-2.5 py-2 md:py-1.5 leading-relaxed">
                       <p className="flex-1 min-w-[200px]">
                         {language === 'th'
                           ? 'เลือกได้เฉพาะที่ตั้งจัดส่งที่บันทึกไว้ในโปรไฟล์เท่านั้น หากเพิ่มที่อยู่ใหม่แล้วระบบจะพากลับหน้าชำระเงินอัตโนมัติ'
@@ -1870,37 +2026,39 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     </div>
                   </>
                 ) : (
-                  <div className="p-5 rounded-2xl bg-amber-50/80 border-2 border-amber-200 text-center space-y-3">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
-                      <MapPin className="w-5 h-5" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm font-bold text-amber-950">
-                        {language === 'th'
-                          ? 'ยังไม่มีที่ตั้งจัดส่งที่บันทึกไว้ในโปรไฟล์'
-                          : language === 'en'
-                          ? 'No Saved Shipping Address in Profile'
-                          : language === 'zh'
-                          ? '个人资料中尚未保存收货地址'
-                          : 'ຍັງບໍ່ມີທີ່ຕັ້ງຈັດສົ່ງທີ່ບັນທຶກໄວ້ໃນໂປຣໄຟລ໌'}
-                      </p>
-                      <p className="text-xs text-amber-900 leading-relaxed">
-                        {language === 'th'
-                          ? 'ไม่สามารถเพิ่มที่ตั้งจัดส่งในหน้าชำระเงินได้ กรุณาไปเพิ่มสถานที่จัดส่งในหน้าโปรไฟล์ก่อนทำการชำระเงิน'
-                          : language === 'en'
-                          ? 'New shipping locations cannot be added during checkout. Please save a shipping address in your Profile first.'
-                          : language === 'zh'
-                          ? '结算页面无法直接新增收货地址，请先前往个人资料页面添加收货地址后再付款。'
-                          : 'ບໍ່ສາມາດເພີ່ມທີ່ຕັ້ງຈັດສົ່ງໃນໜ້າຊຳລະເງິນໄດ້ ກະລຸນາໄປເພີ່ມສະຖານທີ່ຈັດສົ່ງໃນໜ້າໂປຣໄຟລ໌ກ່ອນຊຳລະເງິນ'}
-                      </p>
+                  <div className="p-5 md:p-2.5 rounded-2xl md:rounded-xl bg-amber-50/80 border-2 md:border border-amber-200 text-center md:text-left space-y-3 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
+                    <div className="space-y-3 md:space-y-0 md:flex md:items-center md:gap-2.5 min-w-0">
+                      <div className="w-11 h-11 md:w-9 md:h-9 rounded-2xl md:rounded-xl bg-amber-100 text-amber-700 mx-auto md:mx-0 flex items-center justify-center shrink-0">
+                        <MapPin className="w-5 h-5 md:w-4 md:h-4" />
+                      </div>
+                      <div className="space-y-1 md:space-y-0.5 min-w-0">
+                        <p className="text-sm md:text-xs font-bold text-amber-950">
+                          {language === 'th'
+                            ? 'ยังไม่มีที่ตั้งจัดส่งที่บันทึกไว้ในโปรไฟล์'
+                            : language === 'en'
+                            ? 'No Saved Shipping Address in Profile'
+                            : language === 'zh'
+                            ? '个人资料中尚未保存收货地址'
+                            : 'ຍັງບໍ່ມີທີ່ຕັ້ງຈັດສົ່ງທີ່ບັນທຶກໄວ້ໃນໂປຣໄຟລ໌'}
+                        </p>
+                        <p className="text-xs md:text-[10.5px] text-amber-900 leading-relaxed md:leading-snug">
+                          {language === 'th'
+                            ? 'ไม่สามารถเพิ่มที่ตั้งจัดส่งในหน้าชำระเงินได้ กรุณาไปเพิ่มสถานที่จัดส่งในหน้าโปรไฟล์ก่อนทำการชำระเงิน'
+                            : language === 'en'
+                            ? 'New shipping locations cannot be added during checkout. Please save a shipping address in your Profile first.'
+                            : language === 'zh'
+                            ? '结算页面无法直接新增收货地址，请先前往个人资料页面添加收货地址后再付款。'
+                            : 'ບໍ່ສາມາດເພີ່ມທີ່ຕັ້ງຈັດສົ່ງໃນໜ້າຊຳລະເງິນໄດ້ ກະລຸນາໄປເພີ່ມສະຖານທີ່ຈັດສົ່ງໃນໜ້າໂປຣໄຟລ໌ກ່ອນຊຳລະເງິນ'}
+                        </p>
+                      </div>
                     </div>
                     {onGoToProfileAddress && (
                       <button
                         type="button"
                         onClick={onGoToProfileAddress}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors shadow-xs"
+                        className="inline-flex items-center justify-center gap-2 md:gap-1.5 px-4 md:px-3 py-2.5 md:py-2 text-xs md:text-[11px] font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors shadow-xs shrink-0 md:whitespace-nowrap cursor-pointer"
                       >
-                        <UserRound className="w-4 h-4 shrink-0" />
+                        <UserRound className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
                         <span>
                           {language === 'th'
                             ? 'ไปเพิ่มที่ตั้งจัดส่งในโปรไฟล์'
@@ -1917,9 +2075,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
 
               {/* Customer Contact */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-red-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 md:gap-2.5 pt-2 md:pt-1.5 border-t border-red-100">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs md:text-[11px] font-medium text-slate-700 mb-1 md:mb-0.5">
                     {t.recipientLabel} *
                   </label>
                   <input
@@ -1928,11 +2086,11 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={t.recipientLabel}
-                    className="w-full px-3.5 py-2 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 md:px-3 py-2 md:py-1.5 text-sm md:text-xs border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs md:text-[11px] font-medium text-slate-700 mb-1 md:mb-0.5">
                     {t.newPhoneLabel
                       .replace('ໃໝ່ ', '')
                       .replace('ใหม่ ', '')
@@ -1945,13 +2103,13 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="020xxxxxxxx"
-                    className="w-full px-3.5 py-2 text-sm font-mono-tabular border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 md:px-3 py-2 md:py-1.5 text-sm md:text-xs font-mono-tabular border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs md:text-[11px] font-medium text-slate-700 mb-1 md:mb-0.5">
                   ລາຍລະອຽດການຈັດສົ່ງ
                 </label>
                 <input
@@ -1959,19 +2117,22 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="ເຊັ່ນ ໂທແຈ້ງກ່ອນສົ່ງ ຫຼື ລາຍລະອຽດເພີ່ມເຕີມສຳລັບການຈັດສົ່ງ"
-                  className="w-full px-3.5 py-2 text-sm border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
+                  className="w-full px-3.5 md:px-3 py-2 md:py-1.5 text-sm md:text-xs border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               </section>
+              </div>
 
+              {/* RIGHT COLUMN: Section 3 (Discounts & Points) + Section 4 (Bank Selection & Order Summary) */}
+              <div className="space-y-6 md:space-y-0 md:col-span-5 md:flex md:flex-col md:gap-2.5 lg:gap-3 md:min-h-0 md:h-full md:overflow-y-auto md:pr-0.5 ms-checkout-scroll">
               {/* SECTION 3: Points / Accumulated Balance & Discount Voucher Code */}
-              <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-sky-100">
-                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+              <section className="bg-white border border-sky-100 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-4 md:space-y-2 md:shrink-0">
+                <div className="flex items-center gap-2.5 md:gap-2 pb-3 md:pb-2 border-b border-sky-100">
+                  <span className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                     3
                   </span>
-                  <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
+                  <h3 className="font-display text-sm sm:text-base md:text-sm font-bold text-slate-900">
                     {language === 'th'
                       ? 'โค้ดส่วนลดและพอยต์ / ยอดเงินสะสม'
                       : language === 'en'
@@ -1982,12 +2143,12 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                <div className="grid grid-cols-1 gap-4 md:gap-2 items-start">
               {/* 1. Points / Accumulated Store Credit Deduction Section */}
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 p-1 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+              <div className="p-4 md:p-2.5 rounded-2xl md:rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3 md:space-y-1.5">
+                <div className="flex items-center justify-between gap-2.5 md:gap-2">
+                  <div className="flex items-center gap-2.5 md:gap-2 min-w-0">
+                    <div className="w-10 h-10 md:w-8 md:h-8 rounded-xl md:rounded-lg bg-white border border-emerald-200 p-1 md:p-0.5 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
                       <img
                         src={LOGO_STORE_CREDIT_URL}
                         alt="ຍອດສະສົມ"
@@ -1995,7 +2156,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-emerald-950">
+                      <p className="text-xs md:text-[11px] font-bold text-emerald-950 truncate">
                         {language === 'th'
                           ? 'พอยต์ / ยอดเงินสะสมคงเหลือ'
                           : language === 'en'
@@ -2258,10 +2419,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
 
               {/* 2. Discount Voucher / Promo Code Section (Saved Picker + Direct Input + Max 1 per Order + Confirm) */}
-              <div className="p-4 rounded-2xl bg-rose-50/45 border border-rose-200 space-y-3">
+              <div className="p-4 md:p-2.5 rounded-2xl md:rounded-xl bg-rose-50/45 border border-rose-200 space-y-3 md:space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-rose-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div className="w-8 h-8 md:w-7 md:h-7 rounded-lg bg-white border border-rose-200 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
                       <img
                         src={LOGO_VOUCHER_URL}
                         alt="ບັດສ່ວນຫຼຸດ"
@@ -2269,7 +2430,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-rose-950">
+                      <p className="text-xs md:text-[11px] font-bold text-rose-950 truncate">
                         {language === 'th'
                           ? 'บัตรส่วนลด / คูปอง'
                           : language === 'en'
@@ -2386,7 +2547,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                         ? '输入新折扣码，如 #minishop1234567'
                         : 'ພິມລະຫັດບັດສ່ວນຫຼຸດໃໝ່ ເຊັ່ນ #minishop1234567'
                     }
-                    className="flex-1 px-3 py-2 text-xs font-mono-tabular bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
+                    className="flex-1 min-w-0 px-3 py-2 md:py-1.5 text-xs font-mono-tabular bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
                   />
                   <button
                     type="button"
@@ -2499,131 +2660,176 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 </div>
               </section>
 
-              {/* SECTION 4: Payment Bank Selection & Grand Total Summary (Bottom of Scrollable Page — Unfixed) */}
-              <section className="bg-white border border-sky-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5">
-                <div className="flex items-center gap-2.5 pb-3 border-b border-sky-100">
-                  <span className="w-7 h-7 rounded-xl bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                    4
-                  </span>
-                  <div>
-                    <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
-                      {t.selectBankStepTitle}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      {t.selectBankStepSubtitle}
-                    </p>
+              {/* SECTION 4: Payment Bank Selection & Grand Total Summary */}
+              <section className="bg-white border border-sky-200 rounded-2xl p-4 sm:p-6 md:p-3 lg:p-3.5 shadow-xs space-y-5 md:space-y-2.5 md:flex-1 md:flex md:flex-col md:justify-between">
+                <div className="space-y-5 md:space-y-2.5">
+                  <div className="flex items-center gap-2.5 md:gap-2 pb-3 md:pb-2 border-b border-sky-100">
+                    <span className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-lg bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                      4
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-sm sm:text-base md:text-sm font-bold text-slate-900">
+                        {t.selectBankStepTitle}
+                      </h3>
+                      <p className="text-xs md:text-[11px] text-slate-500 md:truncate">
+                        {t.selectBankStepSubtitle}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                {/* 4 Customer Banks Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                  {CUSTOMER_BANK_OPTIONS.map((bank) => {
-                    const isSelected = paymentMethod === bank.id;
-                    const linkedAcc = currentCustomer?.bankAccounts?.find(
-                      (b) => b.bankId === bank.id
-                    );
+                  {/* 4 Customer Banks Grid (all existing BankLogo icons preserved) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-1.5 lg:gap-2">
+                    {CUSTOMER_BANK_OPTIONS.map((bank) => {
+                      const isSelected = paymentMethod === bank.id;
+                      const linkedAcc = currentCustomer?.bankAccounts?.find(
+                        (b) => b.bankId === bank.id
+                      );
 
-                    return (
-                      <button
-                        key={bank.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(bank.id)}
-                        className={`w-full p-3.5 rounded-2xl border-2 text-left transition-colors flex items-center justify-between gap-3 ${
-                          isSelected
-                            ? `${bank.accentBorder} ${bank.accentBg}`
-                            : 'border-slate-200 bg-white hover:border-sky-300'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <BankLogo bankId={bank.id} className="w-11 h-11 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-sm font-bold text-slate-900">
-                                {bank.shortName}
-                              </p>
-                              {linkedAcc && (
-                                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
-                                  {t.linkedAccountBadge}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-slate-600 truncate mt-0.5">
-                              {bank.fullName[language]}
-                            </p>
-                            {linkedAcc && (
-                              <p className="text-[10px] text-slate-500 font-mono-tabular truncate mt-0.5">
-                                {linkedAcc.accountName} · {linkedAcc.accountNumber}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <span
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      return (
+                        <button
+                          key={bank.id}
+                          type="button"
+                          onClick={() => setPaymentMethod(bank.id)}
+                          className={`relative w-full p-3.5 md:p-2 rounded-2xl md:rounded-xl border-2 text-left lg:text-center transition-colors flex lg:flex-col items-center justify-between lg:justify-center gap-3 md:gap-2 lg:gap-1 cursor-pointer min-w-0 ${
                             isSelected
-                              ? 'border-sky-600 bg-sky-600 text-white'
-                              : 'border-slate-300 bg-white'
+                              ? `${bank.accentBorder} ${bank.accentBg}`
+                              : 'border-slate-200 bg-white hover:border-sky-300'
                           }`}
                         >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                          <div className="flex lg:flex-col items-center gap-3 md:gap-2 lg:gap-1 min-w-0 lg:w-full">
+                            <BankLogo
+                              bankId={bank.id}
+                              className="w-11 h-11 md:w-8 md:h-8 lg:w-9 lg:h-9 shrink-0"
+                            />
+                            <div className="min-w-0 lg:w-full">
+                              <div className="flex flex-wrap lg:justify-center items-center gap-1.5 lg:gap-1">
+                                <p className="text-sm md:text-xs font-bold text-slate-900 truncate max-w-full">
+                                  {bank.shortName}
+                                </p>
+                                {linkedAcc && (
+                                  <span className="lg:hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                    {t.linkedAccountBadge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] lg:hidden text-slate-600 truncate mt-0.5">
+                                {bank.fullName[language]}
+                              </p>
+                              {linkedAcc && (
+                                <p className="text-[10px] lg:hidden text-slate-500 font-mono-tabular truncate mt-0.5">
+                                  {linkedAcc.accountName} · {linkedAcc.accountNumber}
+                                </p>
+                              )}
+                            </div>
+                          </div>
 
-                {/* Official Store Receiving Bank Account + Selected Shipping Recap */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-cyan-50 border border-sky-200 space-y-1 text-xs">
-                    <p className="font-bold text-sky-950">ບັນຊີທະນາຄານຫຼັກສຳລັບຮັບໂອນເງິນ</p>
-                    <p className="text-slate-700">
-                      ຊື່ບັນຊີ:{' '}
-                      <strong className="text-slate-950">{adminReceivingBank.accountName}</strong>
-                    </p>
-                    <p className="text-slate-700 font-mono-tabular">
-                      ເລກບັນຊີ:{' '}
-                      <strong className="text-sky-800 text-sm">
-                        {adminReceivingBank.accountNumber}
-                      </strong>
-                    </p>
+                          <span
+                            className={`w-5 h-5 md:w-4 md:h-4 rounded-full border-2 flex items-center justify-center shrink-0 lg:absolute lg:top-1.5 lg:right-1.5 ${
+                              isSelected
+                                ? 'border-[#0284C7] bg-[#0284C7] text-white'
+                                : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {isSelected && <Check className="w-3 h-3 lg:w-2.5 lg:h-2.5 stroke-[3]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {hasConfirmedShipping && (
-                    <div className="p-4 rounded-2xl bg-red-50/70 border border-red-200 flex items-center gap-3">
-                      {activeCarrierInfo ? (
-                        <img
-                          src={activeCarrierInfo.logoUrl}
-                          alt={activeCarrierInfo.labels[language]}
-                          className="w-10 h-10 rounded-xl bg-white p-1 border border-red-100 object-contain shrink-0"
-                        />
-                      ) : (
-                        <MapPin className="w-5 h-5 text-red-600 shrink-0" />
-                      )}
-                      <div className="text-xs min-w-0">
-                        <p className="font-bold text-red-950 truncate">
-                          {customerName} · {customerPhone}
+                  {/* Official Store Receiving Bank Account + Selected Shipping Recap */}
+                  <div className="grid grid-cols-1 gap-3.5 md:gap-2">
+                    <div className="p-4 md:p-2.5 rounded-2xl md:rounded-xl bg-gradient-to-r from-sky-50 to-cyan-50 border border-sky-200 space-y-1 md:space-y-0.5 text-xs md:text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-sky-950 truncate">ບັນຊີທະນາຄານຫຼັກສຳລັບຮັບໂອນເງິນ</p>
+                        <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-[#0284C7] text-white font-mono-tabular text-[10px] font-bold shrink-0">
+                          {adminReceivingBank.bankShortName}
+                        </span>
+                      </div>
+                      <p className="text-slate-700 truncate">
+                        ຊື່ບັນຊີ:{' '}
+                        <strong className="text-slate-950">{adminReceivingBank.accountName}</strong>
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-slate-700 font-mono-tabular truncate">
+                          ເລກບັນຊີ:{' '}
+                          <strong className="text-[#0284C7] text-sm md:text-xs">
+                            {adminReceivingBank.accountNumber}
+                          </strong>
                         </p>
-                        <p className="text-slate-700 truncate mt-0.5">
-                          {activeCarrierInfo
-                            ? activeCarrierInfo.labels[language]
-                            : shippingBranch}{' '}
-                          · {province}
-                          {district ? ` · ${district}` : ''}
-                          {branchName ? ` (${branchName})` : ''}
-                        </p>
+                        <button
+                          type="button"
+                          onClick={handleCopyBankAccount}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-[#F0F7FF] border border-[#7DD3FC]/80 text-[#0284C7] text-[10.5px] font-bold shrink-0 transition-colors cursor-pointer"
+                        >
+                          {copiedBankAccount ? (
+                            <>
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>
+                                {language === 'th'
+                                  ? 'คัดลอกแล้ว'
+                                  : language === 'en'
+                                  ? 'Copied'
+                                  : language === 'zh'
+                                  ? '已复制'
+                                  : 'ສຳເນົາແລ້ວ'}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3 shrink-0" />
+                              <span>
+                                {language === 'th'
+                                  ? 'คัดลอก'
+                                  : language === 'en'
+                                  ? 'Copy'
+                                  : language === 'zh'
+                                  ? '复制'
+                                  : 'ສຳເນົາ'}
+                              </span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     </div>
-                  )}
+
+                    {hasConfirmedShipping && (
+                      <div className="p-4 md:p-2.5 rounded-2xl md:rounded-xl bg-red-50/70 border border-red-200 flex items-center gap-3 md:gap-2">
+                        {activeCarrierInfo ? (
+                          <img
+                            src={activeCarrierInfo.logoUrl}
+                            alt={activeCarrierInfo.labels[language]}
+                            className="w-10 h-10 md:w-8 md:h-8 rounded-xl md:rounded-lg bg-white p-1 border border-red-100 object-contain shrink-0"
+                          />
+                        ) : (
+                          <MapPin className="w-5 h-5 md:w-4 md:h-4 text-red-600 shrink-0" />
+                        )}
+                        <div className="text-xs md:text-[11px] min-w-0">
+                          <p className="font-bold text-red-950 truncate">
+                            {customerName} · {customerPhone}
+                          </p>
+                          <p className="text-slate-700 truncate mt-0.5">
+                            {activeCarrierInfo
+                              ? activeCarrierInfo.labels[language]
+                              : shippingBranch}{' '}
+                            · {province}
+                            {district ? ` · ${district}` : ''}
+                            {branchName ? ` (${branchName})` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Grand Total Summary Box (Naturally at the very bottom of the scrollable page) */}
-                <div className="p-5 sm:p-6 rounded-2xl bg-[#F8FCFF] border border-sky-200 space-y-4">
+                {/* Grand Total Summary Box */}
+                <div className="p-5 sm:p-6 md:p-3 rounded-2xl md:rounded-xl bg-[#F8FCFF] border border-sky-200 space-y-4 md:space-y-2.5">
                   {renderFeeSummary()}
 
                   {formError && (
                     <p
                       role="alert"
-                      className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"
+                      className="text-xs md:text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 md:px-3 py-2.5 md:py-1.5"
                     >
                       {formError}
                     </p>
@@ -2633,13 +2839,14 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     type="button"
                     disabled={selectedItems.length === 0}
                     onClick={handleConfirmSinglePageCheckout}
-                    className="ms-customer-cta w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-sm sm:text-base font-bold text-white bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed rounded-2xl transition-all shadow-[0_8px_22px_-6px_rgba(2,132,199,0.45)] cursor-pointer"
+                    className="ms-customer-cta w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 md:py-3 text-sm sm:text-base md:text-sm font-bold text-white bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed rounded-2xl md:rounded-xl transition-all shadow-[0_8px_22px_-6px_rgba(2,132,199,0.45)] cursor-pointer"
                   >
                     <CreditCardCheckIcon className="w-5 h-5 shrink-0" />
                     <span>ຢືນຢັນການຊຳລະ</span>
                   </button>
                 </div>
               </section>
+              </div>
             </div>
           )}
         </div>
