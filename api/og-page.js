@@ -1,5 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 const SITE_ORIGIN = 'https://www.minishoplaos.net';
 const OG_IMAGE_URL = `${SITE_ORIGIN}/og-image.jpg?v=2`;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+let cachedHtml = '';
+let cachedAt = 0;
 
 const SITE_META_BY_LANG = {
   lo: {
@@ -50,16 +57,60 @@ function escapeHtmlAttr(value) {
     .replace(/>/g, '&gt;');
 }
 
-export default function handler(req, res) {
-  const lang = resolveLang(req);
-  const meta = SITE_META_BY_LANG[lang];
-  const altLocales = Object.entries(SITE_META_BY_LANG)
-    .filter(([code]) => code !== lang)
-    .map(([, entry]) => entry.locale);
+function resolveSafeHost(req) {
+  const rawHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (/^[a-z0-9.-]+\.(minishoplaos\.net|vercel\.app)$/.test(rawHost)) {
+    return rawHost;
+  }
+  return 'www.minishoplaos.net';
+}
 
-  const safeDesc = escapeHtmlAttr(meta.description);
-  const safeAlt = escapeHtmlAttr(`MiniShoplaos — ${meta.description}`);
-  const jsonLd = JSON.stringify({
+async function loadBaseIndexHtml(req) {
+  const now = Date.now();
+  if (cachedHtml && now - cachedAt < CACHE_TTL_MS) {
+    return cachedHtml;
+  }
+
+  try {
+    const localPath = path.join(process.cwd(), 'dist', 'index.html');
+    if (fs.existsSync(localPath)) {
+      const localHtml = fs.readFileSync(localPath, 'utf8');
+      if (localHtml.includes('id="root"')) {
+        cachedHtml = localHtml;
+        cachedAt = now;
+        return localHtml;
+      }
+    }
+  } catch {
+    // fallback to remote CDN fetch
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const safeHost = resolveSafeHost(req);
+    const resp = await fetch(`https://${safeHost}/index.html`, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'MiniShop-OG-Renderer/1.0' },
+    });
+    if (!resp.ok) return null;
+    const remoteHtml = await resp.text();
+    if (!remoteHtml.includes('id="root"')) return null;
+    cachedHtml = remoteHtml;
+    cachedAt = now;
+    return remoteHtml;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildJsonLd(lang, meta) {
+  return JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'MiniShoplaos',
@@ -78,8 +129,67 @@ export default function handler(req, res) {
       },
     },
   });
+}
 
-  const html = `<!doctype html>
+function patchIndexHtml(baseHtml, lang, meta) {
+  const safeDesc = escapeHtmlAttr(meta.description);
+  const safeAlt = escapeHtmlAttr(`MiniShoplaos — ${meta.description}`);
+  const jsonLd = buildJsonLd(lang, meta);
+  const altLocales = Object.entries(SITE_META_BY_LANG)
+    .filter(([code]) => code !== lang)
+    .map(([, entry]) => `    <meta property="og:locale:alternate" content="${entry.locale}" />`)
+    .join('\n');
+
+  let patched = baseHtml;
+  patched = patched.replace(/<html\s+lang="[^"]*">/i, `<html lang="${lang}">`);
+  patched = patched.replace(
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="description" content="${safeDesc}" />`
+  );
+  patched = patched.replace(
+    /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+    `<link rel="canonical" href="${meta.url}" />`
+  );
+  patched = patched.replace(
+    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:description" content="${safeDesc}" />`
+  );
+  patched = patched.replace(
+    /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:image:alt" content="${safeAlt}" />`
+  );
+  patched = patched.replace(
+    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:url" content="${meta.url}" />`
+  );
+  patched = patched.replace(
+    /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:locale" content="${meta.locale}" />`
+  );
+  patched = patched.replace(
+    /(?:\s*<meta\s+property="og:locale:alternate"\s+content="[^"]*"\s*\/?>)+/i,
+    `\n${altLocales}`
+  );
+  patched = patched.replace(
+    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:description" content="${safeDesc}" />`
+  );
+  patched = patched.replace(
+    /<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+    `<script type="application/ld+json">${jsonLd}</script>`
+  );
+  return patched;
+}
+
+function buildFallbackHtml(lang, meta) {
+  const safeDesc = escapeHtmlAttr(meta.description);
+  const safeAlt = escapeHtmlAttr(`MiniShoplaos — ${meta.description}`);
+  const altLocales = Object.entries(SITE_META_BY_LANG)
+    .filter(([code]) => code !== lang)
+    .map(([, entry]) => entry.locale);
+  const jsonLd = buildJsonLd(lang, meta);
+
+  return `<!doctype html>
 <html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
@@ -119,9 +229,23 @@ ${altLocales.map((loc) => `    <meta property="og:locale:alternate" content="${l
     <p><a href="${meta.url}">MiniShoplaos</a> — ${safeDesc}</p>
   </body>
 </html>`;
+}
+
+export default async function handler(req, res) {
+  const lang = resolveLang(req);
+  const meta = SITE_META_BY_LANG[lang];
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
   res.setHeader('Vary', 'User-Agent');
+  if (req?.method === 'HEAD') {
+    res.status(200).end();
+    return;
+  }
+
+  const baseHtml = await loadBaseIndexHtml(req);
+  const html = baseHtml
+    ? patchIndexHtml(baseHtml, lang, meta)
+    : buildFallbackHtml(lang, meta);
   res.status(200).send(html);
 }
