@@ -65,7 +65,7 @@ export const OrderTabLogo: React.FC<{
       <span
         className={`relative w-11 h-11 rounded-[15px] border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
           active
-            ? 'bg-gradient-to-br from-[#38BDF8] via-[#0284C7] to-[#1D4ED8] border-white/85 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.6),0_0_16px_-2px_rgba(56,189,248,0.65),inset_0_2px_4px_rgba(255,255,255,0.65)]'
+            ? 'bg-gradient-to-br from-[#38BDF8] via-[#0EA5E9] to-[#0284C7] border-white/85 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.6),0_0_16px_-2px_rgba(56,189,248,0.65),inset_0_2px_4px_rgba(255,255,255,0.65)]'
             : 'bg-gradient-to-br from-white/94 via-[#E2F2FF]/88 to-[#BCE0FF]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(2,132,199,0.34),0_0_14px_-2px_rgba(56,189,248,0.42),inset_0_2px_4px_rgba(255,255,255,0.98)]'
         }`}
       >
@@ -156,7 +156,7 @@ export const OrderTabLogo: React.FC<{
             <linearGradient id="payCard3d" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#93C5FD" />
               <stop offset="48%" stopColor="#3B82F6" />
-              <stop offset="100%" stopColor="#1D4ED8" />
+              <stop offset="100%" stopColor="#0284C7" />
             </linearGradient>
             <linearGradient id="payStripe3d" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#475569" />
@@ -833,7 +833,7 @@ export const CartHubTabsBar: React.FC<CartHubTabsBarProps> = ({
                 {tab.label}
               </span>
               {isActive && (
-                <span className="w-7 h-[3px] rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#2563EB] shadow-[0_0_8px_rgba(14,165,233,0.7)] mt-0.5" />
+                <span className="w-7 h-[3px] rounded-full bg-gradient-to-r from-[#38BDF8] to-[#0284C7] shadow-[0_0_8px_rgba(14,165,233,0.7)] mt-0.5" />
               )}
             </button>
           );
@@ -2090,7 +2090,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
             className="w-full max-w-md bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden my-auto"
           >
             {/* Modal Header */}
-            <div className="px-5 py-3.5 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#2563EB] text-white flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Star className="w-5 h-5 text-amber-300 fill-amber-300 shrink-0" />
                 <div className="min-w-0">
@@ -2260,7 +2260,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                       !reviewComment.trim() &&
                       reviewPhotos.length === 0)
                   }
-                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-extrabold shadow-sm transition-all cursor-pointer"
+                  className="ms-customer-cta px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-extrabold shadow-sm transition-all cursor-pointer"
                 >
                   {reviewLabels.submitBtn}
                 </button>

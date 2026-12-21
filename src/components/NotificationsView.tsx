@@ -229,7 +229,7 @@ function getTypeStyle(type: AppNotificationType): {
       return {
         icon: <MessageCircle className="w-4 h-4" />,
         boxClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-        badgeClass: 'bg-indigo-600 text-white',
+        badgeClass: 'bg-[#0284C7] text-white',
         linkClass: 'text-indigo-700',
       };
     case 'kyc_status':

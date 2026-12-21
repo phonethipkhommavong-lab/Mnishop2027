@@ -2502,7 +2502,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               {/* SECTION 4: Payment Bank Selection & Grand Total Summary (Bottom of Scrollable Page — Unfixed) */}
               <section className="bg-white border border-sky-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5">
                 <div className="flex items-center gap-2.5 pb-3 border-b border-sky-100">
-                  <span className="w-7 h-7 rounded-xl bg-sky-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-xl bg-[#0284C7] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
                     4
                   </span>
                   <div>
@@ -2633,7 +2633,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     type="button"
                     disabled={selectedItems.length === 0}
                     onClick={handleConfirmSinglePageCheckout}
-                    className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-sm sm:text-base font-bold text-white bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed rounded-2xl transition-all shadow-sm cursor-pointer"
+                    className="ms-customer-cta w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-sm sm:text-base font-bold text-white bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed rounded-2xl transition-all shadow-[0_8px_22px_-6px_rgba(2,132,199,0.45)] cursor-pointer"
                   >
                     <CreditCardCheckIcon className="w-5 h-5 shrink-0" />
                     <span>ຢືນຢັນການຊຳລະ</span>

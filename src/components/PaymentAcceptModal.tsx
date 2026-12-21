@@ -152,7 +152,7 @@ export const PaymentAcceptModal: React.FC<PaymentAcceptModalProps> = ({
       >
         {/* Top Header */}
         <div className="px-5 pt-5 pb-4 bg-gradient-to-b from-[#EFF7FF] to-white border-b border-sky-100 text-center space-y-2 shrink-0">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white mx-auto flex items-center justify-center shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#0284C7] text-white mx-auto flex items-center justify-center shadow-sm">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
@@ -242,7 +242,7 @@ export const PaymentAcceptModal: React.FC<PaymentAcceptModalProps> = ({
             type="button"
             disabled={isProcessing}
             onClick={onAccept}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors"
+            className="ms-customer-cta inline-flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-50 rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{isProcessing ? c.processingLabel : c.acceptBtn}</span>

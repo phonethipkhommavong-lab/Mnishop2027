@@ -144,7 +144,7 @@ export const LanguageCurrencyView: React.FC<LanguageCurrencyViewProps> = ({
           onGoHome={onGoHome || onConfirmGoHome}
         />
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white flex items-center justify-center shrink-0 shadow-xs">
             <Globe className="w-5 h-5" />
           </div>
           <div className="min-w-0">

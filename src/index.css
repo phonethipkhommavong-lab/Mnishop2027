@@ -2329,3 +2329,196 @@ html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active s
 html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item-active svg {
   color: #7dd3fc !important;
 }
+
+/* =========================================================================
+   Customer Portal Unified #0284C7 Theme & 60fps Sheen-Slide Button Animations
+   Strictly scoped under [data-customer-portal="true"] (Admin/Shop/Rider untouched)
+   ========================================================================= */
+
+@keyframes msCustomerSoftSheen {
+  0%,
+  12% {
+    transform: translate3d(-135%, 0, 0) skewX(-20deg);
+  }
+  58%,
+  100% {
+    transform: translate3d(335%, 0, 0) skewX(-20deg);
+  }
+}
+
+/* Unified sky-blue .btn-3d-blue across all Customer views */
+[data-customer-portal="true"] .btn-3d-blue {
+  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 34%, #0284c7 100%);
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 10px 22px -6px rgba(2, 132, 199, 0.48),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -2px 4px rgba(2, 132, 199, 0.22);
+}
+
+[data-customer-portal="true"] .btn-3d-blue:hover:not(:disabled) {
+  background: linear-gradient(180deg, #56ccfb 0%, #0284c7 45%, #0369a1 100%);
+  box-shadow:
+    0 12px 26px -6px rgba(2, 132, 199, 0.58),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65);
+}
+
+/* Crisp white diagonal sheen sweep on Customer primary buttons */
+[data-customer-portal="true"] .btn-3d-blue:not(:disabled):not([data-allow-overflow="true"]),
+[data-customer-portal="true"] button.bg-sky-600:not(:disabled):not([data-allow-overflow="true"]),
+[data-customer-portal="true"] button.bg-\[\#0284C7\]:not(:disabled):not([data-allow-overflow="true"]),
+[data-customer-portal="true"] .ms-customer-cta:not(:disabled) {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-customer-portal="true"] .btn-3d-blue:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-customer-portal="true"] button.bg-sky-600:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-customer-portal="true"] button.bg-\[\#0284C7\]:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-customer-portal="true"] .ms-customer-cta:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  animation: msGateSheenSweep 3.2s ease-in-out infinite;
+}
+
+/* Back buttons, filter capsules, and secondary pill buttons (.glass-capsule) */
+[data-customer-portal="true"] button.glass-capsule:not(:disabled):not([data-allow-overflow="true"]) {
+  position: relative;
+  overflow: hidden;
+  color: #0369a1;
+}
+
+[data-customer-portal="true"] button.glass-capsule:hover:not(:disabled) {
+  color: #0284c7;
+}
+
+[data-customer-portal="true"] button.glass-capsule:not(:disabled):not([data-allow-overflow="true"])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(56, 189, 248, 0.22) 45%,
+    rgba(255, 255, 255, 0.68) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-135%, 0, 0) skewX(-20deg);
+  animation: msCustomerSoftSheen 4.4s ease-in-out infinite;
+}
+
+html[data-theme="dark"] [data-customer-portal="true"] button.glass-capsule:not(:disabled) {
+  color: #7dd3fc;
+}
+
+/* Hover / tap sheen glide for Drawer Menu items & utility icon buttons */
+.ms-menu-item-sheen,
+.ms-sheen-hover {
+  position: relative;
+  overflow: hidden;
+}
+
+.ms-menu-item-sheen::after,
+.ms-sheen-hover::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(56, 189, 248, 0.22) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(-135%, 0, 0) skewX(-20deg);
+}
+
+@media (hover: hover) {
+  .ms-menu-item-sheen:hover::after,
+  .ms-sheen-hover:hover::after {
+    opacity: 1;
+    transform: translate3d(320%, 0, 0) skewX(-20deg);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+}
+
+.ms-menu-item-sheen:active::after,
+.ms-sheen-hover:active::after {
+  opacity: 1;
+  transform: translate3d(320%, 0, 0) skewX(-20deg);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease;
+}
+
+/* Floating Bottom Nav center button continuous sky-blue sheen */
+[data-customer-portal="true"] .floating-pill-nav .fp-center .fp-icon {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 52%, #0284c7 100%);
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.38);
+}
+
+[data-customer-portal="true"] .floating-pill-nav .fp-center .fp-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  animation: msGateSheenSweep 3.4s ease-in-out infinite;
+}
+
+/* Pause Customer sheen animations in background tabs & reduced-motion mode */
+html.ms-tab-hidden [data-customer-portal="true"] .btn-3d-blue::after,
+html.ms-tab-hidden [data-customer-portal="true"] button.bg-sky-600::after,
+html.ms-tab-hidden [data-customer-portal="true"] button.bg-\[\#0284C7\]::after,
+html.ms-tab-hidden [data-customer-portal="true"] .ms-customer-cta::after,
+html.ms-tab-hidden [data-customer-portal="true"] button.glass-capsule::after,
+html.ms-tab-hidden [data-customer-portal="true"] .floating-pill-nav .fp-center .fp-icon::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-portal="true"] .btn-3d-blue::after,
+  [data-customer-portal="true"] button.bg-sky-600::after,
+  [data-customer-portal="true"] button.bg-\[\#0284C7\]::after,
+  [data-customer-portal="true"] .ms-customer-cta::after,
+  [data-customer-portal="true"] button.glass-capsule::after,
+  [data-customer-portal="true"] .floating-pill-nav .fp-center .fp-icon::after,
+  .ms-menu-item-sheen::after,
+  .ms-sheen-hover::after {
+    animation: none !important;
+    display: none !important;
+  }
+}

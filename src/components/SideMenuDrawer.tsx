@@ -612,6 +612,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   const drawerContent = (
     <div
       ref={overlayRef}
+      data-customer-portal="true"
       className={`fixed inset-0 z-[90] flex justify-start overscroll-contain ${
         isClosing ? 'pointer-events-none' : ''
       }`}
@@ -647,9 +648,9 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          <div className="hidden sm:block absolute -top-12 -right-12 w-56 h-56 rounded-full bg-gradient-to-br from-[#38BDF8]/35 via-[#3B82F6]/25 to-transparent blur-2xl" />
-          <div className="hidden sm:block absolute top-[36%] -left-16 w-48 h-48 rounded-full bg-gradient-to-tr from-[#60A5FA]/20 via-[#BAE6FD]/25 to-transparent blur-2xl" />
-          <div className="hidden sm:block absolute -bottom-16 -right-10 w-64 h-64 rounded-full bg-gradient-to-tl from-[#1D4ED8]/24 via-[#0EA5E9]/18 to-transparent blur-3xl" />
+          <div className="hidden sm:block absolute -top-12 -right-12 w-56 h-56 rounded-full" style={{ background: "radial-gradient(circle, rgba(56,189,248,0.28) 0%, rgba(14,165,233,0.12) 45%, rgba(14,165,233,0) 72%)" }} />
+          <div className="hidden sm:block absolute top-[36%] -left-16 w-48 h-48 rounded-full" style={{ background: "radial-gradient(circle, rgba(125,211,252,0.24) 0%, rgba(186,230,253,0.12) 45%, rgba(186,230,253,0) 72%)" }} />
+          <div className="hidden sm:block absolute -bottom-16 -right-10 w-64 h-64 rounded-full" style={{ background: "radial-gradient(circle, rgba(2,132,199,0.20) 0%, rgba(14,165,233,0.10) 45%, rgba(2,132,199,0) 72%)" }} />
 
           <svg
             viewBox="0 0 360 780"
@@ -660,12 +661,12 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               <linearGradient id="glassRibbon1" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
                 <stop offset="50%" stopColor="#7DD3FC" stopOpacity="0.38" />
-                <stop offset="100%" stopColor="#2563EB" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#0284C7" stopOpacity="0.18" />
               </linearGradient>
               <linearGradient id="glassRibbon2" x1="100%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
                 <stop offset="60%" stopColor="#FFFFFF" stopOpacity="0.6" />
-                <stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.12" />
               </linearGradient>
             </defs>
             <path
@@ -722,7 +723,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
             <button
               type="button"
               onClick={requestAnimatedClose}
-              className="group inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-b from-white/95 via-[#EAF5FF]/95 to-[#D2E8FF]/95 hover:from-white hover:to-[#C2E1FF] active:scale-[0.97] border border-white ring-1 ring-sky-300/65 shadow-[0_6px_16px_-4px_rgba(14,116,214,0.34),inset_0_1px_1px_rgba(255,255,255,1)] text-[#0B3B68] text-xs font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600 focus-visible:outline-offset-2"
+              className="group ms-sheen-hover inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-b from-white/95 via-[#EAF5FF]/95 to-[#D2E8FF]/95 hover:from-white hover:to-[#C2E1FF] active:scale-[0.97] border border-white ring-1 ring-sky-300/65 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.28),inset_0_1px_1px_rgba(255,255,255,1)] text-[#0284C7] text-xs font-extrabold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600 focus-visible:outline-offset-2"
             >
               <CornerUpLeft className="w-3.5 h-3.5 text-[#0284C7] drop-shadow-[0_0_5px_rgba(56,189,248,0.65)] transition-transform duration-200 group-hover:-translate-x-0.5 shrink-0" />
               <span>{t.backBtn}</span>
@@ -736,7 +737,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 <div className="relative p-[2.5px] rounded-2xl overflow-hidden shadow-[0_8px_20px_-6px_rgba(2,132,199,0.45)]">
                   <span
                     aria-hidden="true"
-                    className="animate-avatar-halo pointer-events-none absolute -inset-3 bg-[conic-gradient(from_0deg,#38BDF8,#2563EB,#93C5FD,#10B981,#38BDF8)] opacity-85"
+                    className="animate-avatar-halo pointer-events-none absolute -inset-3 bg-[conic-gradient(from_0deg,#38BDF8,#0284C7,#7DD3FC,#10B981,#38BDF8)] opacity-85"
                   />
                   <div
                     style={
@@ -805,7 +806,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('profile');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="blue">
@@ -825,7 +826,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('credit');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(16,185,129,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(16,185,129,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="emerald">
@@ -852,7 +853,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('vouchers');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(244,63,94,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(244,63,94,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="rose">
@@ -879,7 +880,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('notifications');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="cyan">
@@ -906,7 +907,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('support');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="cyan">
@@ -927,7 +928,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('terms');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="indigo">
@@ -948,7 +949,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 onClose();
                 onSelectSection('wishlist');
               }}
-              className="group w-full min-h-[54px] px-3 py-2 rounded-2xl border border-slate-200/80 bg-white/60 hover:border-slate-300 hover:bg-white/90 hover:shadow-[0_8px_22px_-8px_rgba(15,23,42,0.18)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-slate-200/80 bg-white/60 hover:border-slate-300 hover:bg-white/90 hover:shadow-[0_8px_22px_-8px_rgba(15,23,42,0.18)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <IconMedallion tone="rose">
@@ -977,7 +978,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                   onClose();
                   onSelectSection('settings');
                 }}
-                className="group w-full min-h-[56px] px-3 py-2 rounded-2xl bg-white/75 hover:bg-white border border-sky-200/80 hover:border-sky-300 shadow-[0_6px_18px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
+                className="group ms-menu-item-sheen w-full min-h-[56px] px-3 py-2 rounded-2xl bg-white/75 hover:bg-white border border-sky-200/80 hover:border-sky-300 shadow-[0_6px_18px_-8px_rgba(14,116,214,0.28)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <IconMedallion tone="indigo">

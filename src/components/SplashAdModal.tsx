@@ -311,7 +311,7 @@ export const SplashAdModal: React.FC<SplashAdModalProps> = ({
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                         item.shopType === 'game_topup'
-                          ? 'bg-indigo-600/90 text-white'
+                          ? 'bg-[#0284C7]/90 text-white'
                           : 'bg-sky-600/90 text-white'
                       }`}
                     >

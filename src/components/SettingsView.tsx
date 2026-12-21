@@ -486,7 +486,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-20 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white flex items-center justify-center shadow-md shrink-0">
             <Settings className="w-5 h-5" />
           </div>
           <div>

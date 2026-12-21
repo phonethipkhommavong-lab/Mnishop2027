@@ -118,7 +118,7 @@ export const ChatSpeechBubble: React.FC<ChatSpeechBubbleProps> = ({
     <div
       className={`relative mb-2 max-w-[86%] sm:max-w-[78%] rounded-[24px] px-4 py-2.5 text-xs sm:text-sm leading-relaxed break-words space-y-2 ${
         isRight
-          ? 'bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#2563EB] text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.45)]'
+          ? 'bg-gradient-to-r from-[#38BDF8] via-[#0EA5E9] to-[#0284C7] text-white shadow-[0_6px_16px_-6px_rgba(2,132,199,0.45)]'
           : 'bg-white text-slate-800 border-[1.5px] border-blue-500 shadow-[0_4px_14px_-6px_rgba(37,99,235,0.2)]'
       } ${className}`}
     >

@@ -364,7 +364,7 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                   <div className="relative p-[3px] rounded-[22px] overflow-hidden shadow-[0_12px_28px_-8px_rgba(2,132,199,0.48)]">
                     <span
                       aria-hidden="true"
-                      className="animate-avatar-halo pointer-events-none absolute -inset-4 bg-[conic-gradient(from_0deg,#38BDF8,#2563EB,#93C5FD,#10B981,#38BDF8)] opacity-85"
+                      className="animate-avatar-halo pointer-events-none absolute -inset-4 bg-[conic-gradient(from_0deg,#38BDF8,#0284C7,#7DD3FC,#10B981,#38BDF8)] opacity-85"
                     />
                     <button
                       type="button"
@@ -558,6 +558,7 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            data-customer-portal="true"
             className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0C4A6E]/65 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
             role="dialog"
             aria-modal="true"
@@ -661,6 +662,7 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            data-customer-portal="true"
             className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0C4A6E]/60 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
             role="dialog"
             aria-modal="true"

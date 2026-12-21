@@ -523,7 +523,7 @@ export const CustomerChatInboxView: React.FC<CustomerChatInboxViewProps> = ({
                 {/* Avatar */}
                 <div className="relative shrink-0">
                   {isSupport ? (
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shadow-sm">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white flex items-center justify-center shadow-sm">
                       <Headphones className="w-6 h-6" />
                     </div>
                   ) : entry.matchedStore ? (

@@ -648,7 +648,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
       >
         <div className="w-full max-w-3xl bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto">
           {/* Header — Lao Modern UI with Live Auto Shop Code & Real-Time Progress Bar */}
-          <div className="px-5 pt-4 pb-3.5 bg-gradient-to-r from-[#0284C7] via-[#1B6BE6] to-[#2563EB] text-white shrink-0">
+          <div className="px-5 pt-4 pb-3.5 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] text-white shrink-0">
             <div className="flex items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-full bg-white text-[#0A2540] shadow-[0_4px_14px_rgba(0,0,0,0.18)] flex items-center justify-center shrink-0">
@@ -1521,7 +1521,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setCameraStep('doc_back')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ms-customer-cta bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors"
                           >
                             <Camera className="w-3.5 h-3.5" />
                             <span>
@@ -1578,7 +1578,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setCameraStep('doc_selfie')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ms-customer-cta bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         <span>
@@ -1752,7 +1752,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+                    className="ms-customer-cta px-6 py-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
                   >
                     ກວດສອບຂໍ້ມູນ ແລະ ດຳເນີນການຕໍ່
                   </button>

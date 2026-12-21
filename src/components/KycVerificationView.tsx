@@ -703,7 +703,7 @@ export const KycVerificationView: React.FC<KycVerificationViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void startLiveFaceCamera()}
-                    className="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs"
+                    className="ms-customer-cta w-full py-4 px-4 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                   >
                     <ScanFace className="w-5 h-5" />
                     <span>ເປີດກ້ອງສະແກນໃບໜ້າແບບສົດ</span>

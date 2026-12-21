@@ -1068,7 +1068,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             </div>
 
                             {isSelected && (
-                              <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                              <span className="w-5 h-5 rounded-full bg-[#0284C7] text-white flex items-center justify-center shrink-0">
                                 <Check className="w-3 h-3" />
                               </span>
                             )}
@@ -1399,7 +1399,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       );
                       onClose();
                     }}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-white bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 disabled:opacity-50 rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer"
+                    className="ms-customer-cta flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] disabled:opacity-50 rounded-xl shadow-[0_8px_20px_-6px_rgba(2,132,199,0.42)] transition-all whitespace-nowrap cursor-pointer"
                   >
                     <CreditCardCheckIcon className="w-5 h-5 shrink-0" />
                     <span>
@@ -1637,7 +1637,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenStoreChat?.(storeMeta.store, product)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap shrink-0"
+                className="ms-customer-cta w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
                 <span>ແຊັດກັບທາງຮ້ານ</span>

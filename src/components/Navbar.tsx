@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenDrawer}
             aria-label={t.openMenuAria}
-            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-white via-[#E5F3FF] to-[#C6E3FF] hover:from-white hover:to-[#B4DAFF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0A3A6A] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-white via-[#E5F3FF] to-[#C6E3FF] hover:from-white hover:to-[#B4DAFF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer"
           >
             <Menu className="w-5 h-5 stroke-[2.4]" />
             {unreadNotificationCount > 0 && (
@@ -82,7 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <p className="text-[11px] font-medium text-[#3B6086] leading-tight truncate sm:max-w-[230px]">
                 {customerName ? `${t.welcomeUser} · ${customerName}` : t.welcomeUser}
               </p>
-              <p className="font-display text-[15px] sm:text-lg font-extrabold tracking-tight text-[#0A2540] group-hover:text-[#0369A1] transition-colors leading-tight whitespace-nowrap truncate">
+              <p className="font-display text-[15px] sm:text-lg font-extrabold tracking-tight text-[#0A2540] group-hover:text-[#0284C7] transition-colors leading-tight whitespace-nowrap truncate">
                 Mini Shop
               </p>
             </div>
@@ -103,7 +103,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenCart}
             aria-label={`${t.myCartTitle} (${cartCount})`}
-            className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0A3A6A] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer ${
+            className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer ${
               cartPulseKey > 0 ? 'animate-cart-pop ring-2 ring-sky-400' : ''
             }`}
           >
@@ -137,7 +137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               disabled={isRefreshing}
               title="ໂຫຼດຂໍ້ມູນໃໝ່"
               aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0369A1] transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer"
+              className="ms-sheen-hover w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.95] disabled:opacity-70 shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer"
             >
               <RefreshCw
                 className={`w-4 h-4 stroke-[2.5] ${isRefreshing ? 'animate-spin' : ''}`}

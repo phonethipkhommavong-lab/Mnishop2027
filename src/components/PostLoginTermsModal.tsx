@@ -443,7 +443,7 @@ export const PostLoginTermsModal: React.FC<PostLoginTermsModalProps> = ({
             type="button"
             disabled={!hasAccepted}
             onClick={onAcceptAll}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl shadow-xs transition-all"
+            className="ms-customer-cta w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl shadow-xs transition-all cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>{content.continueBtn}</span>

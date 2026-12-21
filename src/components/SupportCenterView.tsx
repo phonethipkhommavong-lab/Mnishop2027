@@ -1052,9 +1052,9 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
                     onClick={() => handleSelectTopic(topic.id)}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all cursor-pointer text-left ${
                       topic.id === 'agent'
-                        ? 'bg-indigo-600 text-white border-blue-600 hover:bg-indigo-700 shadow-xs'
+                        ? 'bg-[#0284C7] text-white border-[#0284C7] hover:bg-[#0369A1] shadow-xs'
                         : isSelected
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                        ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-xs'
                         : 'bg-white text-blue-900 border-blue-500 hover:border-blue-600 hover:bg-blue-50'
                     }`}
                   >

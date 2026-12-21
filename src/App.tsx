@@ -10872,9 +10872,12 @@ export default function App() {
       customerKey={currentCustomer.customerId || currentCustomer.phone}
       onNotify={showToast}
     >
-    <div className="w-full max-w-full overflow-x-clip min-h-screen flex flex-col bg-transparent text-[#0B2239] relative">
-      {/* Site-wide 3D Glassmorphism Fluid Gradient & Flowing Curves Backdrop */}
-      <AmbientGlassBackground />
+    <div
+      data-customer-portal="true"
+      className="w-full max-w-full overflow-x-clip min-h-screen flex flex-col bg-transparent text-[#0B2239] relative"
+    >
+      {/* Site-wide 3D Glassmorphism Fluid Gradient & Flowing Curves Backdrop (Customer #0284C7 sky-blue theme) */}
+      <AmbientGlassBackground variant="customer" />
 
       {/* Global SVG Filters to Recolor Product Objects Only (Keep Studio White Crisp) */}
       <ProductColorFiltersSvg />

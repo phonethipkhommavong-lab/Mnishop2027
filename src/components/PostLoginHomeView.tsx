@@ -53,7 +53,7 @@ const SLIDE_GRADIENTS = [
   'from-[#0284C7] via-[#06B6D4] to-[#2DD4BF]',
   'from-[#0369A1] via-[#0284C7] to-[#38BDF8]',
   'from-[#0E7490] via-[#0891B2] to-[#14B8A6]',
-  'from-[#1D4ED8] via-[#0284C7] to-[#06B6D4]',
+  'from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]',
   'from-[#0F766E] via-[#0D9488] to-[#2DD4BF]',
 ];
 
