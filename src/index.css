@@ -1768,8 +1768,247 @@ html.ms-tab-hidden .admin-pro-primary-btn::after,
 html.ms-tab-hidden .animate-avatar-halo,
 html.ms-tab-hidden .animate-moto-ride,
 html.ms-tab-hidden .animate-pulse,
-html.ms-tab-hidden .animate-bounce {
+html.ms-tab-hidden .animate-bounce,
+html.ms-tab-hidden .ms-gate-float-a,
+html.ms-tab-hidden .ms-gate-float-b,
+html.ms-tab-hidden .ms-gate-ambient-a,
+html.ms-tab-hidden .ms-gate-ambient-b,
+html.ms-tab-hidden .ms-gate-soft-pulse,
+html.ms-tab-hidden .ms-gate-sheen::after {
   animation-play-state: paused !important;
+}
+
+/* =========================================================================
+   Customer Mode Pre-Login Welcome Gate (UnauthGateView)
+   Pure 60fps GPU-composited animations (transform/opacity only) + Dark Mode
+   ========================================================================= */
+
+@keyframes msGateFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes msGateFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes msGateAmbientDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(14px, -12px, 0) scale3d(1.06, 1.06, 1);
+  }
+}
+
+@keyframes msGateSoftPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translate3d(0, 0, 0) scale3d(0.84, 0.84, 1);
+  }
+}
+
+@keyframes msGateSheenSweep {
+  0%,
+  55% {
+    transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(340%, 0, 0) skewX(-20deg);
+  }
+}
+
+.ms-gate-fade-up {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: msGateFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ms-gate-float-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: msGateFloat 3.8s ease-in-out infinite;
+}
+
+.ms-gate-float-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: msGateFloat 4.2s ease-in-out 0.6s infinite;
+}
+
+.ms-gate-ambient-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: msGateAmbientDrift 10s ease-in-out infinite;
+}
+
+.ms-gate-ambient-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: msGateAmbientDrift 12s ease-in-out 1.4s infinite reverse;
+}
+
+.ms-gate-soft-pulse {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: msGateSoftPulse 2.4s ease-in-out infinite;
+}
+
+.ms-gate-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.ms-gate-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  animation: msGateSheenSweep 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-gate-fade-up,
+  .ms-gate-float-a,
+  .ms-gate-float-b,
+  .ms-gate-ambient-a,
+  .ms-gate-ambient-b,
+  .ms-gate-soft-pulse,
+  .ms-gate-sheen::after {
+    animation: none !important;
+  }
+}
+
+/* Dark Mode support strictly scoped to Customer Mode Welcome Gate */
+html[data-theme="dark"] [data-customer-gate="true"].ms-gate-root {
+  background: linear-gradient(145deg, #0c0e16 0%, #11131b 52%, #191b23 100%) !important;
+  color: #e1e2ed !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-header {
+  background: rgba(17, 19, 27, 0.88) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.65) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-brand-text,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-heading,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-card-title,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-title,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-chip-label {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-subtext,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-trust,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-card-sub,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-desc,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-footer-brand,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-footer-sub {
+  color: #a8b3cf !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] header button.ms-gate-nav-link {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] header button.ms-gate-nav-link:hover {
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-gate-primary-btn,
+html[data-theme="dark"] [data-customer-gate="true"] header button.ms-gate-primary-btn {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  border-color: rgba(180, 197, 255, 0.35) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.6) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-secondary-btn {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-secondary-btn:hover {
+  background: #282a32 !important;
+  border-color: rgba(137, 206, 255, 0.45) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-badge,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-chip {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-badge span:last-child,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-code {
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-card {
+  background: rgba(25, 27, 35, 0.94) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  box-shadow: 0 24px 54px -18px rgba(0, 0, 0, 0.72) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-card-icon,
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-icon-idle {
+  background: rgba(37, 99, 235, 0.2) !important;
+  color: #89ceff !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-idle {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-idle:hover {
+  background: #242733 !important;
+  border-color: rgba(137, 206, 255, 0.32) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-step-active {
+  background: #242938 !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.45) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-gate-footer {
+  background: rgba(17, 19, 27, 0.82) !important;
+  border-top-color: rgba(148, 163, 184, 0.18) !important;
 }
 
 
