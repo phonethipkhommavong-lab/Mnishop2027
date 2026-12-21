@@ -62,77 +62,21 @@ export const OrderTabLogo: React.FC<{
   compact?: boolean;
 }> = ({ tab, active, compact = false }) => {
   const boxSize = compact ? 'w-9 h-9 rounded-[12px]' : 'w-11 h-11 rounded-[15px]';
-  const iconSize = compact ? 'w-[21px] h-[21px]' : 'w-[25px] h-[25px]';
-  const iconSizeLg = compact ? 'w-[22px] h-[22px]' : 'w-[26px] h-[26px]';
-  const iconSizeSm = compact ? 'w-[20px] h-[20px]' : 'w-[24px] h-[24px]';
+  const iconSize = compact ? 'w-[20px] h-[20px]' : 'w-[23px] h-[23px]';
+  const iconSizeLg = compact ? 'w-[21px] h-[21px]' : 'w-[24px] h-[24px]';
+  const iconSizeSm = compact ? 'w-[19px] h-[19px]' : 'w-[22px] h-[22px]';
+
   if (tab === 'cart') {
     return (
       <span
-        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
-          active
-            ? 'bg-gradient-to-br from-[#38BDF8] via-[#0EA5E9] to-[#0284C7] border-white/85 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.6),0_0_16px_-2px_rgba(56,189,248,0.65),inset_0_2px_4px_rgba(255,255,255,0.65)]'
-            : 'bg-gradient-to-br from-white/94 via-[#E2F2FF]/88 to-[#BCE0FF]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(2,132,199,0.34),0_0_14px_-2px_rgba(56,189,248,0.42),inset_0_2px_4px_rgba(255,255,255,0.98)]'
-        }`}
+        data-active={active ? 'true' : 'false'}
+        className={`ms-order-tab-icon relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06]`}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1.5 top-0.5 h-3 rounded-full bg-gradient-to-b from-white/75 to-transparent"
-        />
-        <svg
-          viewBox="0 0 32 32"
-          className={`relative z-10 ${iconSize} ${
-            active
-              ? 'drop-shadow-[0_3px_5px_rgba(7,37,79,0.42)]'
-              : 'drop-shadow-[0_3px_5px_rgba(2,132,199,0.38)]'
-          }`}
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="cartBodyActive" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="65%" stopColor="#E0F2FE" />
-              <stop offset="100%" stopColor="#BAE6FD" />
-            </linearGradient>
-            <linearGradient id="cartBodyIdle" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#38BDF8" />
-              <stop offset="52%" stopColor="#0284C7" />
-              <stop offset="100%" stopColor="#1E3A8A" />
-            </linearGradient>
-          </defs>
-          {/* 3D handle */}
-          <path
-            d="M4.8 7.5H7.8L10.4 18.8C10.6 19.8 11.5 20.5 12.5 20.5H23.2"
-            fill="none"
-            stroke={active ? '#FFFFFF' : 'url(#cartBodyIdle)'}
-            strokeWidth="2.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {/* Volumetric filled basket */}
-          <path
-            d="M8.8 10.6H25.8C26.7 10.6 27.3 11.4 27 12.3L25 18.4C24.7 19.3 23.9 19.9 22.9 19.9H11.8C10.9 19.9 10.1 19.3 9.9 18.4L8.8 10.6Z"
-            fill={active ? 'url(#cartBodyActive)' : 'url(#cartBodyIdle)'}
-          />
-          {/* Glossy basket highlight */}
-          <path
-            d="M11.6 12.8H24.2"
-            stroke="#FFFFFF"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            opacity={active ? '0.85' : '0.52'}
-          />
-          <path
-            d="M13 16.2H22.2"
-            stroke={active ? '#0284C7' : '#BAE6FD'}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            opacity={active ? '0.45' : '0.7'}
-          />
-          {/* 3D Wheels */}
-          <circle cx="12.8" cy="24.2" r="2.2" fill={active ? '#FFFFFF' : '#1E3A8A'} />
-          <circle cx="22.4" cy="24.2" r="2.2" fill={active ? '#FFFFFF' : '#1E3A8A'} />
-          <circle cx="12.4" cy="23.7" r="0.7" fill={active ? '#38BDF8' : '#7DD3FC'} />
-          <circle cx="22" cy="23.7" r="0.7" fill={active ? '#38BDF8' : '#7DD3FC'} />
+        <svg viewBox="0 0 24 24" className={`relative z-10 ${iconSize}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2.5 3.5h2.2l2.1 10.6a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 1.95-1.56L21.2 7H6.2" />
+          <path d="M6.8 7h13.8l-1.45 6.8a1 1 0 0 1-.98.78H8.6a1 1 0 0 1-.98-.8L6.8 7Z" fill="currentColor" fillOpacity="0.16" stroke="none" />
+          <circle cx="9.5" cy="19.5" r="1.7" fill="currentColor" stroke="none" />
+          <circle cx="17.5" cy="19.5" r="1.7" fill="currentColor" stroke="none" />
         </svg>
       </span>
     );
@@ -141,89 +85,14 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'payment') {
     return (
       <span
-        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
-          active
-            ? 'bg-gradient-to-br from-[#67E8F9] via-[#0EA5E9] to-[#0284C7] border-white/90 shadow-[0_10px_22px_-4px_rgba(2,132,199,0.56),0_0_16px_-2px_rgba(56,189,248,0.6),inset_0_2px_4px_rgba(255,255,255,0.75)]'
-            : 'bg-gradient-to-br from-white/94 via-[#E2F7F6]/90 to-[#BEEBF4]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(14,165,233,0.34),0_0_14px_-2px_rgba(56,189,248,0.44),inset_0_2px_4px_rgba(255,255,255,0.98)]'
-        }`}
+        data-active={active ? 'true' : 'false'}
+        className={`ms-order-tab-icon relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06]`}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1.5 top-0.5 h-3 rounded-full bg-gradient-to-b from-white/85 to-transparent"
-        />
-        {/* Sleek 3D diagonal blue credit card + glossy gold coin (matching uploaded images (1).png) */}
-        <svg
-          viewBox="0 0 32 32"
-          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(29,78,216,0.38)]`}
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="payCard3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#93C5FD" />
-              <stop offset="48%" stopColor="#3B82F6" />
-              <stop offset="100%" stopColor="#0284C7" />
-            </linearGradient>
-            <linearGradient id="payStripe3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#475569" />
-              <stop offset="100%" stopColor="#1E293B" />
-            </linearGradient>
-            <radialGradient id="payCoin3d" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#FEF08A" />
-              <stop offset="52%" stopColor="#FACC15" />
-              <stop offset="100%" stopColor="#D97706" />
-            </radialGradient>
-          </defs>
-          {/* Tilted 3D Blue Credit Card */}
-          <g transform="rotate(-38 14.5 14.5)">
-            <rect
-              x="2.8"
-              y="7.2"
-              width="23.5"
-              height="15.2"
-              rx="3.2"
-              fill="url(#payCard3d)"
-              stroke="#FFFFFF"
-              strokeWidth="0.7"
-              strokeOpacity="0.65"
-            />
-            {/* Glossy top sheen */}
-            <path d="M5.4 8.6H23.6" stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round" opacity="0.55" />
-            {/* Dark slate magnetic stripe */}
-            <rect x="2.8" y="10.2" width="23.5" height="3.1" fill="url(#payStripe3d)" opacity="0.92" />
-            {/* White chip rectangle on right */}
-            <rect x="20.4" y="15.1" width="4" height="2.4" rx="0.6" fill="#F8FAFC" opacity="0.95" />
-            {/* 3 rounded card number dashes */}
-            <rect x="5.4" y="16.2" width="3.1" height="1.6" rx="0.8" fill="#1E3A8A" opacity="0.72" />
-            <rect x="9.6" y="16.2" width="3.1" height="1.6" rx="0.8" fill="#1E3A8A" opacity="0.72" />
-            <rect x="13.8" y="16.2" width="3.1" height="1.6" rx="0.8" fill="#1E3A8A" opacity="0.72" />
-          </g>
-          {/* Glossy 3D Gold Coin at bottom-right */}
-          <circle
-            cx="22.4"
-            cy="22.2"
-            r="6.2"
-            fill="url(#payCoin3d)"
-            stroke="#FFFBEB"
-            strokeWidth="1.15"
-          />
-          <circle
-            cx="22.4"
-            cy="22.2"
-            r="4.5"
-            fill="none"
-            stroke="#FEF9C3"
-            strokeWidth="0.8"
-            opacity="0.75"
-          />
-          {/* Crisp gold embossed '$' glyph */}
-          <path
-            d="M22.4 18.8V25.6M24 20.4C24 19.7 23.3 19.3 22.4 19.3C21.5 19.3 20.9 19.7 20.9 20.4C20.9 21.2 21.6 21.5 22.4 21.7C23.3 22 24.1 22.3 24.1 23.2C24.1 24 23.4 24.5 22.4 24.5C21.4 24.5 20.8 24 20.8 23.3"
-            fill="none"
-            stroke="#B45309"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        <svg viewBox="0 0 24 24" className={`relative z-10 ${iconSizeLg}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="currentColor" fillOpacity="0.12" />
+          <line x1="2.5" y1="10" x2="21.5" y2="10" />
+          <line x1="6.5" y1="14.5" x2="11" y2="14.5" />
+          <circle cx="17" cy="14.5" r="1.5" fill="currentColor" stroke="none" />
         </svg>
       </span>
     );
@@ -232,85 +101,14 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'packing') {
     return (
       <span
-        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
-          active
-            ? 'bg-gradient-to-br from-[#818CF8] via-[#6366F1] to-[#4338CA] border-white/90 shadow-[0_10px_22px_-4px_rgba(79,70,229,0.56),0_0_16px_-2px_rgba(129,140,248,0.6),inset_0_2px_4px_rgba(255,255,255,0.72)]'
-            : 'bg-gradient-to-br from-white/94 via-[#F1EEFF]/90 to-[#DBD0FF]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(99,102,241,0.34),0_0_14px_-2px_rgba(165,180,252,0.46),inset_0_2px_4px_rgba(255,255,255,0.98)]'
-        }`}
+        data-active={active ? 'true' : 'false'}
+        className={`ms-order-tab-icon relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06]`}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1.5 top-0.5 h-3 rounded-full bg-gradient-to-b from-white/85 to-transparent"
-        />
-        {/* Volumetric 3D indigo/purple & white parcel box with tape & shipping label lines (matching uploaded images (2).png) */}
-        <svg
-          viewBox="0 0 32 32"
-          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(67,56,202,0.38)]`}
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="boxTop3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="55%" stopColor="#E0E7FF" />
-              <stop offset="100%" stopColor="#C7D2FE" />
-            </linearGradient>
-            <linearGradient id="boxFront3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#A5B4FC" />
-              <stop offset="50%" stopColor="#6366F1" />
-              <stop offset="100%" stopColor="#4338CA" />
-            </linearGradient>
-            <linearGradient id="boxSide3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#6366F1" />
-              <stop offset="100%" stopColor="#312E81" />
-            </linearGradient>
-            <linearGradient id="boxTape3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#DDD6FE" />
-            </linearGradient>
-          </defs>
-          {/* Top face */}
-          <path
-            d="M5.4 10.6L10.6 5.6H26.6L21.6 10.6H5.4Z"
-            fill="url(#boxTop3d)"
-            stroke="#4F46E5"
-            strokeWidth="0.9"
-            strokeLinejoin="round"
-          />
-          {/* Right angled side face */}
-          <path
-            d="M21.6 10.6L26.6 5.6V21.2L21.6 26.4V10.6Z"
-            fill="url(#boxSide3d)"
-            stroke="#3730A3"
-            strokeWidth="0.8"
-            strokeLinejoin="round"
-          />
-          {/* Front face */}
-          <rect
-            x="5.4"
-            y="10.6"
-            width="16.2"
-            height="15.8"
-            rx="1.6"
-            fill="url(#boxFront3d)"
-            stroke="#E0E7FF"
-            strokeWidth="0.8"
-          />
-          {/* Glossy sealing tape running across top and folding down front flap */}
-          <path
-            d="M11.6 10.6L16.4 5.6H19.6L14.8 10.6H11.6Z"
-            fill="url(#boxTape3d)"
-            opacity="0.95"
-          />
-          <path
-            d="M11.6 10.6H15.2V15.4C15.2 15.9 14.8 16.3 14.3 16.3H12.5C12 16.3 11.6 15.9 11.6 15.4V10.6Z"
-            fill="url(#boxTape3d)"
-            stroke="#C7D2FE"
-            strokeWidth="0.7"
-          />
-          {/* 3 crisp white shipping label lines at bottom-left */}
-          <path d="M8.2 19.6H14" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.92" />
-          <path d="M8.2 21.9H14" stroke="#E0E7FF" strokeWidth="1.5" strokeLinecap="round" opacity="0.88" />
-          <path d="M8.2 24.2H12.6" stroke="#C7D2FE" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+        <svg viewBox="0 0 24 24" className={`relative z-10 ${iconSizeLg}`} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 2.8 3.5 7.4v9.2L12 21.2l8.5-4.6V7.4L12 2.8Z" fill="currentColor" fillOpacity="0.1" />
+          <path d="M3.5 7.4 12 12l8.5-4.6" />
+          <path d="M12 12v9.2" />
+          <path d="M7.8 5.1 16.2 9.7" />
         </svg>
       </span>
     );
@@ -319,156 +117,30 @@ export const OrderTabLogo: React.FC<{
   if (tab === 'shipping') {
     return (
       <span
-        className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
-          active
-            ? 'bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] border-white/90 shadow-[0_10px_22px_-4px_rgba(234,88,12,0.56),0_0_16px_-2px_rgba(251,146,60,0.6),inset_0_2px_4px_rgba(255,255,255,0.72)]'
-            : 'bg-gradient-to-br from-white/94 via-[#FFF1E6]/90 to-[#FFD8BA]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(249,115,22,0.34),0_0_14px_-2px_rgba(251,146,60,0.44),inset_0_2px_4px_rgba(255,255,255,0.98)]'
-        }`}
+        data-active={active ? 'true' : 'false'}
+        className={`ms-order-tab-icon relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06]`}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1.5 top-0.5 h-3 rounded-full bg-gradient-to-b from-white/85 to-transparent"
-        />
-        {/* Modern 3D orange-and-white delivery rider on scooter with speed lines (matching uploaded images (3).png) */}
-        <svg
-          viewBox="0 0 32 32"
-          className={`relative z-10 ${iconSizeLg} drop-shadow-[0_3px_5px_rgba(194,65,12,0.38)]`}
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="scooterOrange3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={active ? '#FFFFFF' : '#FDBA74'} />
-              <stop offset="48%" stopColor={active ? '#FFEDD5' : '#F97316'} />
-              <stop offset="100%" stopColor={active ? '#FED7AA' : '#C2410C'} />
-            </linearGradient>
-            <linearGradient id="scooterBox3d" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor={active ? '#FED7AA' : '#FFEDD5'} />
-            </linearGradient>
-          </defs>
-          {/* Speed lines on the left */}
-          <path
-            d="M3.4 11.4H6.8M2.4 13.8H6.4M4 16.2H6.8M2.8 20.6H6.6"
-            stroke={active ? '#FFFFFF' : '#FB923C'}
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            opacity="0.88"
-          />
-          {/* Rear delivery box */}
-          <rect
-            x="7.6"
-            y="10.4"
-            width="6.4"
-            height="6"
-            rx="1.3"
-            transform="skewX(-8)"
-            fill="url(#scooterBox3d)"
-            stroke={active ? '#EA580C' : '#F97316'}
-            strokeWidth="0.9"
-          />
-          {/* Rider helmet */}
-          <path
-            d="M19.8 5.2C17.8 5.2 16.5 6.6 16.5 8.4C16.5 9.8 17.6 10.9 19.3 11.1L21 10.8C21.3 10.7 21.4 10.2 21.1 10L19.6 9.2V7.6L21.9 8.1C22.4 8.2 22.8 7.8 22.6 7.3C22.1 6 21.1 5.2 19.8 5.2Z"
-            fill="url(#scooterOrange3d)"
-          />
-          {/* Rider torso & arm reaching handlebars */}
-          <path
-            d="M16.4 11.4C15.1 11.9 14.3 13.6 14.1 15.8C14 16.8 14.7 17.5 15.7 17.5H19.4L18.4 21.2H20.8L22.2 16.7C22.4 15.9 21.9 15.1 21 15L18.2 14.7L19 13.3L22.4 13.9C23 14 23.6 13.6 23.6 13C23.6 12.5 23.2 12.1 22.7 12L19.8 11.4L19 10.8C18.2 10.4 17.1 10.9 16.4 11.4Z"
-            fill="url(#scooterOrange3d)"
-          />
-          {/* Scooter front shield, deck & rear fender */}
-          <path
-            d="M23.2 11.8L25.4 11.8L24.9 14.4L26.2 18.6C27.5 18.9 28.6 19.6 29.3 20.6L24.2 23.2L23.1 21.9H8.2C8.8 19.3 11.1 17.7 13.8 17.7H17.2L15.9 20.2H22.2L24 16.8L23.2 11.8Z"
-            fill="url(#scooterOrange3d)"
-          />
-          {/* Gloss highlight on fender */}
-          <path d="M10.4 19.1H15.2" stroke="#FFFFFF" strokeWidth="1" strokeLinecap="round" opacity="0.65" />
-          {/* Front & rear wheels */}
-          <circle
-            cx="12.6"
-            cy="23.4"
-            r="3"
-            fill={active ? '#7C2D12' : '#FFFFFF'}
-            stroke={active ? '#FFFFFF' : '#C2410C'}
-            strokeWidth="2.1"
-          />
-          <circle
-            cx="25.8"
-            cy="23.4"
-            r="3"
-            fill={active ? '#7C2D12' : '#FFFFFF'}
-            stroke={active ? '#FFFFFF' : '#C2410C'}
-            strokeWidth="2.1"
-          />
+        <svg viewBox="0 0 24 24" className={`relative z-10 ${iconSizeLg}`} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 7h11v9H2z" fill="currentColor" fillOpacity="0.12" />
+          <path d="M13 10h4.5l3 3.5V16H13v-6Z" fill="currentColor" fillOpacity="0.18" />
+          <circle cx="6.5" cy="17.5" r="2.1" fill="currentColor" stroke="none" />
+          <circle cx="17" cy="17.5" r="2.1" fill="currentColor" stroke="none" />
         </svg>
       </span>
     );
   }
 
-  /* 5. Order History (ປະຫວັດສັ່ງຊື້) — Clean 3D slate-blue and white receipt icon */
+  /* 5. Order History / Orders (ປະຫວັດສັ່ງຊື້) — Monochrome receipt icon */
   return (
     <span
-      className={`relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06] ${
-        active
-          ? 'bg-gradient-to-br from-[#475569] via-[#1E3A5F] to-[#0A2540] border-white/85 shadow-[0_10px_22px_-4px_rgba(15,23,42,0.52),0_0_16px_-2px_rgba(100,116,139,0.55),inset_0_2px_4px_rgba(255,255,255,0.5)]'
-          : 'bg-gradient-to-br from-white/94 via-[#EFF4FA]/90 to-[#D3E0EE]/84 border-white/95 shadow-[0_8px_18px_-4px_rgba(51,65,85,0.28),0_0_14px_-2px_rgba(148,163,184,0.4),inset_0_2px_4px_rgba(255,255,255,0.98)]'
-      }`}
+      data-active={active ? 'true' : 'false'}
+      className={`ms-order-tab-icon relative ${boxSize} border backdrop-blur-md flex items-center justify-center transition-all duration-200 group-hover:scale-[1.06]`}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1.5 top-0.5 h-3 rounded-full bg-gradient-to-b from-white/85 to-transparent"
-      />
-      <svg
-        viewBox="0 0 32 32"
-        className={`relative z-10 ${iconSizeSm} drop-shadow-[0_3px_5px_rgba(15,23,42,0.32)]`}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="histBack3d" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#94A3B8" />
-            <stop offset="100%" stopColor="#475569" />
-          </linearGradient>
-          <linearGradient id="histFront3d" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={active ? '#FFFFFF' : '#64748B'} />
-            <stop offset="55%" stopColor={active ? '#E2E8F0' : '#334155'} />
-            <stop offset="100%" stopColor={active ? '#CBD5E1' : '#0F172A'} />
-          </linearGradient>
-        </defs>
-        {/* Offset shadow layer for 3D depth */}
-        <path
-          d="M10.4 4.8H22.2L24.6 7.2V24.6L22.1 23L19.6 24.6L17.1 23L14.6 24.6L10.4 23V4.8Z"
-          fill="url(#histBack3d)"
-          opacity="0.48"
-        />
-        {/* Main glossy receipt sheet */}
-        <path
-          d="M7.6 6.2H19.4L22.4 9.2V26.4L19.9 24.8L17.4 26.4L14.9 24.8L12.4 26.4L7.6 24.8V6.2Z"
-          fill="url(#histFront3d)"
-        />
-        {/* Folded white corner */}
-        <path d="M19.4 6.2V8.6C19.4 9 19.7 9.2 20.1 9.2H22.4L19.4 6.2Z" fill={active ? '#94A3B8' : '#E2E8F0'} />
-        {/* Crisp receipt lines */}
-        <path
-          d="M10.8 12.2H19"
-          stroke={active ? '#1E3A5F' : '#FFFFFF'}
-          strokeWidth="1.75"
-          strokeLinecap="round"
-        />
-        <path
-          d="M10.8 16H16.8"
-          stroke={active ? '#475569' : '#CBD5E1'}
-          strokeWidth="1.75"
-          strokeLinecap="round"
-        />
-        {/* Checkmark confirmation */}
-        <path
-          d="M10.8 20.1L12.7 21.9L16.8 18.2"
-          fill="none"
-          stroke={active ? '#0284C7' : '#38BDF8'}
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg viewBox="0 0 24 24" className={`relative z-10 ${iconSizeSm}`} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5 3.5h14v17l-2.3-1.6-2.35 1.6L12 18.9l-2.35 1.6L7.3 18.9 5 20.5v-17Z" fill="currentColor" fillOpacity="0.1" />
+        <line x1="8.5" y1="8.5" x2="15.5" y2="8.5" />
+        <line x1="8.5" y1="12" x2="15.5" y2="12" />
+        <line x1="8.5" y1="15.5" x2="12.5" y2="15.5" />
       </svg>
     </span>
   );
@@ -913,7 +585,7 @@ const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({
           : 'ຍັງບໍ່ໄດ້ຮັບຍອດ';
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shrink-0">
-          <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+          <XCircle className="w-3.5 h-3.5 ms-status-icon shrink-0" />
           <span>{notReceivedText}</span>
         </span>
       );
@@ -943,7 +615,7 @@ const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({
           <span>{t.statusPaidSuccess}</span>
         </span>
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">
-          <Package className="w-3 h-3 shrink-0" />
+          <Package className="w-3 h-3 ms-status-icon shrink-0" />
           <span>{t.statusPackingSub}</span>
         </span>
       </div>
@@ -1337,7 +1009,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                      <Clock className="w-3 h-3 text-sky-500 shrink-0" />
+                      <Clock className="w-3 h-3 ms-status-icon shrink-0" />
                       <span>{order.paidAt || order.orderDate}</span>
                     </p>
                   </div>
@@ -1374,7 +1046,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                             className="w-full h-full object-contain"
                           />
                         ) : (
-                          <Package className="w-5 h-5 text-sky-400" />
+                          <Package className="w-5 h-5 ms-status-icon" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -1432,7 +1104,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                       </>
                     ) : (
                       <>
-                        <Truck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <Truck className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                         <span className="text-[11px] truncate">
                           {order.shippingBranch}
                         </span>
@@ -1684,7 +1356,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                           return (
                             <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900 flex items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <Clock className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                                 <span>
                                   {language === 'th'
                                     ? 'หากไม่ชำระภายใน 5 นาที ออเดอร์จะหายอัตโนมัติ'
@@ -1787,7 +1459,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                   {stage === 'shipping' && (
                     <div className="space-y-2">
                       <p className="text-[11px] font-medium text-orange-800 bg-orange-50/80 border border-orange-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
-                        <Truck className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                        <Truck className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                         <span>
                           {language === 'th'
                             ? 'สินค้าอยู่ระหว่างการจัดส่ง · รอแอดมินร้านค้าหรือไรเดอร์ยืนยันเมื่อส่งถึงมือลูกค้า'
@@ -2152,7 +1824,7 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                         className="w-full h-full object-contain"
                       />
                     ) : (
-                      <Package className="w-5 h-5 text-sky-400" />
+                      <Package className="w-5 h-5 ms-status-icon" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">

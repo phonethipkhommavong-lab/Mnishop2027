@@ -469,9 +469,9 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenUnifiedEditModal('menu')}
-                        className="btn-3d-blue inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-extrabold rounded-full transition-all active:scale-[0.97] cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-extrabold rounded-full bg-[#F0F7FF] hover:bg-[#E0F2FE] border border-[#7DD3FC] text-slate-950 transition-all active:scale-[0.97] cursor-pointer whitespace-nowrap"
                       >
-                        <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                        <Edit3 className="w-3.5 h-3.5 ms-status-icon shrink-0" />
                         <span>
                           {language === 'th'
                             ? 'แก้ไข'
@@ -756,13 +756,13 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
                           isKycVerified
                             ? 'bg-slate-800 text-slate-300 border-slate-700'
-                            : 'bg-slate-950 text-white border-slate-800'
+                            : 'bg-[#F0F7FF] text-slate-950 border-sky-200'
                         }`}
                       >
                         {isKycVerified ? (
                           <Lock className="w-4 h-4" />
                         ) : (
-                          <Edit3 className="w-4 h-4" />
+                          <Edit3 className="w-4 h-4 ms-status-icon" />
                         )}
                       </span>
                       <div className="min-w-0">

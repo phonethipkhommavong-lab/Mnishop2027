@@ -231,6 +231,10 @@ import { CustomerProfileSection } from './components/CustomerProfileSection';
 import { AdminBackendSection } from './components/AdminBackendSection';
 import { SupportCenterView } from './components/SupportCenterView';
 import { TermsOfServiceView } from './components/TermsOfServiceView';
+import {
+  NewCustomerPermissionsModal,
+  hasCustomerPermissionsPrompted,
+} from './components/NewCustomerPermissionsModal';
 import { StoreCreditView } from './components/StoreCreditView';
 import { VouchersView, isVoucherValidNow } from './components/VouchersView';
 import { KycVerificationView } from './components/KycVerificationView';
@@ -747,6 +751,7 @@ export default function App() {
     }
   });
   const [showPostLoginTerms, setShowPostLoginTerms] = useState(false);
+  const [showFirstLoginPermissions, setShowFirstLoginPermissions] = useState(false);
   const [termsSessionKey, setTermsSessionKey] = useState(0);
   const [showSplashAd, setShowSplashAd] = useState(false);
   const [splashAdKey, setSplashAdKey] = useState(0);
@@ -7329,10 +7334,18 @@ export default function App() {
       const existingLocalMatch = registeredCustomersRef.current.find(
         (c) => normalizePhoneCanonical(c.phone) === canonicalPhone
       );
+      const localRehydrateProfile = getLocalCustomerAuthRehydrate(canonicalPhone);
       const isPhoneAdmin = isAdminPhoneNumber(canonicalPhone);
       const fallbackProfile: CustomerProfile = existingLocalMatch
         ? {
             ...existingLocalMatch,
+            phone: canonicalPhone,
+            firebaseUid: user.uid,
+            password: '',
+          }
+        : localRehydrateProfile
+        ? {
+            ...localRehydrateProfile,
             phone: canonicalPhone,
             firebaseUid: user.uid,
             password: '',
@@ -7354,121 +7367,241 @@ export default function App() {
             bankAccounts: [],
           };
       const fallbackWorkspace = {
-        cart: [],
+        cart: [] as CartItem[],
         welcomeCouponClaimed: false,
         language,
-        notifications: [],
+        notifications: [] as AppNotification[],
       };
 
-      let profile: CustomerProfile = fallbackProfile;
-      let workspace: {
-        cart: CartItem[];
-        welcomeCouponClaimed: boolean;
-        language: AppLanguage;
-        notifications: AppNotification[];
-      } = fallbackWorkspace;
-      try {
-        const hydrated = await ensureAndLoadUserCloudAccount(
-          user,
-          fallbackProfile,
-          fallbackWorkspace
-        );
-        profile = hydrated.profile;
-        workspace = hydrated.workspace;
-      } catch {
-        // Firebase Auth already succeeded; keep fallbackProfile so login never breaks on Firestore rules/offline hiccups
-        profile = { ...fallbackProfile, firebaseUid: user.uid };
-        workspace = fallbackWorkspace;
-      }
+      const applyResolvedLoginProfile = (
+        resolvedProfile: CustomerProfile,
+        resolvedWorkspace: typeof fallbackWorkspace
+      ) => {
+        if (resolvedProfile.blocked) {
+          forceLogoutBlockedCustomer(
+            BLOCKED_ACCOUNT_ERROR_LAO,
+            resolvedProfile.customerId
+          );
+          return;
+        }
+        const termsOk = hasCustomerAcceptedTerms({
+          ...resolvedProfile,
+          firebaseUid: user.uid,
+        });
+        const finalProfile: CustomerProfile = termsOk
+          ? {
+              ...resolvedProfile,
+              firebaseUid: user.uid,
+              termsAccepted: true,
+              termsAcceptedAt:
+                resolvedProfile.termsAcceptedAt || new Date().toISOString(),
+            }
+          : { ...resolvedProfile, firebaseUid: user.uid };
 
-      if (profile.blocked) {
-        await logoutGoogle().catch(() => {});
-        await logoutCustomerOnServer().catch(() => {});
-        setBlockedAuthNotice(BLOCKED_ACCOUNT_ERROR_LAO);
-        throw new Error(BLOCKED_ACCOUNT_ERROR_LAO);
-      }
+        saveLocalCustomerAuthRehydrate(finalProfile, cleanPassword);
+        isHydratingRemoteRef.current = true;
+        setRegisteredCustomers((prev) => {
+          const phoneKey = normalizePhoneCanonical(finalProfile.phone);
+          const filtered = prev.filter(
+            (c) =>
+              c.customerId !== finalProfile.customerId &&
+              (!phoneKey || normalizePhoneCanonical(c.phone) !== phoneKey)
+          );
+          return [finalProfile, ...filtered];
+        });
+        setCurrentCustomerId(finalProfile.customerId);
+        if (resolvedWorkspace.cart.length > 0) setCart(resolvedWorkspace.cart);
+        if (resolvedWorkspace.welcomeCouponClaimed) {
+          setWelcomeCouponClaimed(true);
+        }
+        if (
+          resolvedWorkspace.language === 'lo' ||
+          resolvedWorkspace.language === 'th' ||
+          resolvedWorkspace.language === 'en' ||
+          resolvedWorkspace.language === 'zh'
+        ) {
+          setLanguage(resolvedWorkspace.language);
+        }
+        if (resolvedWorkspace.notifications.length > 0) {
+          setNotifications(resolvedWorkspace.notifications);
+        }
+        if (termsOk) {
+          markCustomerTermsAcceptedLocally(finalProfile);
+          setShowPostLoginTerms(false);
+        } else {
+          setTermsSessionKey((k) => k + 1);
+          setShowPostLoginTerms(true);
+        }
+        window.setTimeout(() => {
+          isHydratingRemoteRef.current = false;
+        }, 60);
+      };
 
-      const loginTermsAccepted = hasCustomerAcceptedTerms({
-        ...profile,
+      // Run Firestore cloud load and Express server session bridge CONCURRENTLY
+      const cloudPromise = ensureAndLoadUserCloudAccount(
+        user,
+        fallbackProfile,
+        fallbackWorkspace
+      ).catch(() => ({
+        profile: { ...fallbackProfile, firebaseUid: user.uid },
+        workspace: fallbackWorkspace,
+      }));
+      const bridgePromise = establishServerCustomerBridge(
+        user,
+        fallbackProfile
+      ).catch(() => ({ blocked: false as const }));
+
+      const fallbackTermsAccepted = hasCustomerAcceptedTerms({
+        ...fallbackProfile,
         firebaseUid: user.uid,
       });
-      const resolvedLoginProfile: CustomerProfile = loginTermsAccepted
-        ? {
-            ...profile,
-            firebaseUid: user.uid,
-            termsAccepted: true,
-            termsAcceptedAt: profile.termsAcceptedAt || new Date().toISOString(),
-          }
-        : { ...profile, firebaseUid: user.uid };
+      const fastCapMs = fallbackTermsAccepted ? 350 : 800;
 
-      // Strictly verify with Express server before granting access (even if password is correct)
-      const bridgeResult = await establishServerCustomerBridge(
-        user,
-        resolvedLoginProfile
-      );
-      if (bridgeResult.blocked) {
-        throw new Error(bridgeResult.error || BLOCKED_ACCOUNT_ERROR_LAO);
+      const settled = await Promise.race([
+        Promise.all([cloudPromise, bridgePromise]).then(([cloud, bridge]) => ({
+          done: true as const,
+          cloud,
+          bridge,
+        })),
+        new Promise<{ done: false }>((resolve) =>
+          window.setTimeout(() => resolve({ done: false }), fastCapMs)
+        ),
+      ]);
+
+      if (settled.done) {
+        if (settled.cloud.profile.blocked || settled.bridge.blocked) {
+          await logoutGoogle().catch(() => {});
+          await logoutCustomerOnServer().catch(() => {});
+          const msg =
+            (settled.bridge.blocked && settled.bridge.error) ||
+            BLOCKED_ACCOUNT_ERROR_LAO;
+          setBlockedAuthNotice(msg);
+          throw new Error(msg);
+        }
+
+        if (
+          adminSession.authenticated &&
+          adminSession.adminId &&
+          settled.cloud.profile.customerId !== adminSession.adminId
+        ) {
+          void logoutAdminAccount();
+          setAdminSession({ authenticated: false });
+        }
+
+        const loginTermsAccepted = hasCustomerAcceptedTerms({
+          ...settled.cloud.profile,
+          firebaseUid: user.uid,
+        });
+        const resolvedLoginProfile: CustomerProfile = loginTermsAccepted
+          ? {
+              ...settled.cloud.profile,
+              firebaseUid: user.uid,
+              termsAccepted: true,
+              termsAcceptedAt:
+                settled.cloud.profile.termsAcceptedAt ||
+                new Date().toISOString(),
+            }
+          : { ...settled.cloud.profile, firebaseUid: user.uid };
+
+        saveLocalCustomerAuthRehydrate(resolvedLoginProfile, cleanPassword);
+
+        isHydratingRemoteRef.current = true;
+        setFirebaseUser(user);
+        firebaseUserRef.current = user;
+        setRegisteredCustomers((prev) => {
+          const phoneKey = normalizePhoneCanonical(resolvedLoginProfile.phone);
+          const filtered = prev.filter(
+            (c) =>
+              c.customerId !== resolvedLoginProfile.customerId &&
+              (!phoneKey || normalizePhoneCanonical(c.phone) !== phoneKey)
+          );
+          return [resolvedLoginProfile, ...filtered];
+        });
+        setCurrentCustomerId(resolvedLoginProfile.customerId);
+        setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
+        setCart(settled.cloud.workspace.cart);
+        setWelcomeCouponClaimed(settled.cloud.workspace.welcomeCouponClaimed);
+        setLanguage(
+          settled.cloud.workspace.language === 'lo' ||
+            settled.cloud.workspace.language === 'th' ||
+            settled.cloud.workspace.language === 'en' ||
+            settled.cloud.workspace.language === 'zh'
+            ? settled.cloud.workspace.language
+            : 'lo'
+        );
+        setNotifications(settled.cloud.workspace.notifications);
+        setViewHistory([]);
+        setActiveView('home');
+        setIsDrawerOpen(false);
+        setShowAuthGate(false);
+        setShowSplashAd(false);
+
+        if (loginTermsAccepted) {
+          markCustomerTermsAcceptedLocally(resolvedLoginProfile);
+          setShowPostLoginTerms(false);
+          if (settled.cloud.profile.termsAccepted !== true) {
+            syncProfileMutation(resolvedLoginProfile);
+          }
+        } else {
+          setTermsSessionKey((k) => k + 1);
+          setShowPostLoginTerms(true);
+        }
+        window.setTimeout(() => {
+          isHydratingRemoteRef.current = false;
+        }, 60);
+
+        setIsRestoringSession(false);
+        showToast(`ເຂົ້າສູ່ລະບົບສຳເລັດ (${resolvedLoginProfile.fullName})`);
+        return;
       }
 
+      // Fast path: enter Home immediately (~<1s) using verified Firebase user & cached profile,
+      // then seamlessly hydrate fresh cloud data & strictly enforce blocked status once ready
       if (
         adminSession.authenticated &&
         adminSession.adminId &&
-        profile.customerId !== adminSession.adminId
+        fallbackProfile.customerId !== adminSession.adminId
       ) {
         void logoutAdminAccount();
         setAdminSession({ authenticated: false });
       }
 
-      saveLocalCustomerAuthRehydrate(resolvedLoginProfile, cleanPassword);
-
+      saveLocalCustomerAuthRehydrate(fallbackProfile, cleanPassword);
       isHydratingRemoteRef.current = true;
       setFirebaseUser(user);
       firebaseUserRef.current = user;
       setRegisteredCustomers((prev) => {
-        const phoneKey = normalizePhoneCanonical(resolvedLoginProfile.phone);
+        const phoneKey = normalizePhoneCanonical(fallbackProfile.phone);
         const filtered = prev.filter(
           (c) =>
-            c.customerId !== resolvedLoginProfile.customerId &&
+            c.customerId !== fallbackProfile.customerId &&
             (!phoneKey || normalizePhoneCanonical(c.phone) !== phoneKey)
         );
-        return [resolvedLoginProfile, ...filtered];
+        return [fallbackProfile, ...filtered];
       });
-      setCurrentCustomerId(resolvedLoginProfile.customerId);
+      setCurrentCustomerId(fallbackProfile.customerId);
       setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
-      setCart(workspace.cart);
-      setWelcomeCouponClaimed(workspace.welcomeCouponClaimed);
-      setLanguage(
-        workspace.language === 'lo' ||
-          workspace.language === 'th' ||
-          workspace.language === 'en' ||
-          workspace.language === 'zh'
-          ? workspace.language
-          : 'lo'
-      );
-      setNotifications(workspace.notifications);
       setViewHistory([]);
       setActiveView('home');
       setIsDrawerOpen(false);
       setShowAuthGate(false);
       setShowSplashAd(false);
-
-      if (loginTermsAccepted) {
-        markCustomerTermsAcceptedLocally(resolvedLoginProfile);
+      if (fallbackTermsAccepted) {
         setShowPostLoginTerms(false);
-        if (profile.termsAccepted !== true) {
-          syncProfileMutation(resolvedLoginProfile);
-        }
-      } else {
-        setTermsSessionKey((k) => k + 1);
-        setShowPostLoginTerms(true);
       }
-      window.setTimeout(() => {
-        isHydratingRemoteRef.current = false;
-      }, 60);
-
       setIsRestoringSession(false);
+      showToast(`ເຂົ້າສູ່ລະບົບສຳເລັດ (${fallbackProfile.fullName})`);
 
-      showToast(`ເຂົ້າສູ່ລະບົບສຳເລັດ (${resolvedLoginProfile.fullName})`);
+      void Promise.all([cloudPromise, bridgePromise]).then(([cloud, bridge]) => {
+        if (bridge.blocked || cloud.profile.blocked) {
+          forceLogoutBlockedCustomer(
+            (bridge.blocked && bridge.error) || BLOCKED_ACCOUNT_ERROR_LAO,
+            cloud.profile.customerId
+          );
+          return;
+        }
+        applyResolvedLoginProfile(cloud.profile, cloud.workspace);
+      });
     } finally {
       isPhoneAuthInProgressRef.current = false;
     }
@@ -7653,11 +7786,13 @@ export default function App() {
   };
 
   const handleAcceptPostLoginTerms = useCallback(() => {
+    const target = currentCustomerId
+      ? registeredCustomersRef.current.find(
+          (c) => c.customerId === currentCustomerId
+        )
+      : undefined;
     if (currentCustomerId) {
       const acceptedAt = new Date().toISOString();
-      const target = registeredCustomersRef.current.find(
-        (c) => c.customerId === currentCustomerId
-      );
       const fbUid = target?.firebaseUid || firebaseUserRef.current?.uid;
       const updated = target
         ? {
@@ -7689,6 +7824,19 @@ export default function App() {
       }
     }
     setShowPostLoginTerms(false);
+
+    const alreadyPrompted = hasCustomerPermissionsPrompted(
+      currentCustomerId || undefined,
+      target?.phone
+    );
+    const notifAlreadyGranted =
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted';
+    if (!alreadyPrompted && !notifAlreadyGranted) {
+      setShowFirstLoginPermissions(true);
+      return;
+    }
+
     setSplashAdKey((k) => k + 1);
     setShowSplashAd(true);
   }, [currentCustomerId, markCustomerTermsAcceptedLocally, syncProfileMutation]);
@@ -7725,6 +7873,7 @@ export default function App() {
     setSelectedProduct(null);
     setIsDrawerOpen(false);
     setShowPostLoginTerms(false);
+    setShowFirstLoginPermissions(false);
     setShowSplashAd(false);
     setViewHistory([]);
     setActiveView('home');
@@ -11579,7 +11728,7 @@ export default function App() {
         />
       </SafeSection>
 
-      {/* Mandatory Post-Login Terms & Policy Gate (Must Check Both Boxes Before 3-Second Promo Popup) */}
+      {/* Mandatory Post-Login Terms & Policy Gate (Must Check Both Boxes Before Permissions / Promo Popup) */}
       <SafeSection
         name="PostLoginTermsModal"
         variant="inline"
@@ -11590,6 +11739,25 @@ export default function App() {
           sessionKey={termsSessionKey}
           language={language}
           onAcceptAll={handleAcceptPostLoginTerms}
+        />
+      </SafeSection>
+
+      {/* First-Login Permissions Modal (Camera & Notifications — Shown Strictly Once for New Customers) */}
+      <SafeSection
+        name="NewCustomerPermissionsModal"
+        variant="inline"
+        resetKey={showFirstLoginPermissions}
+      >
+        <NewCustomerPermissionsModal
+          open={showFirstLoginPermissions}
+          language={language}
+          customerId={currentCustomer?.customerId}
+          customerPhone={currentCustomer?.phone}
+          onComplete={() => {
+            setShowFirstLoginPermissions(false);
+            setSplashAdKey((k) => k + 1);
+            setShowSplashAd(true);
+          }}
         />
       </SafeSection>
 
