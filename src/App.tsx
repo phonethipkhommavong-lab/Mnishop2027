@@ -781,6 +781,19 @@ export default function App() {
   // Language & Post-login Navigation & Coupon State
   const [language, setLanguage] = useState<AppLanguage>(() => {
     try {
+      const isCustomerPortalBoot =
+        !isAdminPortalLocation() && !isShopPortalLocation() && !isRiderPortalLocation();
+      if (isCustomerPortalBoot) {
+        const urlLang = new URLSearchParams(window.location.search)
+          .get('lang')
+          ?.trim()
+          .toLowerCase();
+        if (urlLang === 'lo' || urlLang === 'th' || urlLang === 'en' || urlLang === 'zh') {
+          localStorage.setItem(STORAGE_KEYS.FORCE_LAO_MIGRATED, 'done');
+          localStorage.setItem(STORAGE_KEYS.LANGUAGE, JSON.stringify(urlLang));
+          return urlLang;
+        }
+      }
       if (localStorage.getItem(STORAGE_KEYS.FORCE_LAO_MIGRATED) !== 'done') {
         localStorage.setItem(STORAGE_KEYS.LANGUAGE, JSON.stringify('lo'));
         localStorage.setItem(STORAGE_KEYS.FORCE_LAO_MIGRATED, 'done');
@@ -794,8 +807,63 @@ export default function App() {
   useEffect(() => {
     try {
       document.documentElement.lang = language;
+      const isCustomerPortalMode =
+        !isAdminPortalLocation() && !isShopPortalLocation() && !isRiderPortalLocation();
+      if (!isCustomerPortalMode) return;
+
+      const metaByLang: Record<AppLanguage, { description: string; locale: string }> = {
+        lo: {
+          description: 'ຊື້ໄວ ຊຳລະເງິນໄວ ຈັດສົ່ງໄວ ຕ້ອງ MiniShop ເທົ່ານັ້ນ',
+          locale: 'lo_LA',
+        },
+        th: {
+          description: 'ซื้อไว ชำระเงินไว จัดส่งไว ต้อง MiniShop เท่านั้น',
+          locale: 'th_TH',
+        },
+        en: {
+          description: 'Buy fast, pay fast, deliver fast — only at MiniShop.',
+          locale: 'en_US',
+        },
+        zh: {
+          description: '快速购买、快速支付、极速配送，尽在 MiniShop。',
+          locale: 'zh_CN',
+        },
+      };
+      const meta = metaByLang[language] || metaByLang.lo;
+      const canonicalUrl =
+        language === 'lo'
+          ? 'https://www.minishoplaos.net/'
+          : `https://www.minishoplaos.net/?lang=${language}`;
+
+      const setMetaContent = (selector: string, content: string) => {
+        const el = document.querySelector(selector);
+        if (el) el.setAttribute('content', content);
+      };
+      setMetaContent('meta[name="description"]', meta.description);
+      setMetaContent('meta[property="og:description"]', meta.description);
+      setMetaContent('meta[property="og:locale"]', meta.locale);
+      setMetaContent('meta[property="og:image:alt"]', `MiniShoplaos — ${meta.description}`);
+      setMetaContent('meta[property="og:url"]', canonicalUrl);
+      setMetaContent('meta[name="twitter:description"]', meta.description);
+      const canonicalEl = document.querySelector('link[rel="canonical"]');
+      if (canonicalEl) canonicalEl.setAttribute('href', canonicalUrl);
+
+      // Sync ?lang= query param so copying/sharing the link preserves the active language
+      const currentUrl = new URL(window.location.href);
+      const currentLangParam = currentUrl.searchParams.get('lang');
+      if (language === 'lo') {
+        if (currentLangParam !== null) {
+          currentUrl.searchParams.delete('lang');
+          const next = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
+          window.history.replaceState(null, '', next);
+        }
+      } else if (currentLangParam !== language) {
+        currentUrl.searchParams.set('lang', language);
+        const next = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
+        window.history.replaceState(null, '', next);
+      }
     } catch {
-      // ignore DOM errors
+      // ignore DOM/history errors
     }
   }, [language]);
   const [activeView, setActiveView] = useState<PostLoginView>('home');
