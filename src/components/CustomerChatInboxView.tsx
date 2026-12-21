@@ -137,8 +137,6 @@ const INBOX_I18N: Record<
     emptyDesc: string;
     emptyPendingTitle: string;
     emptyPendingDesc: string;
-    quickStartTitle: string;
-    chatNowBtn: string;
     supportFooterLabel: string;
     supportFooterBtn: string;
   }
@@ -171,8 +169,6 @@ const INBOX_I18N: Record<
       'ເມື່ອທ່ານກົດແຊັດສອບຖາມຮ້ານຄ້າ ຫຼື ຮ້ານເຕີມເກມ ປະຫວັດການສົນທະນາທັງໝົດຈະມາລວມຢູ່ບ່ອນນີ້',
     emptyPendingTitle: 'ບໍ່ມີແຊັດຄ້າງ ຫຼື ຂໍ້ຄວາມໃໝ່',
     emptyPendingDesc: 'ທ່ານອ່ານຂໍ້ຄວາມຈາກທຸກຮ້ານຄົບແລ້ວ',
-    quickStartTitle: 'ເລີ່ມແຊັດກັບຮ້ານຄ້າໃນລະບົບ',
-    chatNowBtn: 'ແຊັດເລີຍ',
     supportFooterLabel: 'ຕ້ອງການຕິດຕໍ່ແອັດມິນ ຫຼື ແຈ້ງບັນຫາ?',
     supportFooterBtn: 'ຕິດຕໍ່ສູນບໍລິການ',
   },
@@ -204,8 +200,6 @@ const INBOX_I18N: Record<
       'เมื่อคุณกดแชทสอบถามร้านค้าหรือร้านเติมเกม ประวัติการสนทนาทั้งหมดจะมารวมอยู่ในหน้านี้',
     emptyPendingTitle: 'ไม่มีแชทค้างหรือข้อความใหม่',
     emptyPendingDesc: 'คุณอ่านข้อความจากทุกร้านเรียบร้อยแล้ว',
-    quickStartTitle: 'เริ่มแชทกับร้านค้าในระบบ',
-    chatNowBtn: 'แชทเลย',
     supportFooterLabel: 'ต้องการติดต่อแอดมินหรือแจ้งปัญหา?',
     supportFooterBtn: 'ติดต่อศูนย์บริการ',
   },
@@ -237,8 +231,6 @@ const INBOX_I18N: Record<
       'Whenever you message a shop or game top-up store, all your chat history will appear here.',
     emptyPendingTitle: 'No pending or unread chats',
     emptyPendingDesc: 'You are all caught up with every store.',
-    quickStartTitle: 'Start a chat with a store',
-    chatNowBtn: 'Chat',
     supportFooterLabel: 'Need help from platform support?',
     supportFooterBtn: 'Customer Support',
   },
@@ -269,8 +261,6 @@ const INBOX_I18N: Record<
     emptyDesc: '当您向店铺或游戏充值店咨询后，所有聊天记录都会显示在这里。',
     emptyPendingTitle: '暂无待处理或未读消息',
     emptyPendingDesc: '所有店铺消息均已查看完毕。',
-    quickStartTitle: '向店铺发起咨询',
-    chatNowBtn: '去聊天',
     supportFooterLabel: '需要联系平台客服或反馈问题？',
     supportFooterBtn: '联系客服中心',
   },
@@ -622,43 +612,6 @@ export const CustomerChatInboxView: React.FC<CustomerChatInboxViewProps> = ({
             <p className="text-xs text-slate-500 leading-relaxed">
               {filterTab === 'pending' ? copy.emptyPendingDesc : copy.emptyDesc}
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* Quick Start Chat with Stores in System */}
-      {stores.length > 0 && (
-        <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
-          <p className="text-xs font-extrabold text-[#0A2540] flex items-center gap-1.5">
-            <Store className="w-4 h-4 text-sky-600" />
-            <span>{copy.quickStartTitle}</span>
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {stores.slice(0, 6).map((shop) => (
-              <button
-                key={`quick-chat-${shop.id}`}
-                type="button"
-                onClick={() => onOpenStoreChat(shop)}
-                className="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-white/85 hover:bg-white border border-sky-100 hover:border-sky-300 transition-all text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <StoreLogoAvatar store={shop} size="sm" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#0A2540] truncate">
-                      {shop.name}
-                    </p>
-                    <p className="text-[10px] text-slate-500 truncate">
-                      {shop.shopType === 'game_topup'
-                        ? copy.shopTypeGame
-                        : copy.shopTypeGeneral}
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-extrabold shrink-0">
-                  {copy.chatNowBtn}
-                </span>
-              </button>
-            ))}
           </div>
         </div>
       )}

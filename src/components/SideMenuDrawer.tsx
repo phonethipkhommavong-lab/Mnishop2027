@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { AppLanguage } from '../types/shop';
 import { TRANSLATIONS } from '../i18n/translations';
-import { useCurrency } from '../context/CurrencyContext';
 import { useWishlist } from '../context/WishlistContext';
 
 export type DrawerSection =
@@ -91,81 +90,6 @@ const Profile3DIcon = () => (
       d="M6.4 25.2C6.4 20.1 10.6 17.2 16 17.2C21.4 17.2 25.6 20.1 25.6 25.2C25.6 26.6 24.4 27.6 22.8 27.6H9.2C7.6 27.6 6.4 26.6 6.4 25.2Z"
       fill="url(#profBlack3d)"
     />
-  </svg>
-);
-
-/* 2. Store Credit — Sleek monochrome black banknote with crisp white '₭' */
-const Credit3DIcon = () => (
-  <svg viewBox="0 0 32 32" className="w-[24px] h-[24px] drop-shadow-[0_2px_3px_rgba(15,23,42,0.28)]" aria-hidden="true">
-    <defs>
-      <linearGradient id="kipBackBlack" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#64748B" />
-        <stop offset="100%" stopColor="#1E293B" />
-      </linearGradient>
-      <linearGradient id="kipFrontBlack" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#334155" />
-        <stop offset="50%" stopColor="#0F172A" />
-        <stop offset="100%" stopColor="#020617" />
-      </linearGradient>
-    </defs>
-    <rect
-      x="4.5"
-      y="7.5"
-      width="23"
-      height="14.2"
-      rx="3.4"
-      transform="rotate(-9 16 14.5)"
-      fill="url(#kipBackBlack)"
-      opacity="0.65"
-    />
-    <rect x="3.5" y="9.5" width="25" height="15.5" rx="3.4" fill="url(#kipFrontBlack)" />
-    <rect
-      x="5.6"
-      y="11.5"
-      width="20.8"
-      height="11.5"
-      rx="2"
-      fill="none"
-      stroke="#FFFFFF"
-      strokeWidth="0.9"
-      opacity="0.32"
-    />
-    <circle cx="16" cy="17.25" r="4.8" fill="#020617" opacity="0.8" />
-    <g stroke="#FFFFFF" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      <path d="M14.3 14.4V20.1" />
-      <path d="M18.3 14.4L14.6 17.25L18.4 20.1" />
-      <path d="M12.9 17.25H19.1" strokeWidth="1.25" />
-    </g>
-  </svg>
-);
-
-/* 3. Discount Vouchers — Sleek monochrome black voucher ticket with white '%' */
-const Voucher3DIcon = () => (
-  <svg viewBox="0 0 32 32" className="w-[23px] h-[23px] drop-shadow-[0_2px_3px_rgba(15,23,42,0.28)]" aria-hidden="true">
-    <defs>
-      <linearGradient id="couponBlack3d" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#334155" />
-        <stop offset="48%" stopColor="#0F172A" />
-        <stop offset="100%" stopColor="#020617" />
-      </linearGradient>
-    </defs>
-    <rect
-      x="6"
-      y="6.5"
-      width="20"
-      height="13.5"
-      rx="3"
-      transform="rotate(-9 16 13)"
-      fill="#475569"
-      opacity="0.6"
-    />
-    <path
-      d="M4.5 11C4.5 9.6 5.6 8.5 7 8.5H25C26.4 8.5 27.5 9.6 27.5 11V14.2C26.2 14.4 25.3 15.4 25.3 16.7C25.3 18 26.2 19 27.5 19.2V22.5C27.5 23.9 26.4 25 25 25H7C5.6 25 4.5 23.9 4.5 22.5V19.2C5.8 19 6.7 18 6.7 16.7C6.7 15.4 5.8 14.4 4.5 14.2V11Z"
-      fill="url(#couponBlack3d)"
-    />
-    <circle cx="12.8" cy="14.2" r="1.7" fill="#FFFFFF" />
-    <circle cx="19.2" cy="19.4" r="1.7" fill="#FFFFFF" />
-    <path d="M19.5 13.4L12.5 20.2" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
   </svg>
 );
 
@@ -282,8 +206,6 @@ const DRAWER_I18N: Record<
   {
     kycVerified: string;
     kycUnverified: string;
-    storeCredit: string;
-    vouchers: string;
     wishlist: string;
     settings: string;
     settingsSubtitle: string;
@@ -292,8 +214,6 @@ const DRAWER_I18N: Record<
   lo: {
     kycVerified: 'ຢືນຢັນສຳເລັດ',
     kycUnverified: 'ຍັງບໍ່ຢືນຢັນຕົວຕົນ',
-    storeCredit: 'ຍອດສະສົມ',
-    vouchers: 'ບັດສ່ວນຫຼຸດ',
     wishlist: 'ລາຍການທີ່ມັກ',
     settings: 'ການຕັ້ງຄ່າ',
     settingsSubtitle: 'ໂໝດໜ້າຈໍ · ພາສາ · ສະຫຼັບບັນຊີ · ອອກຈາກລະບົບ',
@@ -301,8 +221,6 @@ const DRAWER_I18N: Record<
   th: {
     kycVerified: 'ยืนยันตัวตนแล้ว',
     kycUnverified: 'ยังไม่ยืนยันตัวตน',
-    storeCredit: 'ยอดสะสม',
-    vouchers: 'คูปองส่วนลด',
     wishlist: 'รายการที่ชอบ',
     settings: 'การตั้งค่า',
     settingsSubtitle: 'โหมดหน้าจอ · ภาษา · สลับบัญชี · ออกจากระบบ',
@@ -310,8 +228,6 @@ const DRAWER_I18N: Record<
   en: {
     kycVerified: 'Verified',
     kycUnverified: 'Unverified',
-    storeCredit: 'Store Credit',
-    vouchers: 'Vouchers',
     wishlist: 'Wishlist',
     settings: 'Settings',
     settingsSubtitle: 'Theme · Language · Switch Account · Logout',
@@ -319,8 +235,6 @@ const DRAWER_I18N: Record<
   zh: {
     kycVerified: '已实名认证',
     kycUnverified: '未认证',
-    storeCredit: '店铺余额',
-    vouchers: '优惠券',
     wishlist: '心愿单',
     settings: '设置',
     settingsSubtitle: '主题 · 语言 · 切换账号 · 退出登录',
@@ -336,13 +250,10 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   customerPhone,
   customerAvatarUrl,
   customerAvatarFrameColor,
-  storeCreditBalance = 0,
-  savedVoucherCount = 0,
   wishlistCount = 0,
   isKycVerified = false,
   notificationCount = 0,
 }) => {
-  const { formatPrice } = useCurrency();
   const { wishlistCount: ctxWishlistCount } = useWishlist();
   const resolvedWishlistCount = wishlistCount || ctxWishlistCount;
 
@@ -819,61 +730,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               <ChevronRight className="w-4 h-4 text-sky-400/90 group-hover:text-sky-600 group-hover:translate-x-0.5 transition-all shrink-0" />
             </button>
 
-            {/* 2. Store Credit */}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSelectSection('credit');
-              }}
-              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(16,185,129,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <IconMedallion tone="emerald">
-                  <Credit3DIcon />
-                </IconMedallion>
-                <span className="text-[13.5px] sm:text-sm font-bold text-[#0D2847] group-hover:text-emerald-800 truncate transition-colors">
-                  {d.storeCredit}
-                </span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                {storeCreditBalance > 0 && (
-                  <span className="px-2.5 py-1 rounded-full bg-gradient-to-b from-white/95 to-emerald-50/90 border border-emerald-200/90 shadow-[0_3px_10px_-3px_rgba(16,185,129,0.3)] text-emerald-700 text-[11px] font-extrabold font-mono-tabular">
-                    {formatPrice(storeCreditBalance)}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-sky-400/90 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all" />
-              </span>
-            </button>
-
-            {/* 3. Discount Vouchers */}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSelectSection('vouchers');
-              }}
-              className="group ms-menu-item-sheen w-full min-h-[54px] px-3 py-2 rounded-2xl border border-transparent hover:border-white/90 hover:bg-white/75 hover:shadow-[0_8px_22px_-8px_rgba(244,63,94,0.24)] active:scale-[0.985] flex items-center justify-between gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-600"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <IconMedallion tone="rose">
-                  <Voucher3DIcon />
-                </IconMedallion>
-                <span className="text-[13.5px] sm:text-sm font-bold text-[#0D2847] group-hover:text-rose-700 truncate transition-colors">
-                  {d.vouchers}
-                </span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                {savedVoucherCount > 0 && (
-                  <span className="min-w-[24px] h-6 px-1.5 rounded-full bg-gradient-to-b from-[#FB7185] via-[#F43F5E] to-[#E11D48] text-white text-[11px] font-extrabold font-mono-tabular flex items-center justify-center border border-white/70 shadow-[0_4px_12px_-1px_rgba(244,63,94,0.65),inset_0_1px_1px_rgba(255,255,255,0.6)]">
-                    {savedVoucherCount}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-sky-400/90 group-hover:text-rose-500 group-hover:translate-x-0.5 transition-all" />
-              </span>
-            </button>
-
-            {/* 4. Notifications */}
+            {/* 2. Notifications */}
             <button
               type="button"
               onClick={() => {

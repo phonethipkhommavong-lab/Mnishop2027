@@ -3,10 +3,12 @@ import {
   Camera,
   CheckCircle2,
   FileText,
+  Headphones,
   ImagePlus,
   Loader2,
   Lock,
   LogOut,
+  MessageCircle,
   Package,
   Paperclip,
   RotateCcw,
@@ -78,6 +80,71 @@ const PAYMENT_SUB_OPTIONS = [
   { id: 'refund', label: 'ສອບຖາມເລື່ອງເງິນຄືນ' },
 ] as const;
 
+const PRECHAT_I18N: Record<
+  AppLanguage,
+  {
+    badge: string;
+    title: string;
+    subtitle: string;
+    readyTitle: string;
+    readyDesc: string;
+    topicsLabel: string;
+    topics: string[];
+    startBtn: string;
+    backBtn: string;
+    exitHint: string;
+  }
+> = {
+  lo: {
+    badge: 'ສູນບໍລິການທາງການ',
+    title: 'ແອັດມິນ',
+    subtitle: 'ສູນຊ່ວຍເຫຼືອ ແລະ ບໍລິການລູກຄ້າ Mini Shop',
+    readyTitle: 'ພ້ອມໃຫ້ບໍລິການແລ້ວ',
+    readyDesc: 'ກົດປຸ່ມ "ເລີ່ມແຊັດ" ເພື່ອເປີດຫ້ອງສົນທະນາກັບ AI ຫຼື ພະນັກງານແອັດມິນ ຫາກຍັງບໍ່ຕ້ອງການສອບຖາມສາມາດກົດກັບຄືນໄດ້ເລີຍ',
+    topicsLabel: 'ຫົວຂໍ້ທີ່ຊ່ວຍເຫຼືອໄດ້:',
+    topics: ['ສິນຄ້າມີບັນຫາ', 'ໂອນເງິນ / ຢືນຢັນຍອດ', 'ຍັງບໍ່ໄດ້ຮັບເຄື່ອງ', 'ລົມກັບພະນັກງານໂດຍກົງ'],
+    startBtn: 'ເລີ່ມແຊັດ',
+    backBtn: 'ກັບຄືນ',
+    exitHint: 'ການກົດອອກກ່ອນເລີ່ມແຊັດຈະບໍ່ສະແດງໜ້າຕ່າງໃຫ້ຄະແນນ',
+  },
+  th: {
+    badge: 'ศูนย์บริการทางการ',
+    title: 'แอดมิน',
+    subtitle: 'ศูนย์ช่วยเหลือและบริการลูกค้า Mini Shop',
+    readyTitle: 'พร้อมให้บริการแล้ว',
+    readyDesc: 'กดปุ่ม "เริ่มแชต" เพื่อเข้าสู่ห้องสนทนากับ AI หรือทีมงานแอดมิน หากยังไม่ต้องการสอบถามสามารถกดกลับได้ทันที',
+    topicsLabel: 'หัวข้อที่ช่วยเหลือได้:',
+    topics: ['สินค้ามีปัญหา', 'โอนเงิน / ยืนยันยอด', 'ยังไม่ได้รับสินค้า', 'คุยกับพนักงานโดยตรง'],
+    startBtn: 'เริ่มแชต',
+    backBtn: 'กลับ',
+    exitHint: 'หากกดออกก่อนเริ่มแชต ระบบจะปิดกลับไปปกติโดยไม่แสดงหน้าต่างให้คะแนน',
+  },
+  en: {
+    badge: 'Official Support',
+    title: 'Admin Support',
+    subtitle: 'Mini Shop Customer Help Center',
+    readyTitle: 'Ready to help you',
+    readyDesc: 'Tap "Start Chat" to open the chat room with our AI assistant or support team. You can go back anytime before starting.',
+    topicsLabel: 'Topics we can help with:',
+    topics: ['Product Issue', 'Payment / Verification', 'Not Received Yet', 'Talk to Agent'],
+    startBtn: 'Start Chat',
+    backBtn: 'Back',
+    exitHint: 'Leaving before starting a chat will close normally without a rating prompt.',
+  },
+  zh: {
+    badge: '官方客服中心',
+    title: '客服中心',
+    subtitle: 'Mini Shop 客户服务与支持',
+    readyTitle: '随时为您服务',
+    readyDesc: '点击“开始聊天”即可进入与 AI 或人工客服的对话房间；如果暂无需咨询，可直接返回。',
+    topicsLabel: '可咨询主题：',
+    topics: ['商品问题', '转账 / 确认款项', '未收到商品', '转接人工客服'],
+    startBtn: '开始聊天',
+    backBtn: '返回',
+    exitHint: '未开始聊天直接退出时，不会弹出评分窗口。',
+  },
+};
+
 export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   language,
   customerId,
@@ -89,27 +156,19 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   onStoreChatReply,
 }) => {
   const { formatPrice } = useCurrency();
+  const preChatCopy = PRECHAT_I18N[language] || PRECHAT_I18N.lo;
   const resolvedCustomerId = customerId || 'GUEST-USER';
   const resolvedCustomerName = customerName || 'ລູກຄ້າ Mini Shop';
   const resolvedCustomerPhone = customerPhone || '-';
 
-  const [session, setSession] = useState<SupportChatSession>(() =>
-    getOrCreateSupportSession({
-      channel: 'support',
-      customerId: resolvedCustomerId,
-      customerName: resolvedCustomerName,
-      customerPhone: resolvedCustomerPhone,
-    })
-  );
+  // Lazy start: do NOT open or create a support session until customer clicks "Start Chat"
+  const [hasStartedChat, setHasStartedChat] = useState<boolean>(false);
+  const [session, setSession] = useState<SupportChatSession | null>(null);
 
   const [flowStep, setFlowStep] = useState<SupportFlowStep>('idle');
   const [selectedTopicId, setSelectedTopicId] = useState<
     (typeof QUICK_TOPICS)[number]['id'] | null
-  >(() =>
-    session.status === 'waiting_agent' || session.status === 'agent_active'
-      ? 'agent'
-      : null
-  );
+  >(null);
   const [inputText, setInputText] = useState('');
   const [orderIdInput, setOrderIdInput] = useState('');
   const [damageComment, setDamageComment] = useState('');
@@ -134,11 +193,32 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
-  const prevStatusRef = useRef<SupportChatSession['status']>(session.status);
+  const prevStatusRef = useRef<SupportChatSession['status'] | null>(null);
 
-  // Automatic Admin notification ONCE per support chat session when customer opens chat
+  const handleStartSupportChat = () => {
+    const started = getOrCreateSupportSession({
+      channel: 'support',
+      customerId: resolvedCustomerId,
+      customerName: resolvedCustomerName,
+      customerPhone: resolvedCustomerPhone,
+    });
+    prevStatusRef.current = started.status;
+    setSession(started);
+    setFlowStep('idle');
+    setSelectedTopicId(
+      started.status === 'waiting_agent' || started.status === 'agent_active'
+        ? 'agent'
+        : null
+    );
+    setShowCloseConfirm(false);
+    setShowRatingModal(false);
+    setRatingSubmitted(false);
+    setHasStartedChat(true);
+  };
+
+  // Automatic Admin notification ONCE per support chat session ONLY AFTER customer starts chat
   useEffect(() => {
-    if (!session.sessionId) return;
+    if (!hasStartedChat || !session?.sessionId) return;
     const key = 'minishop_chat_admin_notified_v1';
     try {
       const raw = localStorage.getItem(key);
@@ -155,13 +235,21 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       phone: resolvedCustomerPhone,
       topic: 'ເປີດໜ້າແຊັດຕິດຕໍ່ສູນບໍລິການ',
     });
-  }, [session.sessionId, resolvedCustomerName, resolvedCustomerId, resolvedCustomerPhone]);
+  }, [
+    hasStartedChat,
+    session?.sessionId,
+    resolvedCustomerName,
+    resolvedCustomerId,
+    resolvedCustomerPhone,
+  ]);
 
-  // Real-time Firestore onSnapshot sync (when Admin accepts, replies, or closes chat on another device)
+  // Real-time Firestore onSnapshot sync ONLY AFTER customer starts chat
   useEffect(() => {
+    if (!hasStartedChat || !session?.sessionId) return;
+    const activeSessionId = session.sessionId;
     const syncMemory = () => {
       const latest = readSupportSessions().find(
-        (s) => s.sessionId === session.sessionId
+        (s) => s.sessionId === activeSessionId
       );
       if (latest) {
         setSession(latest);
@@ -169,7 +257,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
     };
     window.addEventListener(SUPPORT_CHAT_UPDATED_EVENT, syncMemory);
     const unsubFirestore = subscribeChatSessionRealtime(
-      session.sessionId,
+      activeSessionId,
       (remote) => {
         setSession(remote);
       }
@@ -179,11 +267,13 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       window.removeEventListener(SUPPORT_CHAT_UPDATED_EVENT, syncMemory);
       unsubFirestore();
     };
-  }, [session.sessionId]);
+  }, [hasStartedChat, session?.sessionId]);
 
-  // If Admin closes the chat remotely, immediately open Rating Modal & lock chat
+  // If Admin closes the chat remotely AFTER chat started, open Rating Modal & lock chat
   useEffect(() => {
+    if (!hasStartedChat || !session) return;
     if (
+      prevStatusRef.current !== null &&
       prevStatusRef.current !== 'closed' &&
       session.status === 'closed' &&
       !session.feedback
@@ -192,25 +282,27 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       setRatingSubmitted(false);
     }
     prevStatusRef.current = session.status;
-  }, [session.status, session.feedback]);
+  }, [hasStartedChat, session]);
 
   useEffect(() => {
+    if (!hasStartedChat || !session) return;
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session.messages.length, flowStep, isAiThinking]);
+  }, [hasStartedChat, session, session?.messages.length, flowStep, isAiThinking]);
 
-  const isLocked = session.status === 'closed';
+  const isLocked = session?.status === 'closed';
   const isAiPaused =
-    session.status === 'waiting_agent' || session.status === 'agent_active';
+    session?.status === 'waiting_agent' || session?.status === 'agent_active';
   const hasCustomerSelectedTopic =
     Boolean(selectedTopicId) ||
     isAiPaused ||
-    session.messages.some((m) => m.sender === 'customer');
+    Boolean(session?.messages.some((m) => m.sender === 'customer'));
   const isComposerLocked = isLocked || !hasCustomerSelectedTopic;
 
   const pushMessage = (
     msg: Omit<StoreChatMessage, 'id' | 'timeLabel' | 'timestamp' | 'channel' | 'sessionId'>,
     overrides?: Partial<SupportChatSession>
   ) => {
+    if (!session) return;
     const now = Date.now();
     const fullMsg: StoreChatMessage = {
       ...msg,
@@ -239,7 +331,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   };
 
   const handleSelectTopic = (topicId: (typeof QUICK_TOPICS)[number]['id']) => {
-    if (isLocked) return;
+    if (isLocked || !session) return;
     const topic = QUICK_TOPICS.find((item) => item.id === topicId);
     if (!topic) return;
 
@@ -533,7 +625,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       });
       // Re-check latest session status in case Admin accepted while AI was thinking
       const latest = readSupportSessions().find(
-        (s) => s.sessionId === session.sessionId
+        (s) => s.sessionId === session?.sessionId
       );
       if (latest && latest.status === 'ai') {
         pushMessage({
@@ -549,6 +641,10 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
 
   const handleConfirmCustomerCloseChat = () => {
     setShowCloseConfirm(false);
+    if (!session) {
+      onBack();
+      return;
+    }
     const closed = adminCloseChat(session.sessionId);
     if (closed) setSession(closed);
     setShowRatingModal(true);
@@ -556,7 +652,7 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   };
 
   const handleSubmitRating = (skip: boolean) => {
-    if (!skip) {
+    if (!skip && session) {
       const updated = submitChatFeedback(session.sessionId, {
         rating: ratingStars,
         comment: ratingComment.trim(),
@@ -580,13 +676,115 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       customerPhone: resolvedCustomerPhone,
       forceNew: true,
     });
+    prevStatusRef.current = fresh.status;
     setSession(fresh);
     setFlowStep('idle');
     setSelectedTopicId(null);
     setRatingComment('');
     setRatingStars(5);
     setRatingSubmitted(false);
+    setHasStartedChat(true);
   };
+
+  // Pre-Chat Ready Screen: customer must tap "Start Chat" before entering the chat room.
+  // Exiting via Back / Home closes normally without creating a session or showing a rating modal.
+  if (!hasStartedChat || !session) {
+    return (
+      <section className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 space-y-4">
+        <PageNavBar
+          language={language}
+          onBack={onBack}
+          onGoHome={onGoHome}
+        />
+
+        <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-sky-200/90 shadow-lg shadow-sky-900/5 overflow-hidden flex flex-col">
+          {/* Header */}
+          <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] text-white flex items-center gap-3.5">
+            <div className="relative w-12 h-12 rounded-2xl bg-white p-0.5 shadow-md shrink-0 overflow-hidden">
+              <img
+                src={ADMIN_AVATAR_URL}
+                alt={preChatCopy.title}
+                className="w-full h-full object-cover rounded-[14px]"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight truncate">
+                  {preChatCopy.title}
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-[10.5px] font-bold backdrop-blur-xs">
+                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                  <span>{preChatCopy.badge}</span>
+                </span>
+              </div>
+              <p className="text-xs text-sky-50 truncate mt-0.5">
+                {preChatCopy.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {/* Ready Body */}
+          <div className="p-6 sm:p-8 text-center space-y-6 bg-gradient-to-b from-[#F8FCFF] to-white">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#38BDF8]/20 to-[#0284C7]/15 border border-[#7DD3FC]/80 text-[#0284C7] flex items-center justify-center shadow-xs">
+              <Headphones className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2 max-w-md mx-auto">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#0A2540]">
+                {preChatCopy.readyTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {preChatCopy.readyDesc}
+              </p>
+            </div>
+
+            {/* Informational topic preview pills */}
+            <div className="space-y-2.5 max-w-lg mx-auto">
+              <p className="text-[11px] font-bold text-[#0284C7]">
+                {preChatCopy.topicsLabel}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {preChatCopy.topics.map((label) => (
+                  <span
+                    key={label}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F0F7FF] border border-[#7DD3FC]/70 text-[#0369A1] text-xs font-semibold"
+                  >
+                    <Sparkles className="w-3 h-3 text-[#0284C7] shrink-0" />
+                    <span>{label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 max-w-md mx-auto">
+              <button
+                type="button"
+                onClick={handleStartSupportChat}
+                className="ms-customer-cta w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] hover:from-[#0284C7] hover:to-[#0369A1] text-white text-sm font-bold shadow-[0_8px_22px_-6px_rgba(2,132,199,0.5)] transition-all active:scale-[0.98] cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>{preChatCopy.startBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold transition-colors cursor-pointer"
+              >
+                {preChatCopy.backBtn}
+              </button>
+            </div>
+
+            <p className="text-[11px] text-slate-400">
+              {preChatCopy.exitHint}
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const statusBadge =
     session.status === 'waiting_agent'
