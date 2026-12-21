@@ -26,13 +26,11 @@ import {
 } from '../services/accountSyncService';
 import { showLocalDeviceNotification } from '../services/webPushService';
 import { playIphoneNotificationSound } from '../utils/iphoneSound';
-import { CustomerLanguageDropdown } from './CustomerLanguageDropdown';
 
 interface AuthGateModalProps {
   open: boolean;
   initialMode?: 'choice' | 'login' | 'register' | 'forgot';
   language?: AppLanguage;
-  onChangeLanguage?: (lang: AppLanguage) => void;
   registeredCustomers: CustomerProfile[];
   onLoginSuccess: (customer: CustomerProfile) => void;
   onLoginWithCredentials?: (phone: string, password: string) => Promise<void>;
@@ -430,7 +428,6 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   open,
   initialMode = 'choice',
   language = 'lo',
-  onChangeLanguage,
   registeredCustomers,
   onLoginWithCredentials,
   onCompleteRegistration,
@@ -932,9 +929,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       </div>
 
       {/* Unified Responsive Auth Card: Mobile (max-w-md) -> iPad (540px) -> Desktop (560px) */}
-      <div className="relative z-10 w-full max-w-md sm:max-w-lg md:max-w-[540px] lg:max-w-[560px] bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-visible max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
+      <div className="relative z-10 w-full max-w-md sm:max-w-lg md:max-w-[540px] lg:max-w-[560px] bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
         {/* Card Header */}
-        <div className="relative z-20 px-4 sm:px-6 lg:px-7 py-4 sm:py-[18px] bg-[#F0F7FF]/80 border-b border-[#E2E8F0] rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-2 sm:gap-3 shrink-0 ms-auth-header">
+        <div className="px-4 sm:px-6 lg:px-7 py-4 sm:py-[18px] bg-[#F0F7FF]/80 border-b border-[#E2E8F0] rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-2 sm:gap-3 shrink-0 ms-auth-header">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={STORE_LOGO_URL}
@@ -958,23 +955,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {onChangeLanguage && (
-              <CustomerLanguageDropdown
-                language={language}
-                onChangeLanguage={onChangeLanguage}
-                compact
-              />
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#0F172A] hover:bg-[#E6F2FF] transition-colors cursor-pointer shrink-0 ms-auth-close"
-              aria-label={c.closeAria}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#0F172A] hover:bg-[#E6F2FF] transition-colors cursor-pointer shrink-0 ms-auth-close"
+            aria-label={c.closeAria}
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Scrollable Body */}

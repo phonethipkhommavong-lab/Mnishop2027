@@ -2282,51 +2282,43 @@ html[data-theme="dark"] .ms-k-refresh-overlay .ms-k-text-1 {
   }
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger {
   background: rgba(2, 132, 199, 0.18) !important;
   border-color: rgba(125, 211, 252, 0.42) !important;
   color: #7dd3fc !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger:hover,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger:hover {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger:hover {
   background: rgba(2, 132, 199, 0.3) !important;
   border-color: rgba(125, 211, 252, 0.6) !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger svg,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger svg {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger svg {
   color: #7dd3fc !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] .ms-lang-menu,
-html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-lang-menu {
+html[data-theme="dark"] [data-customer-gate="true"] .ms-lang-menu {
   background: #1d1f27 !important;
   border-color: rgba(148, 163, 184, 0.28) !important;
   box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.72) !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item {
   background: transparent !important;
   color: #e1e2ed !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item:hover,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item:hover {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item:hover {
   background: rgba(2, 132, 199, 0.16) !important;
   color: #7dd3fc !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item-active {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active {
   background: rgba(2, 132, 199, 0.26) !important;
   color: #7dd3fc !important;
 }
 
-html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active svg,
-html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item-active svg {
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active svg {
   color: #7dd3fc !important;
 }
 
