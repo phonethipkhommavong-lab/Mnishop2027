@@ -381,7 +381,7 @@ export async function sendTestPushToCurrentDevice(
     ? '/icons/admin-icon-192x192.png?v=2027admin5'
     : isShopOrigin
     ? '/icons/shop-icon-192x192.png?v=2027shop2'
-    : '/icons/icon-192x192.png?v=2027mn2';
+    : '/icons/icon-192x192.png?v=2027mn3';
   try {
     await reg.showNotification(title, {
       body,
@@ -637,7 +637,7 @@ export async function showLocalDeviceNotification(params: {
     ? '/icons/admin-icon-192x192.png?v=2027admin5'
     : portalHint === 'shop'
     ? '/icons/shop-icon-192x192.png?v=2027shop2'
-    : '/icons/icon-192x192.png?v=2027mn2';
+    : '/icons/icon-192x192.png?v=2027mn3';
   try {
     const cleanTag = params.tag
       ? params.tag.replace(/-\d{12,15}$/, '')

@@ -14,7 +14,7 @@ import {
 } from './everydayProducts50';
 import { buildEverydayExtraProducts } from './everydayProductsExtra';
 
-export const STORE_LOGO_URL = '/assets/clean/minishop_logo_2027.png?v=2027mn2';
+export const STORE_LOGO_URL = '/assets/clean/minishop_logo_2027.png?v=2027mn3';
 export const HERO_BANNER_URL = '/src/assets/images/hero_minishop_collection_1795798107284.jpg';
 export const TSHIRT_STUDIO_URL = '/src/assets/images/prod_sky_tshirt_1795810684589.jpg';
 export const HOODIE_STUDIO_URL = '/src/assets/images/prod_sky_hoodie_1795810684935.jpg';

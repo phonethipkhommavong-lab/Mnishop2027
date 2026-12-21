@@ -260,7 +260,7 @@ export const SplashAdModal: React.FC<SplashAdModalProps> = ({
               src={STORE_LOGO_URL}
               alt="Mini Shop"
               referrerPolicy="no-referrer"
-              className="w-12 h-12 object-contain bg-transparent brightness-150 contrast-110 drop-shadow-[0_0_8px_rgba(224,242,254,0.65)] shrink-0"
+              className="w-12 h-12 object-contain bg-transparent shrink-0"
             />
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-cyan-200 flex items-center gap-1">
