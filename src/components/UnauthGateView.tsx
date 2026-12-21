@@ -84,7 +84,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
       {/* Top 4px Brand Gradient Accent Bar */}
       <div
         aria-hidden="true"
-        className="w-full h-1 bg-gradient-to-r from-[#F3E8FF] via-[#1D7AE0] to-[#0EA5E9] shrink-0 relative z-40"
+        className="w-full h-1 bg-gradient-to-r from-[#7DD3FC] via-[#0EA5E9] to-[#0284C7] shrink-0 relative z-40"
       />
 
       {/* GPU-Composited Pure Radial Ambient Glows (Zero blur-3xl stutter, 60fps locked) */}
@@ -108,7 +108,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
           className="ms-gate-ambient-b absolute top-[32%] -right-28 w-[340px] h-[340px] sm:w-[420px] sm:h-[420px] lg:w-[480px] lg:h-[480px] rounded-full"
           style={{
             background:
-              'radial-gradient(circle, rgba(29, 122, 224, 0.22) 0%, rgba(14, 165, 233, 0.1) 46%, rgba(29, 122, 224, 0) 72%)',
+              'radial-gradient(circle, rgba(2, 132, 199, 0.22) 0%, rgba(14, 165, 233, 0.1) 46%, rgba(2, 132, 199, 0) 72%)',
           }}
         />
       </div>
@@ -132,7 +132,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="ms-gate-nav-link px-2.5 sm:px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#1D4ED8] transition-colors whitespace-nowrap cursor-pointer"
+              className="ms-gate-nav-link px-2.5 sm:px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0284C7] transition-colors whitespace-nowrap cursor-pointer"
             >
               ລົງທະບຽນ
             </button>
@@ -140,7 +140,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
             <button
               type="button"
               onClick={onOpenLogin}
-              className="ms-gate-primary-btn ms-gate-sheen inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_20px_-6px_rgba(29,78,216,0.55)] transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer"
+              className="ms-gate-primary-btn ms-gate-sheen inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_20px_-6px_rgba(2,132,199,0.48)] transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer"
             >
               <LogIn className="w-4 h-4 shrink-0" />
               <span>ເຂົ້າສູ່ລະບົບ</span>
@@ -153,7 +153,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                 disabled={isRefreshing}
                 title="ໂຫຼດຂໍ້ມູນໃໝ່"
                 aria-label="ໂຫຼດຂໍ້ມູນໃໝ່"
-                className="ms-gate-refresh-btn w-9 h-9 rounded-full bg-white/90 hover:bg-[#F0F7FF] border border-[#E2E8F0] text-[#475569] hover:text-[#1D4ED8] shadow-xs flex items-center justify-center transition-all active:scale-[0.95] disabled:opacity-60 shrink-0 cursor-pointer"
+                className="ms-gate-refresh-btn w-9 h-9 rounded-full bg-white/90 hover:bg-[#F0F7FF] border border-[#E2E8F0] text-[#475569] hover:text-[#0284C7] shadow-xs flex items-center justify-center transition-all active:scale-[0.95] disabled:opacity-60 shrink-0 cursor-pointer"
               >
                 <RefreshCw
                   className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -198,7 +198,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
           )}
 
           {sharedStoreBannerName && (
-            <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-[#1D4ED8] to-[#0EA5E9] text-white shadow-md flex items-center gap-3">
+            <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-[#0EA5E9] to-[#0284C7] text-white shadow-md flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                 <Store className="w-5 h-5" />
               </div>
@@ -222,8 +222,8 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                 className="ms-gate-fade-up ms-gate-badge inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] shadow-[0_4px_14px_-4px_rgba(15,23,42,0.08)]"
                 style={{ animationDelay: '0ms' }}
               >
-                <span className="w-2 h-2 rounded-full bg-[#1D7AE0] ms-gate-soft-pulse shrink-0" />
-                <span className="text-xs font-semibold text-[#1D4ED8]">
+                <span className="w-2 h-2 rounded-full bg-[#0284C7] ms-gate-soft-pulse shrink-0" />
+                <span className="text-xs font-semibold text-[#0284C7]">
                   ແຫຼ່ງລວມສິນຄ້າ ແລະ ເຕີມເກມໃນລາວ
                 </span>
               </div>
@@ -234,7 +234,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                 style={{ animationDelay: '80ms' }}
               >
                 ຍິນດີຕ້ອນຮັບສູ່
-                <span className="block text-[#1D7AE0]">Mini Shop</span>
+                <span className="block text-[#0284C7]">Mini Shop</span>
               </h1>
 
               {/* Hero Subtitle */}
@@ -254,7 +254,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="ms-gate-primary-btn ms-gate-sheen inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm sm:text-[15px] font-semibold shadow-[0_12px_26px_-8px_rgba(29,78,216,0.52)] transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
+                  className="ms-gate-primary-btn ms-gate-sheen inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm sm:text-[15px] font-semibold shadow-[0_12px_26px_-8px_rgba(2,132,199,0.48)] transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
                 >
                   <LogIn className="w-4 h-4 shrink-0" />
                   <span>ເຂົ້າສູ່ລະບົບໄປເລືອກຊື້</span>
@@ -265,7 +265,7 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                   onClick={onOpenRegister}
                   className="ms-gate-secondary-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-white hover:bg-[#F0F7FF] text-[#0F172A] border border-[#E2E8F0] hover:border-[#7DD3FC] text-sm sm:text-[15px] font-semibold shadow-[0_4px_14px_-4px_rgba(15,23,42,0.08)] transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
                 >
-                  <UserPlus className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                  <UserPlus className="w-4 h-4 text-[#0284C7] shrink-0" />
                   <span>ສະໝັກສະມາຊິກໃໝ່ຟຣີ</span>
                 </button>
               </div>
@@ -303,10 +303,10 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                 </div>
 
                 {/* Elevated Onboarding Card */}
-                <div className="ms-gate-card relative z-10 rounded-[28px] bg-white/95 border border-[#E2E8F0]/90 p-5 sm:p-6 lg:p-7 shadow-[0_22px_54px_-18px_rgba(15,23,42,0.14),0_4px_14px_-4px_rgba(29,78,216,0.08)]">
+                <div className="ms-gate-card relative z-10 rounded-[28px] bg-white/95 border border-[#E2E8F0]/90 p-5 sm:p-6 lg:p-7 shadow-[0_22px_54px_-18px_rgba(15,23,42,0.14),0_4px_14px_-4px_rgba(2,132,199,0.08)]">
                   {/* Card Header */}
                   <div className="flex items-center gap-3.5 mb-5">
-                    <div className="ms-gate-card-icon w-11 h-11 rounded-2xl bg-[#E6F2FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+                    <div className="ms-gate-card-icon w-11 h-11 rounded-2xl bg-[#E6F2FF] text-[#0284C7] flex items-center justify-center shrink-0">
                       <Lock className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -331,22 +331,22 @@ export const UnauthGateView: React.FC<UnauthGateViewProps> = ({
                           onClick={() => setActiveStep(index)}
                           className={`w-full text-left flex items-start gap-3.5 p-4 rounded-2xl transition-all duration-200 cursor-pointer ${
                             isActive
-                              ? 'ms-gate-step-active border-[1.5px] border-[#1D4ED8] bg-white shadow-[0_10px_24px_-10px_rgba(29,78,216,0.28)]'
+                              ? 'ms-gate-step-active border-[1.5px] border-[#0284C7] bg-white shadow-[0_10px_24px_-10px_rgba(2,132,199,0.28)]'
                               : 'ms-gate-step-idle border border-transparent bg-[#F0F7FF]/75 hover:bg-[#E6F2FF]/80 hover:border-[#7DD3FC]/60'
                           }`}
                         >
                           <div
                             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors duration-200 ${
                               isActive
-                                ? 'ms-gate-step-icon-active bg-[#1D4ED8] text-white shadow-[0_6px_16px_-4px_rgba(29,78,216,0.45)]'
-                                : 'ms-gate-step-icon-idle bg-[#E6F2FF] text-[#1D4ED8]'
+                                ? 'ms-gate-step-icon-active bg-[#0284C7] text-white shadow-[0_6px_16px_-4px_rgba(2,132,199,0.45)]'
+                                : 'ms-gate-step-icon-idle bg-[#E6F2FF] text-[#0284C7]'
                             }`}
                           >
                             {renderStepIcon(step.icon)}
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <p className="ms-gate-step-code text-[11px] sm:text-xs font-bold text-[#1D4ED8]">
+                            <p className="ms-gate-step-code text-[11px] sm:text-xs font-bold text-[#0284C7]">
                               {step.code}
                             </p>
                             <p className="ms-gate-step-title text-sm sm:text-[15px] font-bold text-[#0F172A] mt-0.5 leading-snug">

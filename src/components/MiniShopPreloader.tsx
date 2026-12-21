@@ -143,7 +143,7 @@ const CustomerKineticPreloader: React.FC<{
                 fontSize="40"
                 fontWeight="700"
                 letterSpacing="-0.5"
-                fill="#0F172A"
+                fill="#0284C7"
               >
                 Shop
               </text>
