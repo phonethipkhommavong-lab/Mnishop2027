@@ -26,11 +26,13 @@ import {
 } from '../services/accountSyncService';
 import { showLocalDeviceNotification } from '../services/webPushService';
 import { playIphoneNotificationSound } from '../utils/iphoneSound';
+import { CustomerLanguageDropdown } from './CustomerLanguageDropdown';
 
 interface AuthGateModalProps {
   open: boolean;
   initialMode?: 'choice' | 'login' | 'register' | 'forgot';
   language?: AppLanguage;
+  onChangeLanguage?: (lang: AppLanguage) => void;
   registeredCustomers: CustomerProfile[];
   onLoginSuccess: (customer: CustomerProfile) => void;
   onLoginWithCredentials?: (phone: string, password: string) => Promise<void>;
@@ -48,51 +50,387 @@ interface AuthGateModalProps {
   onClose: () => void;
 }
 
-const AUTH_COPY = {
-  welcome: 'ຍິນດີຕ້ອນຮັບສູ່ Mini Shop',
-  loginSubtitle: 'ໃສ່ເບີໂທ ແລະ ລະຫັດຜ່ານທີ່ສະໝັກໄວ້',
-  registerSubtitle: 'ສະໝັກບັນຊີໃໝ່ດ້ວຍເບີໂທ ແລະ SMS OTP',
-  forgotSubtitle: 'ຕັ້ງລະຫັດຜ່ານໃໝ່ຜ່ານລະຫັດ SMS',
-  choiceHint:
-    'ມີບັນຊີແລ້ວກົດເຂົ້າລະບົບໄດ້ເລີຍ ຫຼື ສະໝັກໃໝ່ດ້ວຍເບີໂທ — ຂໍ້ມູນກະຕ່າ ແລະ ອໍເດີ້ຈະຕາມໄປທຸກເຄື່ອງ.',
-  loginExisting: 'ເຂົ້າສູ່ລະບົບ (ມີບັນຊີແລ້ວ)',
-  registerNew: 'ສະໝັກສະມາຊິກໃໝ່',
-  back: 'ກັບຄືນ',
-  phoneLabel: 'ເບີໂທລະສັບ *',
-  passwordLabel: 'ລະຫັດຜ່ານ *',
-  passwordPlaceholder: 'ປ້ອນລະຫັດຜ່ານຂອງທ່ານ',
-  loginBtn: 'ເຂົ້າສູ່ລະບົບ',
-  forgotPasswordBtn: 'ລືມລະຫັດຜ່ານ?',
-  noAccount: 'ຍັງບໍ່ມີບັນຊີ?',
-  registerLink: 'ສະໝັກໃໝ່',
-  hasAccount: 'ມີບັນຊີແລ້ວ?',
-  loginLink: 'ເຂົ້າສູ່ລະບົບ',
-  avatarTitle: 'ຮູບໂປຣໄຟລ໌ (ໃສ່ພາຍຫຼັງກໍໄດ້)',
-  changeAvatar: 'ປ່ຽນຮູບໂປຣໄຟລ໌',
-  uploadAvatar: 'ເລືອກຮູບໂປຣໄຟລ໌',
-  fullNameLabel: 'ຊື່-ນາມສະກຸນ *',
-  fullNamePlaceholder: 'ເຊັ່ນ ຄຳຫຼ້າ ວົງສະຫວັນ',
-  regPhoneLabel: 'ເບີໂທລະສັບ (ຮັບລະຫັດ OTP) *',
-  setPasswordLabel: 'ຕັ້ງລະຫັດຜ່ານ *',
-  setPasswordPlaceholder: 'ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ',
-  confirmPasswordLabel: 'ຢືນຢັນລະຫັດຜ່ານອີກຄັ້ງ *',
-  confirmPasswordPlaceholder: 'ພິມລະຫັດຜ່ານຄືນອີກເທື່ອ',
-  finishRegisterBtn: 'ສ້າງບັນຊີສະມາຊິກ',
-  errInvalidLogin:
-    'ເບີໂທ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກ ລອງກວດຄືນ ຫຼື ກົດ "ລືມລະຫັດຜ່ານ?"',
-  errNameOrPhone:
-    'ກະລຸນາໃສ່ຊື່ ແລະ ເບີໂທໃຫ້ຄົບ (ຢ່າງໜ້ອຍ 8 ຕົວເລກ)',
-  errPhoneInvalid: 'ກະລຸນາໃສ່ເບີໂທໃຫ້ຖືກຕ້ອງ (ຢ່າງໜ້ອຍ 8 ຕົວເລກ)',
-  errDuplicatePhone: 'ເບີໂທນີ້ສະໝັກໄວ້ແລ້ວ ກົດເຂົ້າສູ່ລະບົບໄດ້ເລີຍ',
-  errPasswordShort: 'ຕັ້ງລະຫັດຜ່ານຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ',
-  errPasswordMismatch: 'ລະຫັດຜ່ານທັງ 2 ຊ່ອງຍັງບໍ່ຕົງກັນ',
-  errOtpRequired: 'ກົດຂໍລະຫັດ OTP ແລ້ວຢືນຢັນກ່ອນສະໝັກເດີ້',
-  loadingText: 'ກຳລັງດຳເນີນການ...',
+interface AuthCopy {
+  welcome: string;
+  loginSubtitle: string;
+  registerSubtitle: string;
+  forgotSubtitle: string;
+  choiceHint: string;
+  loginExisting: string;
+  registerNew: string;
+  back: string;
+  backToLogin: string;
+  phoneLabel: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  loginBtn: string;
+  forgotPasswordBtn: string;
+  forgotErrorLink: string;
+  noAccount: string;
+  registerLink: string;
+  hasAccount: string;
+  loginLink: string;
+  avatarTitle: string;
+  changeAvatar: string;
+  uploadAvatar: string;
+  fullNameLabel: string;
+  fullNamePlaceholder: string;
+  regPhoneLabel: string;
+  forgotPhoneLabel: string;
+  forgotCalloutBefore: string;
+  forgotCalloutStrong: string;
+  forgotCalloutAfter: string;
+  sendOtpBtn: string;
+  sendingOtpBtn: string;
+  resendOtpBtn: (sec: number) => string;
+  otpLabel: string;
+  otpPlaceholder: string;
+  otpPreviewTitle: string;
+  autoFillBtn: string;
+  autoFillVerifyBtn: string;
+  verifyOtpBtn: string;
+  verifyingOtpBtn: string;
+  otpVerifiedBadge: string;
+  otpVerifiedMsg: string;
+  otpNotifRegTitle: string;
+  otpNotifForgotTitle: string;
+  otpNotifBody: (code: string) => string;
+  setPasswordLabel: string;
+  setPasswordPlaceholder: string;
+  confirmPasswordLabel: string;
+  confirmPasswordPlaceholder: string;
+  forgotNewPassLabel: string;
+  forgotConfirmPassLabel: string;
+  forgotConfirmPassPlaceholder: string;
+  confirmResetBtn: string;
+  resetSuccessMsg: string;
+  finishRegisterBtn: string;
+  regOtpReminder: string;
+  blockedTitle: string;
+  closeAria: string;
+  dismissAlertAria: string;
+  showPasswordAria: string;
+  hidePasswordAria: string;
+  errInvalidLogin: string;
+  errNameOrPhone: string;
+  errPhoneInvalid: string;
+  errDuplicatePhone: string;
+  errPasswordShort: string;
+  errPasswordMismatch: string;
+  errOtpRequired: string;
+  errOtpSendFirst: string;
+  errOtpSendFailed: string;
+  errOtpInvalid: string;
+  loadingText: string;
+}
+
+const AUTH_COPY_BY_LANG: Record<AppLanguage, AuthCopy> = {
+  lo: {
+    welcome: 'ຍິນດີຕ້ອນຮັບສູ່ Mini Shop',
+    loginSubtitle: 'ໃສ່ເບີໂທ ແລະ ລະຫັດຜ່ານທີ່ສະໝັກໄວ້',
+    registerSubtitle: 'ສະໝັກບັນຊີໃໝ່ດ້ວຍເບີໂທ ແລະ SMS OTP',
+    forgotSubtitle: 'ຕັ້ງລະຫັດຜ່ານໃໝ່ຜ່ານລະຫັດ SMS',
+    choiceHint:
+      'ມີບັນຊີແລ້ວກົດເຂົ້າລະບົບໄດ້ເລີຍ ຫຼື ສະໝັກໃໝ່ດ້ວຍເບີໂທ — ຂໍ້ມູນກະຕ່າ ແລະ ອໍເດີ້ຈະຕາມໄປທຸກເຄື່ອງ.',
+    loginExisting: 'ເຂົ້າສູ່ລະບົບ (ມີບັນຊີແລ້ວ)',
+    registerNew: 'ສະໝັກສະມາຊິກໃໝ່',
+    back: 'ກັບຄືນ',
+    backToLogin: 'ກັບຄືນໜ້າເຂົ້າສູ່ລະບົບ',
+    phoneLabel: 'ເບີໂທລະສັບ *',
+    passwordLabel: 'ລະຫັດຜ່ານ *',
+    passwordPlaceholder: 'ປ້ອນລະຫັດຜ່ານຂອງທ່ານ',
+    loginBtn: 'ເຂົ້າສູ່ລະບົບ',
+    forgotPasswordBtn: 'ລືມລະຫັດຜ່ານ?',
+    forgotErrorLink: 'ລືມລະຫັດຜ່ານ? ກົດທີ່ນີ້ເພື່ອຕັ້ງລະຫັດຜ່ານໃໝ່ຜ່ານ SMS OTP',
+    noAccount: 'ຍັງບໍ່ມີບັນຊີ?',
+    registerLink: 'ສະໝັກໃໝ່',
+    hasAccount: 'ມີບັນຊີແລ້ວ?',
+    loginLink: 'ເຂົ້າສູ່ລະບົບ',
+    avatarTitle: 'ຮູບໂປຣໄຟລ໌ (ໃສ່ພາຍຫຼັງກໍໄດ້)',
+    changeAvatar: 'ປ່ຽນຮູບໂປຣໄຟລ໌',
+    uploadAvatar: 'ເລືອກຮູບໂປຣໄຟລ໌',
+    fullNameLabel: 'ຊື່-ນາມສະກຸນ *',
+    fullNamePlaceholder: 'ເຊັ່ນ ຄຳຫຼ້າ ວົງສະຫວັນ',
+    regPhoneLabel: 'ເບີໂທລະສັບ (ຮັບລະຫັດ OTP) *',
+    forgotPhoneLabel: 'ເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ *',
+    forgotCalloutBefore: 'ປ້ອນເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ ແລ້ວກົດ ',
+    forgotCalloutStrong: 'ສົ່ງລະຫັດ OTP',
+    forgotCalloutAfter: ' ເພື່ອຢືນຢັນຕົວຕົນ ແລະ ຕັ້ງລະຫັດຜ່ານໃໝ່ທັນທີ',
+    sendOtpBtn: 'ສົ່ງລະຫັດ OTP',
+    sendingOtpBtn: 'ກຳລັງສົ່ງ...',
+    resendOtpBtn: (sec) => `ສົ່ງໃໝ່ (${sec}ວິ)`,
+    otpLabel: 'ລະຫັດ OTP 6 ຕົວເລກ *',
+    otpPlaceholder: 'ປ້ອນລະຫັດ OTP 6 ຕົວເລກ',
+    otpPreviewTitle: 'ລະຫັດ OTP ຂອງທ່ານ:',
+    autoFillBtn: 'ປ້ອນອັດຕະໂນມັດ',
+    autoFillVerifyBtn: 'ປ້ອນ & ຢືນຢັນທັນທີ',
+    verifyOtpBtn: 'ຢືນຢັນ OTP',
+    verifyingOtpBtn: 'ກຳລັງກວດ...',
+    otpVerifiedBadge: 'ຢືນຢັນເບີໂທລະສັບດ້ວຍລະຫັດ OTP ສຳເລັດແລ້ວ',
+    otpVerifiedMsg: 'ຢືນຢັນລະຫັດ OTP ສຳເລັດແລ້ວ',
+    otpNotifRegTitle: '🔐 ລະຫັດ OTP ລົງທະບຽນ Mini Shop',
+    otpNotifForgotTitle: '🔐 ລະຫັດ OTP ປ່ຽນລະຫັດຜ່ານ Mini Shop',
+    otpNotifBody: (code) => `ລະຫັດຢືນຢັນ OTP ຂອງທ່ານແມ່ນ: ${code}`,
+    setPasswordLabel: 'ຕັ້ງລະຫັດຜ່ານ *',
+    setPasswordPlaceholder: 'ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ',
+    confirmPasswordLabel: 'ຢືນຢັນລະຫັດຜ່ານອີກຄັ້ງ *',
+    confirmPasswordPlaceholder: 'ພິມລະຫັດຜ່ານຄືນອີກເທື່ອ',
+    forgotNewPassLabel: 'ຕັ້ງລະຫັດຜ່ານໃໝ່ *',
+    forgotConfirmPassLabel: 'ຢືນຢັນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ *',
+    forgotConfirmPassPlaceholder: 'ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ',
+    confirmResetBtn: 'ຢືນຢັນປ່ຽນລະຫັດຜ່ານໃໝ່',
+    resetSuccessMsg: 'ປ່ຽນລະຫັດຜ່ານໃໝ່ສຳເລັດແລ້ວ ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍລະຫັດຜ່ານໃໝ່',
+    finishRegisterBtn: 'ສ້າງບັນຊີສະມາຊິກ',
+    regOtpReminder:
+      '* ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ແລະ ຢືນຢັນລະຫັດ 6 ຕົວເລກໃຫ້ສຳເລັດກ່ອນກົດລົງທະບຽນ',
+    blockedTitle: 'ບັນຊີຖືກບລັອກຊົ່ວຄາວ',
+    closeAria: 'ປິດໜ້າຕ່າງ',
+    dismissAlertAria: 'ປິດແຈ້ງເຕືອນ',
+    showPasswordAria: 'ສະແດງລະຫັດຜ່ານ',
+    hidePasswordAria: 'ເຊື່ອງລະຫັດຜ່ານ',
+    errInvalidLogin:
+      'ເບີໂທ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກ ລອງກວດຄືນ ຫຼື ກົດ "ລືມລະຫັດຜ່ານ?"',
+    errNameOrPhone: 'ກະລຸນາໃສ່ຊື່ ແລະ ເບີໂທໃຫ້ຄົບ (ຢ່າງໜ້ອຍ 8 ຕົວເລກ)',
+    errPhoneInvalid: 'ກະລຸນາໃສ່ເບີໂທໃຫ້ຖືກຕ້ອງ (ຢ່າງໜ້ອຍ 8 ຕົວເລກ)',
+    errDuplicatePhone: 'ເບີໂທນີ້ສະໝັກໄວ້ແລ້ວ ກົດເຂົ້າສູ່ລະບົບໄດ້ເລີຍ',
+    errPasswordShort: 'ຕັ້ງລະຫັດຜ່ານຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ',
+    errPasswordMismatch: 'ລະຫັດຜ່ານທັງ 2 ຊ່ອງຍັງບໍ່ຕົງກັນ',
+    errOtpRequired: 'ກົດຂໍລະຫັດ OTP ແລ້ວຢືນຢັນກ່ອນສະໝັກເດີ້',
+    errOtpSendFirst: 'ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ກ່ອນ',
+    errOtpSendFailed: 'ບໍ່ສາມາດສົ່ງລະຫັດ OTP ໄດ້ ກະລຸນາລອງໃໝ່',
+    errOtpInvalid: 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ',
+    loadingText: 'ກຳລັງດຳເນີນການ...',
+  },
+  th: {
+    welcome: 'ยินดีต้อนรับสู่ Mini Shop',
+    loginSubtitle: 'กรอกเบอร์โทรและรหัสผ่านที่สมัครไว้',
+    registerSubtitle: 'สมัครบัญชีใหม่ด้วยเบอร์โทรและ SMS OTP',
+    forgotSubtitle: 'ตั้งรหัสผ่านใหม่ผ่านรหัส SMS',
+    choiceHint:
+      'มีบัญชีแล้วกดเข้าสู่ระบบได้เลย หรือสมัครใหม่ด้วยเบอร์โทร — ข้อมูลตะกร้าและคำสั่งซื้อจะซิงค์ทุกเครื่อง',
+    loginExisting: 'เข้าสู่ระบบ (มีบัญชีแล้ว)',
+    registerNew: 'สมัครสมาชิกใหม่',
+    back: 'ย้อนกลับ',
+    backToLogin: 'กลับไปหน้าเข้าสู่ระบบ',
+    phoneLabel: 'เบอร์โทรศัพท์ *',
+    passwordLabel: 'รหัสผ่าน *',
+    passwordPlaceholder: 'กรอกรหัสผ่านของคุณ',
+    loginBtn: 'เข้าสู่ระบบ',
+    forgotPasswordBtn: 'ลืมรหัสผ่าน?',
+    forgotErrorLink: 'ลืมรหัสผ่าน? กดที่นี่เพื่อตั้งรหัสผ่านใหม่ผ่าน SMS OTP',
+    noAccount: 'ยังไม่มีบัญชี?',
+    registerLink: 'สมัครใหม่',
+    hasAccount: 'มีบัญชีแล้ว?',
+    loginLink: 'เข้าสู่ระบบ',
+    avatarTitle: 'รูปโปรไฟล์ (ใส่ภายหลังได้)',
+    changeAvatar: 'เปลี่ยนรูปโปรไฟล์',
+    uploadAvatar: 'เลือกรูปโปรไฟล์',
+    fullNameLabel: 'ชื่อ-นามสกุล *',
+    fullNamePlaceholder: 'เช่น สมชาย ใจดี',
+    regPhoneLabel: 'เบอร์โทรศัพท์ (รับรหัส OTP) *',
+    forgotPhoneLabel: 'เบอร์โทรศัพท์ที่ลงทะเบียนไว้ *',
+    forgotCalloutBefore: 'กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้ แล้วกด ',
+    forgotCalloutStrong: 'ส่งรหัส OTP',
+    forgotCalloutAfter: ' เพื่อยืนยันตัวตนและตั้งรหัสผ่านใหม่ได้ทันที',
+    sendOtpBtn: 'ส่งรหัส OTP',
+    sendingOtpBtn: 'กำลังส่ง...',
+    resendOtpBtn: (sec) => `ส่งใหม่ (${sec}วิ)`,
+    otpLabel: 'รหัส OTP 6 หลัก *',
+    otpPlaceholder: 'กรอกรหัส OTP 6 หลัก',
+    otpPreviewTitle: 'รหัส OTP ของคุณ:',
+    autoFillBtn: 'กรอกอัตโนมัติ',
+    autoFillVerifyBtn: 'กรอก & ยืนยันทันที',
+    verifyOtpBtn: 'ยืนยัน OTP',
+    verifyingOtpBtn: 'กำลังตรวจ...',
+    otpVerifiedBadge: 'ยืนยันเบอร์โทรศัพท์ด้วยรหัส OTP สำเร็จแล้ว',
+    otpVerifiedMsg: 'ยืนยันรหัส OTP สำเร็จแล้ว',
+    otpNotifRegTitle: '🔐 รหัส OTP ลงทะเบียน Mini Shop',
+    otpNotifForgotTitle: '🔐 รหัส OTP เปลี่ยนรหัสผ่าน Mini Shop',
+    otpNotifBody: (code) => `รหัสยืนยัน OTP ของคุณคือ: ${code}`,
+    setPasswordLabel: 'ตั้งรหัสผ่าน *',
+    setPasswordPlaceholder: 'อย่างน้อย 6 ตัวอักษร',
+    confirmPasswordLabel: 'ยืนยันรหัสผ่านอีกครั้ง *',
+    confirmPasswordPlaceholder: 'พิมพ์รหัสผ่านซ้ำอีกครั้ง',
+    forgotNewPassLabel: 'ตั้งรหัสผ่านใหม่ *',
+    forgotConfirmPassLabel: 'ยืนยันรหัสผ่านใหม่อีกครั้ง *',
+    forgotConfirmPassPlaceholder: 'กรอกรหัสผ่านใหม่อีกครั้ง',
+    confirmResetBtn: 'ยืนยันเปลี่ยนรหัสผ่านใหม่',
+    resetSuccessMsg: 'เปลี่ยนรหัสผ่านใหม่สำเร็จแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่',
+    finishRegisterBtn: 'สร้างบัญชีสมาชิก',
+    regOtpReminder:
+      '* กรุณากด "ส่งรหัส OTP" และยืนยันรหัส 6 หลักให้สำเร็จก่อนกดลงทะเบียน',
+    blockedTitle: 'บัญชีถูกระงับชั่วคราว',
+    closeAria: 'ปิดหน้าต่าง',
+    dismissAlertAria: 'ปิดการแจ้งเตือน',
+    showPasswordAria: 'แสดงรหัสผ่าน',
+    hidePasswordAria: 'ซ่อนรหัสผ่าน',
+    errInvalidLogin: 'เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบหรือกด "ลืมรหัสผ่าน?"',
+    errNameOrPhone: 'กรุณากรอกชื่อและเบอร์โทรให้ครบ (อย่างน้อย 8 หลัก)',
+    errPhoneInvalid: 'กรุณากรอกเบอร์โทรให้ถูกต้อง (อย่างน้อย 8 หลัก)',
+    errDuplicatePhone: 'เบอร์โทรนี้สมัครไว้แล้ว กดเข้าสู่ระบบได้เลย',
+    errPasswordShort: 'ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร',
+    errPasswordMismatch: 'รหัสผ่านทั้ง 2 ช่องยังไม่ตรงกัน',
+    errOtpRequired: 'กรุณากดขอรหัส OTP และยืนยันก่อนสมัคร',
+    errOtpSendFirst: 'กรุณากด "ส่งรหัส OTP" ก่อน',
+    errOtpSendFailed: 'ไม่สามารถส่งรหัส OTP ได้ กรุณาลองใหม่',
+    errOtpInvalid: 'รหัส OTP ไม่ถูกต้อง',
+    loadingText: 'กำลังดำเนินการ...',
+  },
+  en: {
+    welcome: 'Welcome to Mini Shop',
+    loginSubtitle: 'Enter your registered phone & password',
+    registerSubtitle: 'Create an account with phone & SMS OTP',
+    forgotSubtitle: 'Reset your password via SMS code',
+    choiceHint:
+      'Already have an account? Sign in now, or register with your phone — your cart and orders stay synced across devices.',
+    loginExisting: 'Sign In (Existing Account)',
+    registerNew: 'Create New Account',
+    back: 'Back',
+    backToLogin: 'Back to Sign In',
+    phoneLabel: 'Phone Number *',
+    passwordLabel: 'Password *',
+    passwordPlaceholder: 'Enter your password',
+    loginBtn: 'Sign In',
+    forgotPasswordBtn: 'Forgot password?',
+    forgotErrorLink: 'Forgot password? Tap here to reset via SMS OTP',
+    noAccount: "Don't have an account?",
+    registerLink: 'Sign Up',
+    hasAccount: 'Already have an account?',
+    loginLink: 'Sign In',
+    avatarTitle: 'Profile Photo (optional)',
+    changeAvatar: 'Change Photo',
+    uploadAvatar: 'Choose Photo',
+    fullNameLabel: 'Full Name *',
+    fullNamePlaceholder: 'e.g. Khamla Vongsavanh',
+    regPhoneLabel: 'Phone Number (for OTP) *',
+    forgotPhoneLabel: 'Registered Phone Number *',
+    forgotCalloutBefore: 'Enter your registered phone number and tap ',
+    forgotCalloutStrong: 'Send OTP',
+    forgotCalloutAfter: ' to verify your identity and set a new password.',
+    sendOtpBtn: 'Send OTP',
+    sendingOtpBtn: 'Sending...',
+    resendOtpBtn: (sec) => `Resend (${sec}s)`,
+    otpLabel: '6-Digit OTP Code *',
+    otpPlaceholder: 'Enter 6-digit OTP code',
+    otpPreviewTitle: 'Your OTP code:',
+    autoFillBtn: 'Auto-fill',
+    autoFillVerifyBtn: 'Fill & Verify',
+    verifyOtpBtn: 'Verify OTP',
+    verifyingOtpBtn: 'Checking...',
+    otpVerifiedBadge: 'Phone number verified with OTP',
+    otpVerifiedMsg: 'OTP verified successfully',
+    otpNotifRegTitle: '🔐 Mini Shop Registration OTP',
+    otpNotifForgotTitle: '🔐 Mini Shop Password Reset OTP',
+    otpNotifBody: (code) => `Your OTP verification code is: ${code}`,
+    setPasswordLabel: 'Set Password *',
+    setPasswordPlaceholder: 'At least 6 characters',
+    confirmPasswordLabel: 'Confirm Password *',
+    confirmPasswordPlaceholder: 'Re-enter your password',
+    forgotNewPassLabel: 'New Password *',
+    forgotConfirmPassLabel: 'Confirm New Password *',
+    forgotConfirmPassPlaceholder: 'Re-enter new password',
+    confirmResetBtn: 'Confirm Password Reset',
+    resetSuccessMsg: 'Password updated! Please sign in with your new password.',
+    finishRegisterBtn: 'Create Member Account',
+    regOtpReminder:
+      '* Please tap "Send OTP" and verify the 6-digit code before registering.',
+    blockedTitle: 'Account Temporarily Blocked',
+    closeAria: 'Close modal',
+    dismissAlertAria: 'Dismiss alert',
+    showPasswordAria: 'Show password',
+    hidePasswordAria: 'Hide password',
+    errInvalidLogin: 'Incorrect phone or password. Check again or tap "Forgot password?".',
+    errNameOrPhone: 'Please enter your name and a valid phone number (at least 8 digits).',
+    errPhoneInvalid: 'Please enter a valid phone number (at least 8 digits).',
+    errDuplicatePhone: 'This phone number is already registered. Please sign in.',
+    errPasswordShort: 'Password must be at least 6 characters.',
+    errPasswordMismatch: 'Both password fields must match.',
+    errOtpRequired: 'Please request and verify an OTP code before registering.',
+    errOtpSendFirst: 'Please tap "Send OTP" first.',
+    errOtpSendFailed: 'Unable to send OTP code. Please try again.',
+    errOtpInvalid: 'Invalid OTP code.',
+    loadingText: 'Processing...',
+  },
+  zh: {
+    welcome: '欢迎来到 Mini Shop',
+    loginSubtitle: '输入已注册的手机号和密码',
+    registerSubtitle: '使用手机号和短信 OTP 注册新账户',
+    forgotSubtitle: '通过短信验证码重置密码',
+    choiceHint: '已有账户可直接登录，或使用手机号注册 — 购物车与订单将在所有设备自动同步。',
+    loginExisting: '登录（已有账户）',
+    registerNew: '注册新会员',
+    back: '返回',
+    backToLogin: '返回登录页面',
+    phoneLabel: '手机号码 *',
+    passwordLabel: '密码 *',
+    passwordPlaceholder: '请输入您的密码',
+    loginBtn: '登录',
+    forgotPasswordBtn: '忘记密码？',
+    forgotErrorLink: '忘记密码？点击此处通过短信 OTP 重置密码',
+    noAccount: '还没有账户？',
+    registerLink: '立即注册',
+    hasAccount: '已有账户？',
+    loginLink: '登录',
+    avatarTitle: '头像（可稍后上传）',
+    changeAvatar: '更换头像',
+    uploadAvatar: '选择头像',
+    fullNameLabel: '姓名 *',
+    fullNamePlaceholder: '例如：张三',
+    regPhoneLabel: '手机号码（接收 OTP）*',
+    forgotPhoneLabel: '已注册的手机号码 *',
+    forgotCalloutBefore: '输入您注册的手机号，然后点击 ',
+    forgotCalloutStrong: '发送 OTP',
+    forgotCalloutAfter: ' 即可验证身份并立即设置新密码。',
+    sendOtpBtn: '发送 OTP',
+    sendingOtpBtn: '发送中...',
+    resendOtpBtn: (sec) => `重新发送 (${sec}秒)`,
+    otpLabel: '6 位 OTP 验证码 *',
+    otpPlaceholder: '请输入 6 位 OTP 验证码',
+    otpPreviewTitle: '您的 OTP 验证码：',
+    autoFillBtn: '自动填入',
+    autoFillVerifyBtn: '填入并验证',
+    verifyOtpBtn: '验证 OTP',
+    verifyingOtpBtn: '验证中...',
+    otpVerifiedBadge: '已通过 OTP 完成手机号验证',
+    otpVerifiedMsg: 'OTP 验证成功',
+    otpNotifRegTitle: '🔐 Mini Shop 注册 OTP 验证码',
+    otpNotifForgotTitle: '🔐 Mini Shop 重置密码 OTP 验证码',
+    otpNotifBody: (code) => `您的 OTP 验证码为：${code}`,
+    setPasswordLabel: '设置密码 *',
+    setPasswordPlaceholder: '至少 6 个字符',
+    confirmPasswordLabel: '再次确认密码 *',
+    confirmPasswordPlaceholder: '请再次输入密码',
+    forgotNewPassLabel: '设置新密码 *',
+    forgotConfirmPassLabel: '再次确认新密码 *',
+    forgotConfirmPassPlaceholder: '请再次输入新密码',
+    confirmResetBtn: '确认修改新密码',
+    resetSuccessMsg: '密码已修改成功，请使用新密码登录。',
+    finishRegisterBtn: '创建会员账户',
+    regOtpReminder: '* 请先点击“发送 OTP”并完成 6 位验证码验证后再注册。',
+    blockedTitle: '账户已被暂时停用',
+    closeAria: '关闭窗口',
+    dismissAlertAria: '关闭提醒',
+    showPasswordAria: '显示密码',
+    hidePasswordAria: '隐藏密码',
+    errInvalidLogin: '手机号或密码错误，请重试或点击“忘记密码？”。',
+    errNameOrPhone: '请填写完整的姓名和手机号（至少 8 位数字）。',
+    errPhoneInvalid: '请输入有效的手机号码（至少 8 位数字）。',
+    errDuplicatePhone: '该手机号已注册，请直接登录。',
+    errPasswordShort: '密码长度至少为 6 个字符。',
+    errPasswordMismatch: '两次输入的密码不一致。',
+    errOtpRequired: '请先获取并验证 OTP 验证码后再注册。',
+    errOtpSendFirst: '请先点击“发送 OTP”。',
+    errOtpSendFailed: '无法发送 OTP 验证码，请重试。',
+    errOtpInvalid: 'OTP 验证码无效。',
+    loadingText: '处理中...',
+  },
 };
 
 export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   open,
   initialMode = 'choice',
+  language = 'lo',
+  onChangeLanguage,
   registeredCustomers,
   onLoginWithCredentials,
   onCompleteRegistration,
@@ -102,7 +440,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   onClearBlockedNotice,
   onClose,
 }) => {
-  const c = AUTH_COPY;
+  const c = AUTH_COPY_BY_LANG[language] || AUTH_COPY_BY_LANG.lo;
   const [mode, setMode] = useState<'choice' | 'login' | 'register' | 'forgot'>(initialMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -271,17 +609,17 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       if (result.previewOtpCode) {
         playIphoneNotificationSound(true);
         void showLocalDeviceNotification({
-          title: '🔐 ລະຫັດ OTP ລົງທະບຽນ Mini Shop',
+          title: c.otpNotifRegTitle,
           body:
             result.previewSmsText ||
-            `ລະຫັດຢືນຢັນ OTP ຂອງທ່ານແມ່ນ: ${result.previewOtpCode}`,
+            c.otpNotifBody(result.previewOtpCode),
           url: '/',
           tag: `otp-register-${cleanPhone}`,
         });
       }
     } catch (err) {
       setRegError(
-        err instanceof Error ? err.message : 'ບໍ່ສາມາດສົ່ງລະຫັດ OTP ໄດ້ ກະລຸນາລອງໃໝ່'
+        err instanceof Error ? err.message : c.errOtpSendFailed
       );
     } finally {
       setRegOtpSending(false);
@@ -294,12 +632,12 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
     setRegError(null);
     const cleanPhone = normalizePhoneForAuth(regPhone);
     if (!regOtpChallengeToken) {
-      setRegError('ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ກ່ອນ');
+      setRegError(c.errOtpSendFirst);
       return;
     }
     const cleanCode = (overrideCode ?? regOtpCode).replace(/\D/g, '');
     if (cleanCode.length !== 6) {
-      setRegError('ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ');
+      setRegError(c.errOtpInvalid);
       return;
     }
     setRegOtpVerifying(true);
@@ -312,10 +650,10 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       });
       setRegOtpVerified(true);
       setRegOtpVerifiedPhone(cleanPhone);
-      setRegOtpNotice(res.message || 'ຢືນຢັນລະຫັດ OTP ສຳເລັດແລ້ວ');
+      setRegOtpNotice(res.message || c.otpVerifiedMsg);
     } catch (err) {
       setRegOtpVerified(false);
-      setRegError(err instanceof Error ? err.message : 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ');
+      setRegError(err instanceof Error ? err.message : c.errOtpInvalid);
     } finally {
       setRegOtpVerifying(false);
     }
@@ -346,7 +684,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
         setRegOtpVerifiedPhone(cleanPhone);
         otpOk = true;
       } catch (err) {
-        setRegError(err instanceof Error ? err.message : 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ');
+        setRegError(err instanceof Error ? err.message : c.errOtpInvalid);
         return;
       }
     }
@@ -416,17 +754,17 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       if (result.previewOtpCode) {
         playIphoneNotificationSound(true);
         void showLocalDeviceNotification({
-          title: '🔐 ລະຫັດ OTP ປ່ຽນລະຫັດຜ່ານ Mini Shop',
+          title: c.otpNotifForgotTitle,
           body:
             result.previewSmsText ||
-            `ລະຫັດຢືນຢັນ OTP ຂອງທ່ານແມ່ນ: ${result.previewOtpCode}`,
+            c.otpNotifBody(result.previewOtpCode),
           url: '/',
           tag: `otp-forgot-${cleanPhone}`,
         });
       }
     } catch (err) {
       setForgotError(
-        err instanceof Error ? err.message : 'ບໍ່ສາມາດສົ່ງລະຫັດ OTP ໄດ້ ກະລຸນາລອງໃໝ່'
+        err instanceof Error ? err.message : c.errOtpSendFailed
       );
     } finally {
       setForgotOtpSending(false);
@@ -445,12 +783,12 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       return;
     }
     if (!forgotOtpChallengeToken) {
-      setForgotError('ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ກ່ອນ');
+      setForgotError(c.errOtpSendFirst);
       return;
     }
     const cleanCode = forgotOtpCode.replace(/\D/g, '');
     if (cleanCode.length !== 6) {
-      setForgotError('ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ');
+      setForgotError(c.errOtpInvalid);
       return;
     }
     const cleanNewPass = forgotNewPassword.trim();
@@ -480,12 +818,12 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       setLoginError(null);
       setLoginSuccessNotice(
         res.message ||
-          'ປ່ຽນລະຫັດຜ່ານໃໝ່ສຳເລັດແລ້ວ ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍລະຫັດຜ່ານໃໝ່'
+          c.resetSuccessMsg
       );
       resetForgotState('');
       setMode('login');
     } catch (err) {
-      setForgotError(err instanceof Error ? err.message : 'ລະຫັດ OTP ບໍ່ຖືກຕ້ອງ');
+      setForgotError(err instanceof Error ? err.message : c.errOtpInvalid);
     } finally {
       setIsSubmitting(false);
     }
@@ -594,9 +932,9 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       </div>
 
       {/* Unified Responsive Auth Card: Mobile (max-w-md) -> iPad (540px) -> Desktop (560px) */}
-      <div className="relative z-10 w-full max-w-md sm:max-w-lg md:max-w-[540px] lg:max-w-[560px] bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
+      <div className="relative z-10 w-full max-w-md sm:max-w-lg md:max-w-[540px] lg:max-w-[560px] bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-visible max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
         {/* Card Header */}
-        <div className="px-4 sm:px-6 lg:px-7 py-4 sm:py-[18px] bg-[#F0F7FF]/80 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0 ms-auth-header">
+        <div className="relative z-20 px-4 sm:px-6 lg:px-7 py-4 sm:py-[18px] bg-[#F0F7FF]/80 border-b border-[#E2E8F0] rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-2 sm:gap-3 shrink-0 ms-auth-header">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={STORE_LOGO_URL}
@@ -620,18 +958,27 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#0F172A] hover:bg-[#E6F2FF] transition-colors cursor-pointer shrink-0 ms-auth-close"
-            aria-label="ປິດໜ້າຕ່າງ"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onChangeLanguage && (
+              <CustomerLanguageDropdown
+                language={language}
+                onChangeLanguage={onChangeLanguage}
+                compact
+              />
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[#475569] hover:text-[#0F172A] hover:bg-[#E6F2FF] transition-colors cursor-pointer shrink-0 ms-auth-close"
+              aria-label={c.closeAria}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-4 sm:p-6 lg:p-7 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
+        <div className="p-4 sm:p-6 lg:p-7 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y rounded-b-2xl sm:rounded-b-3xl">
           {blockedNotice && (
             <div
               role="alert"
@@ -641,14 +988,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 <Lock className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-xs font-extrabold">ບັນຊີຖືກບລັອກຊົ່ວຄາວ</p>
+                <p className="text-xs font-extrabold">{c.blockedTitle}</p>
                 <p className="text-xs font-semibold leading-relaxed">{blockedNotice}</p>
               </div>
               {onClearBlockedNotice && (
                 <button
                   type="button"
                   onClick={onClearBlockedNotice}
-                  aria-label="ປິດແຈ້ງເຕືອນ"
+                  aria-label={c.dismissAlertAria}
                   className="p-1 text-[#BA1A1A] hover:opacity-80 rounded-lg cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
@@ -768,7 +1115,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowLoginPassword((prev) => !prev)}
-                    aria-label={showLoginPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
+                    aria-label={showLoginPassword ? c.hidePasswordAria : c.showPasswordAria}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-eye-btn"
                   >
                     {showLoginPassword ? (
@@ -793,7 +1140,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0284C7] hover:underline cursor-pointer ms-auth-link"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
-                      <span>ລືມລະຫັດຜ່ານ? ກົດທີ່ນີ້ເພື່ອຕັ້ງລະຫັດຜ່ານໃໝ່ຜ່ານ SMS OTP</span>
+                      <span>{c.forgotErrorLink}</span>
                     </button>
                   )}
                 </div>
@@ -843,23 +1190,23 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-[#0284C7] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-link"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>ກັບຄືນໜ້າເຂົ້າສູ່ລະບົບ</span>
+                <span>{c.backToLogin}</span>
               </button>
 
               <div className="p-3 sm:p-3.5 rounded-2xl bg-[#F0F7FF] border border-[#E2E8F0] flex items-start gap-2.5 ms-auth-surface-box">
                 <KeyRound className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#0284C7] shrink-0 mt-0.5 ms-auth-link" />
                 <p className="text-xs sm:text-[13px] text-[#475569] leading-relaxed ms-auth-muted">
-                  ປ້ອນເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ ແລ້ວກົດ{' '}
+                  {c.forgotCalloutBefore}
                   <strong className="text-[#0F172A] font-semibold ms-auth-title">
-                    ສົ່ງລະຫັດ OTP
-                  </strong>{' '}
-                  ເພື່ອຢືນຢັນຕົວຕົນ ແລະ ຕັ້ງລະຫັດຜ່ານໃໝ່ທັນທີ
+                    {c.forgotCalloutStrong}
+                  </strong>
+                  {c.forgotCalloutAfter}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
-                  ເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ *
+                  {c.forgotPhoneLabel}
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1 min-w-0">
@@ -890,10 +1237,10 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-[13px] font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-[#CBD5E1] disabled:text-[#475569] disabled:shadow-none disabled:hover:translate-y-0 rounded-xl shrink-0 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.42)] hover:-translate-y-0.5 active:translate-y-0 transition-transform duration-150 ease-out cursor-pointer disabled:cursor-not-allowed ms-auth-forgot-otp-btn"
                   >
                     {forgotOtpSending
-                      ? 'ກຳລັງສົ່ງ...'
+                      ? c.sendingOtpBtn
                       : forgotOtpCountdown > 0
-                      ? `ສົ່ງໃໝ່ (${forgotOtpCountdown}ວິ)`
-                      : 'ສົ່ງລະຫັດ OTP'}
+                      ? c.resendOtpBtn(forgotOtpCountdown)
+                      : c.sendOtpBtn}
                   </button>
                 </div>
               </div>
@@ -909,7 +1256,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       {forgotOtpPreviewSms && <p>{forgotOtpPreviewSms}</p>}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-bold text-[#065F46] ms-auth-subtitle">
-                          ລະຫັດ OTP ຂອງທ່ານ:{' '}
+                          {c.otpPreviewTitle}{' '}
                           <span className="font-mono-tabular text-sm tracking-widest bg-[#D1FAE5] text-[#065F46] px-2 py-0.5 rounded-md">
                             {forgotOtpPreviewCode}
                           </span>
@@ -919,7 +1266,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                           onClick={() => setForgotOtpCode(forgotOtpPreviewCode)}
                           className="px-2.5 py-1 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-[11px] font-bold cursor-pointer"
                         >
-                          ປ້ອນອັດຕະໂນມັດ
+                          {c.autoFillBtn}
                         </button>
                       </div>
                     </div>
@@ -929,7 +1276,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
-                  ລະຫັດ OTP 6 ຕົວເລກ *
+                  {c.otpLabel}
                 </label>
                 <div className="relative">
                   <ShieldCheck className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
@@ -942,7 +1289,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     onChange={(e) =>
                       setForgotOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                     }
-                    placeholder="ປ້ອນລະຫັດ OTP 6 ຕົວເລກ"
+                    placeholder={c.otpPlaceholder}
                     className={`${inputBaseClass} pl-10 pr-3.5 font-mono-tabular tracking-widest`}
                   />
                 </div>
@@ -952,7 +1299,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
-                    ຕັ້ງລະຫັດຜ່ານໃໝ່ *
+                    {c.forgotNewPassLabel}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
@@ -962,13 +1309,13 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       required
                       value={forgotNewPassword}
                       onChange={(e) => setForgotNewPassword(e.target.value)}
-                      placeholder="ຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ"
+                      placeholder={c.setPasswordPlaceholder}
                       className={`${inputBaseClass} pl-10 pr-10`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowForgotNewPassword((prev) => !prev)}
-                      aria-label={showForgotNewPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
+                      aria-label={showForgotNewPassword ? c.hidePasswordAria : c.showPasswordAria}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-eye-btn"
                     >
                       {showForgotNewPassword ? (
@@ -982,7 +1329,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
-                    ຢືນຢັນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ *
+                    {c.forgotConfirmPassLabel}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
@@ -992,14 +1339,14 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       required
                       value={forgotConfirmPassword}
                       onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                      placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ"
+                      placeholder={c.forgotConfirmPassPlaceholder}
                       className={`${inputBaseClass} pl-10 pr-10`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowForgotConfirmPassword((prev) => !prev)}
                       aria-label={
-                        showForgotConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'
+                        showForgotConfirmPassword ? c.hidePasswordAria : c.showPasswordAria
                       }
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-eye-btn"
                     >
@@ -1030,7 +1377,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                   <KeyRound className="w-4 h-4" />
                 )}
                 <span>
-                  {isSubmitting ? c.loadingText : 'ຢືນຢັນປ່ຽນລະຫັດຜ່ານໃໝ່'}
+                  {isSubmitting ? c.loadingText : c.confirmResetBtn}
                 </span>
               </button>
             </form>
@@ -1146,10 +1493,10 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-[13px] font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-[#CBD5E1] disabled:text-[#475569] disabled:shadow-none disabled:hover:translate-y-0 rounded-xl shrink-0 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.42)] hover:-translate-y-0.5 active:translate-y-0 transition-transform duration-150 ease-out cursor-pointer disabled:cursor-not-allowed ms-auth-otp-btn"
                     >
                       {regOtpSending
-                        ? 'ກຳລັງສົ່ງ...'
+                        ? c.sendingOtpBtn
                         : regOtpCountdown > 0
-                        ? `ສົ່ງໃໝ່ (${regOtpCountdown}ວິ)`
-                        : 'ສົ່ງລະຫັດ OTP'}
+                        ? c.resendOtpBtn(regOtpCountdown)
+                        : c.sendOtpBtn}
                     </button>
                   </div>
                 </div>
@@ -1165,7 +1512,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                         {regOtpPreviewSms && <p>{regOtpPreviewSms}</p>}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="font-bold text-[#0284C7] ms-auth-subtitle">
-                            ລະຫັດ OTP ຂອງທ່ານ:{' '}
+                            {c.otpPreviewTitle}{' '}
                             <span className="font-mono-tabular text-sm tracking-widest bg-[#E6F2FF] text-[#0284C7] px-2 py-0.5 rounded-md">
                               {regOtpPreviewCode}
                             </span>
@@ -1178,7 +1525,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                             }}
                             className="px-2.5 py-1 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-bold cursor-pointer"
                           >
-                            ປ້ອນ & ຢືນຢັນທັນທີ
+                            {c.autoFillVerifyBtn}
                           </button>
                         </div>
                       </div>
@@ -1198,7 +1545,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                         onChange={(e) =>
                           setRegOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                         }
-                        placeholder="ປ້ອນລະຫັດ OTP 6 ຕົວເລກ"
+                        placeholder={c.otpPlaceholder}
                         className={`${inputBaseClass} border-[#0284C7]/70 pl-10 pr-3 font-mono-tabular tracking-widest`}
                       />
                     </div>
@@ -1208,7 +1555,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       onClick={() => void handleVerifyRegisterOtp()}
                       className="px-3.5 py-2 text-xs font-bold text-white bg-[#10B981] hover:bg-[#059669] disabled:bg-[#CBD5E1] disabled:text-[#475569] rounded-xl shrink-0 transition-colors cursor-pointer"
                     >
-                      {regOtpVerifying ? 'ກຳລັງກວດ...' : 'ຢືນຢັນ OTP'}
+                      {regOtpVerifying ? c.verifyingOtpBtn : c.verifyOtpBtn}
                     </button>
                   </div>
                 )}
@@ -1216,7 +1563,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 {isRegOtpValidForCurrentPhone && (
                   <div className="flex items-center gap-2 text-xs font-bold text-[#065F46] bg-[#D1FAE5]/80 border border-[#10B981]/35 rounded-xl px-3 py-2 ms-auth-success-box">
                     <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                    <span>ຢືນຢັນເບີໂທລະສັບດ້ວຍລະຫັດ OTP ສຳເລັດແລ້ວ</span>
+                    <span>{c.otpVerifiedBadge}</span>
                   </div>
                 )}
               </div>
@@ -1244,7 +1591,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowRegPassword((prev) => !prev)}
-                      aria-label={showRegPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'}
+                      aria-label={showRegPassword ? c.hidePasswordAria : c.showPasswordAria}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-eye-btn"
                     >
                       {showRegPassword ? (
@@ -1278,7 +1625,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                       type="button"
                       onClick={() => setShowRegConfirmPassword((prev) => !prev)}
                       aria-label={
-                        showRegConfirmPassword ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'
+                        showRegConfirmPassword ? c.hidePasswordAria : c.showPasswordAria
                       }
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#0284C7] transition-colors cursor-pointer ms-auth-eye-btn"
                     >
@@ -1313,7 +1660,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
 
               {!isRegOtpValidForCurrentPhone && (
                 <p className="text-xs text-center text-[#BA1A1A] font-medium leading-relaxed ms-auth-helper-err">
-                  * ກະລຸນາກົດ "ສົ່ງລະຫັດ OTP" ແລະ ຢືນຢັນລະຫັດ 6 ຕົວເລກໃຫ້ສຳເລັດກ່ອນກົດລົງທະບຽນ
+                  {c.regOtpReminder}
                 </p>
               )}
 

@@ -2253,3 +2253,79 @@ html[data-theme="dark"] .ms-k-refresh-overlay .ms-k-logo-inner {
 html[data-theme="dark"] .ms-k-refresh-overlay .ms-k-text-1 {
   color: #475569 !important;
 }
+
+/* =========================================================================
+   Customer Language Dropdown (Welcome Gate & Auth Modal) — GPU 60fps
+   ========================================================================= */
+
+@keyframes msLangMenuIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale3d(0.96, 0.96, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+.ms-lang-menu-in {
+  transform-origin: top right;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: msLangMenuIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-lang-menu-in {
+    animation: none !important;
+  }
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger {
+  background: rgba(2, 132, 199, 0.18) !important;
+  border-color: rgba(125, 211, 252, 0.42) !important;
+  color: #7dd3fc !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger:hover,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger:hover {
+  background: rgba(2, 132, 199, 0.3) !important;
+  border-color: rgba(125, 211, 252, 0.6) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-trigger svg,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-trigger svg {
+  color: #7dd3fc !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] .ms-lang-menu,
+html[data-theme="dark"] [data-customer-auth-modal="true"] .ms-lang-menu {
+  background: #1d1f27 !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.72) !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item {
+  background: transparent !important;
+  color: #e1e2ed !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item:hover,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item:hover {
+  background: rgba(2, 132, 199, 0.16) !important;
+  color: #7dd3fc !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item-active {
+  background: rgba(2, 132, 199, 0.26) !important;
+  color: #7dd3fc !important;
+}
+
+html[data-theme="dark"] [data-customer-gate="true"] button.ms-lang-item-active svg,
+html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-lang-item-active svg {
+  color: #7dd3fc !important;
+}

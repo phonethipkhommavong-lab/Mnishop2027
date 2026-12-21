@@ -10811,6 +10811,8 @@ export default function App() {
     return (
       <>
         <UnauthGateView
+          language={language}
+          onChangeLanguage={setLanguage}
           onOpenLogin={() => {
             setAuthGateMode('login');
             setShowAuthGate(true);
@@ -10833,6 +10835,7 @@ export default function App() {
           open={showAuthGate}
           initialMode={authGateMode}
           language={language}
+          onChangeLanguage={setLanguage}
           registeredCustomers={registeredCustomers}
           onLoginSuccess={handleLoginSuccess}
           onLoginWithCredentials={handleLoginWithCredentials}
@@ -11537,6 +11540,7 @@ export default function App() {
           open={showAuthGate}
           initialMode={authGateMode}
           language={language}
+          onChangeLanguage={setLanguage}
           registeredCustomers={registeredCustomers}
           onLoginSuccess={handleLoginSuccess}
           onLoginWithCredentials={handleLoginWithCredentials}
