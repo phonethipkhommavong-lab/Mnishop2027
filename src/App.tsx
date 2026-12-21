@@ -3300,7 +3300,8 @@ export default function App() {
   const handleSoftRefreshCurrentPage = useCallback(async () => {
     if (isRefreshingPage) return;
     setIsRefreshingPage(true);
-    triggerPagePreloader(2250);
+    const isCustomerPortalMode = !isAdminPortal && !isShopPortal && !isRiderPortal;
+    triggerPagePreloader(isCustomerPortalMode ? 3600 : 2250);
     const startedAt = Date.now();
     try {
       const tasks: Array<Promise<unknown>> = [
@@ -3346,6 +3347,9 @@ export default function App() {
     }
   }, [
     isRefreshingPage,
+    isAdminPortal,
+    isShopPortal,
+    isRiderPortal,
     triggerPagePreloader,
     applySharedStorefrontSnapshot,
     hydrateCustomerSessionSnapshot,
@@ -9551,6 +9555,11 @@ export default function App() {
     <MiniShopPreloader
       key={pageLoader.runId}
       fading={pageLoader.fading}
+      variant={
+        !isAdminPortal && !isShopPortal && !isRiderPortal
+          ? 'customer-kinetic'
+          : 'droplet'
+      }
       logoSrc={
         isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin5' : undefined
       }

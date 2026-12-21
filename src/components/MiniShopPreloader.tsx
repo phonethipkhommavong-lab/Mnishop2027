@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { STORE_LOGO_URL } from '../data/products';
 
 interface MiniShopPreloaderProps {
@@ -7,6 +7,7 @@ interface MiniShopPreloaderProps {
   logoSize?: number;
   dropletCount?: number;
   logoSrc?: string;
+  variant?: 'droplet' | 'customer-kinetic';
   onComplete?: () => void;
 }
 
@@ -28,7 +29,138 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
+const CustomerKineticPreloader: React.FC<{
+  fading?: boolean;
+  logoSrc?: string;
+  onComplete?: () => void;
+}> = ({ fading = false, logoSrc, onComplete }) => {
+  const [isHiding, setIsHiding] = useState(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const fadeStartMs = prefersReducedMotion ? 1000 : 3000;
+    const finishMs = fadeStartMs + 440;
+
+    const fadeTimer = window.setTimeout(() => {
+      setIsHiding(true);
+    }, fadeStartMs);
+
+    const doneTimer = window.setTimeout(() => {
+      onCompleteRef.current?.();
+    }, finishMs);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, []);
+
+  return (
+    <div
+      className={`ms-k-refresh-overlay${fading || isHiding ? ' ms-k-refresh-hide' : ''}`}
+      aria-hidden="true"
+    >
+      <div className="ms-k-ambient" aria-hidden="true">
+        <div className="ms-k-orb ms-k-orb-1" />
+        <div className="ms-k-orb ms-k-orb-2" />
+      </div>
+
+      <div className="ms-k-main">
+        <div className="ms-k-arena">
+          <span className="ms-k-spark" />
+          <span className="ms-k-ripple" />
+
+          <svg viewBox="0 0 220 220" className="ms-k-ribbons" aria-hidden="true">
+            <path d="M 18 176 Q 42 38, 178 44" className="ms-k-ribbon-1" />
+            <path d="M 202 48 Q 178 182, 42 176" className="ms-k-ribbon-2" />
+          </svg>
+
+          <span className="ms-k-glow" />
+
+          <div className="ms-k-logo">
+            <div className="ms-k-logo-inner">
+              <img
+                src={logoSrc || STORE_LOGO_URL}
+                alt="Mini Shop"
+                className="ms-k-logo-img"
+                referrerPolicy="no-referrer"
+                decoding="async"
+              />
+              <span className="ms-k-sheen" />
+            </div>
+          </div>
+        </div>
+
+        <div className="ms-k-brand-copy">
+          <svg viewBox="0 0 264 52" className="ms-k-wordmark-svg" aria-hidden="true">
+            <text
+              x="114"
+              y="39"
+              textAnchor="end"
+              fontFamily="'Fredoka', 'Noto Sans Lao', sans-serif"
+              fontSize="40"
+              fontWeight="700"
+              letterSpacing="-0.5"
+              className="ms-k-word-accent"
+            >
+              Mini
+            </text>
+            <text
+              x="124"
+              y="39"
+              textAnchor="start"
+              fontFamily="'Fredoka', 'Noto Sans Lao', sans-serif"
+              fontSize="40"
+              fontWeight="700"
+              letterSpacing="-0.5"
+              className="ms-k-word-main"
+            >
+              Shop
+            </text>
+            <g className="ms-k-word-fill">
+              <text
+                x="114"
+                y="39"
+                textAnchor="end"
+                fontFamily="'Fredoka', 'Noto Sans Lao', sans-serif"
+                fontSize="40"
+                fontWeight="700"
+                letterSpacing="-0.5"
+                fill="#0EA5E9"
+              >
+                Mini
+              </text>
+              <text
+                x="124"
+                y="39"
+                textAnchor="start"
+                fontFamily="'Fredoka', 'Noto Sans Lao', sans-serif"
+                fontSize="40"
+                fontWeight="700"
+                letterSpacing="-0.5"
+                fill="#0F172A"
+              >
+                Shop
+              </text>
+            </g>
+            <circle cx="228" cy="36" r="4.5" className="ms-k-dot" />
+          </svg>
+          <p className="ms-k-text-1">ຮ້ານຄ້າອອນລາຍສິນຄ້າໄລຟ໌ສະໄຕລ໌</p>
+          <div className="ms-k-progress-track">
+            <div className="ms-k-progress" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const DropletMiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
   logoSize = 120,
   dropletCount = 7,
   logoSrc,
@@ -345,4 +477,17 @@ export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = ({
       </div>
     </div>
   );
+};
+
+export const MiniShopPreloader: React.FC<MiniShopPreloaderProps> = (props) => {
+  if (props.variant === 'customer-kinetic') {
+    return (
+      <CustomerKineticPreloader
+        fading={props.fading}
+        logoSrc={props.logoSrc}
+        onComplete={props.onComplete}
+      />
+    );
+  }
+  return <DropletMiniShopPreloader {...props} />;
 };

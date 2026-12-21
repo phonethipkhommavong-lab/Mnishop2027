@@ -2204,3 +2204,43 @@ html[data-theme="dark"] [data-customer-auth-modal="true"] button.ms-auth-forgot-
   color: #64748b !important;
   box-shadow: none !important;
 }
+
+/* Customer Portal In-App Refresh Overlay (mirrors index.html 3s Kinetic Launch Splash) */
+.ms-k-refresh-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: linear-gradient(135deg, #F0F7FF 0%, #FFFFFF 50%, #E6F2FF 100%);
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  contain: strict;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-family: 'Noto Sans Lao', sans-serif;
+  user-select: none;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ms-k-refresh-overlay.ms-k-refresh-hide {
+  opacity: 0;
+  transform: translate3d(0, -20px, 0) scale3d(1.025, 1.025, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .ms-k-refresh-overlay {
+  background: linear-gradient(135deg, #F0F7FF 0%, #FFFFFF 50%, #E6F2FF 100%) !important;
+}
+
+html[data-theme="dark"] .ms-k-refresh-overlay .ms-k-logo-inner {
+  background: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .ms-k-refresh-overlay .ms-k-text-1 {
+  color: #475569 !important;
+}
