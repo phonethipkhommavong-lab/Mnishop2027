@@ -7,10 +7,16 @@
       html, body {
         margin: 0;
         padding: 0;
+        background-color: #F0F7FF;
+      }
+      html.ms-portal-shop,
+      html.ms-portal-shop body,
+      html.ms-portal-rider,
+      html.ms-portal-rider body {
         background-color: #a5e4ee;
       }
     </style>
-    <meta name="theme-color" content="#A5E4EE" />
+    <meta name="theme-color" content="#F0F7FF" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -74,6 +80,7 @@
             /[?&]portal=shop(?:&|$)/i.test(search);
           if (isShopPortal) {
             window.__MINISHOP_PORTAL__ = 'shop';
+            document.documentElement.classList.add('ms-portal-shop');
             document.title = 'Mini Shop Merchant — ລະບົບຈັດການຮ້ານຄ້າ';
             var shopManifestLink = document.querySelector('link[rel="manifest"]');
             if (shopManifestLink) {
@@ -105,32 +112,37 @@
             path === '/rider' ||
             path.indexOf('/rider/') === 0 ||
             /[?&]portal=rider(?:&|$)/i.test(search);
-          if (!isRiderPortal) return;
-          window.__MINISHOP_PORTAL__ = 'rider';
-          document.title = 'Mini Shop Rider — ລະບົບໄຣເດີ້ຈັດສົ່ງ';
-          var riderManifestLink = document.querySelector('link[rel="manifest"]');
-          if (riderManifestLink) {
-            riderManifestLink.setAttribute('href', '/manifest-rider.json?v=2027rider2');
+          if (isRiderPortal) {
+            window.__MINISHOP_PORTAL__ = 'rider';
+            document.documentElement.classList.add('ms-portal-rider');
+            document.title = 'Mini Shop Rider — ລະບົບໄຣເດີ້ຈັດສົ່ງ';
+            var riderManifestLink = document.querySelector('link[rel="manifest"]');
+            if (riderManifestLink) {
+              riderManifestLink.setAttribute('href', '/manifest-rider.json?v=2027rider2');
+            }
+            var riderAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (riderAppleTitle) riderAppleTitle.setAttribute('content', 'Mini Rider');
+            var riderThemeMeta = document.querySelector('meta[name="theme-color"]');
+            if (riderThemeMeta) riderThemeMeta.setAttribute('content', '#059669');
+            var riderStartupImg = document.querySelector('link[rel="apple-touch-startup-image"]');
+            if (riderStartupImg) {
+              riderStartupImg.setAttribute('href', '/icons/rider-splash-ios.png?v=2027rider2');
+            }
+            var riderIconLink = document.querySelector('link[rel="icon"]');
+            if (riderIconLink) riderIconLink.setAttribute('href', '/icons/rider-icon-512x512.png?v=2027rider2');
+            var riderShortcutLink = document.querySelector('link[rel="shortcut icon"]');
+            if (riderShortcutLink) riderShortcutLink.setAttribute('href', '/icons/rider-icon-192x192.png?v=2027rider2');
+            var riderAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+            if (riderAppleIcon) riderAppleIcon.setAttribute('href', '/icons/rider-apple-touch-icon-180x180.png?v=2027rider2');
+            var riderPreload = document.createElement('link');
+            riderPreload.rel = 'preload';
+            riderPreload.as = 'image';
+            riderPreload.href = '/assets/clean/logo_rider_portal.png?v=2027rider2';
+            document.head.appendChild(riderPreload);
+            return;
           }
-          var riderAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-          if (riderAppleTitle) riderAppleTitle.setAttribute('content', 'Mini Rider');
-          var riderThemeMeta = document.querySelector('meta[name="theme-color"]');
-          if (riderThemeMeta) riderThemeMeta.setAttribute('content', '#059669');
-          var riderStartupImg = document.querySelector('link[rel="apple-touch-startup-image"]');
-          if (riderStartupImg) {
-            riderStartupImg.setAttribute('href', '/icons/rider-splash-ios.png?v=2027rider2');
-          }
-          var riderIconLink = document.querySelector('link[rel="icon"]');
-          if (riderIconLink) riderIconLink.setAttribute('href', '/icons/rider-icon-512x512.png?v=2027rider2');
-          var riderShortcutLink = document.querySelector('link[rel="shortcut icon"]');
-          if (riderShortcutLink) riderShortcutLink.setAttribute('href', '/icons/rider-icon-192x192.png?v=2027rider2');
-          var riderAppleIcon = document.querySelector('link[rel="apple-touch-icon"]');
-          if (riderAppleIcon) riderAppleIcon.setAttribute('href', '/icons/rider-apple-touch-icon-180x180.png?v=2027rider2');
-          var riderPreload = document.createElement('link');
-          riderPreload.rel = 'preload';
-          riderPreload.as = 'image';
-          riderPreload.href = '/assets/clean/logo_rider_portal.png?v=2027rider2';
-          document.head.appendChild(riderPreload);
+          window.__MINISHOP_PORTAL__ = 'customer';
+          document.documentElement.classList.add('ms-portal-customer');
         } catch (e) {}
       })();
     </script>
@@ -151,7 +163,7 @@
         inset: 0;
         width: 100vw;
         height: 100dvh;
-        background: radial-gradient(circle at center, #e8fafe 0%, #b9edf5 45%, #a5e4ee 100%);
+        background: linear-gradient(135deg, #F0F7FF 0%, #FFFFFF 50%, #E6F2FF 100%);
         z-index: 999999;
         display: flex;
         flex-direction: column;
@@ -413,34 +425,432 @@
         50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.25) rotate(45deg); }
         100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.35) rotate(90deg); }
       }
+      /* Keep Shop & Rider portals on their original aqua splash backdrop */
+      html.ms-portal-shop #minishop-preloader,
+      html.ms-portal-rider #minishop-preloader {
+        background: radial-gradient(circle at center, #e8fafe 0%, #b9edf5 45%, #a5e4ee 100%);
+      }
+      html.ms-portal-admin #minishop-preloader .ms-k-ambient,
+      html.ms-portal-admin #minishop-preloader .ms-k-main,
+      html.ms-portal-shop #minishop-preloader .ms-k-ambient,
+      html.ms-portal-shop #minishop-preloader .ms-k-main,
+      html.ms-portal-rider #minishop-preloader .ms-k-ambient,
+      html.ms-portal-rider #minishop-preloader .ms-k-main {
+        display: none !important;
+      }
+
+      /* === MINI SHOP CUSTOMER 3-SECOND KINETIC STROKE & LOGO REVEAL (GPU 60fps) === */
+      .ms-k-ambient {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        contain: strict;
+        z-index: 1;
+      }
+      .ms-k-orb {
+        position: absolute;
+        border-radius: 9999px;
+        pointer-events: none;
+        will-change: transform;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        animation: msKAmbientDrift 8s ease-in-out infinite;
+      }
+      .ms-k-orb-1 {
+        top: -96px;
+        left: -80px;
+        width: 320px;
+        height: 320px;
+        background: radial-gradient(circle, rgba(125, 211, 252, 0.42) 0%, rgba(125, 211, 252, 0.14) 45%, rgba(125, 211, 252, 0) 72%);
+      }
+      .ms-k-orb-2 {
+        bottom: 24px;
+        right: -88px;
+        width: 360px;
+        height: 360px;
+        background: radial-gradient(circle, rgba(29, 122, 224, 0.22) 0%, rgba(14, 165, 233, 0.08) 46%, rgba(29, 122, 224, 0) 72%);
+        animation-delay: -3.2s;
+      }
+      .ms-k-main {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 20px;
+        padding: 24px;
+        transform: translate3d(0, 0, 0);
+      }
+      .ms-k-arena {
+        position: relative;
+        width: min(56vw, 208px);
+        height: min(56vw, 208px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .ms-k-spark {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        border-radius: 9999px;
+        background: #7DD3FC;
+        box-shadow: 0 0 18px rgba(14, 165, 233, 0.45);
+        opacity: 0;
+        pointer-events: none;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKSparkPop 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-ripple {
+        position: absolute;
+        width: 112px;
+        height: 112px;
+        border-radius: 9999px;
+        border: 2px solid rgba(125, 211, 252, 0.8);
+        opacity: 0;
+        pointer-events: none;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKRippleBurst 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-ribbons {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .ms-k-ribbon-1 {
+        fill: none;
+        stroke: #7DD3FC;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-dasharray: 320;
+        stroke-dashoffset: 320;
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center;
+        will-change: opacity;
+        animation: msKRibbonSweep 3s cubic-bezier(0.42, 0, 0.2, 1) forwards;
+      }
+      .ms-k-ribbon-2 {
+        fill: none;
+        stroke: #0EA5E9;
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-dasharray: 320;
+        stroke-dashoffset: 320;
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center;
+        will-change: opacity;
+        animation: msKRibbonSweep 3s cubic-bezier(0.42, 0, 0.2, 1) 0.12s forwards;
+      }
+      .ms-k-glow {
+        position: absolute;
+        inset: -14px;
+        border-radius: 9999px;
+        background: radial-gradient(circle, rgba(125, 211, 252, 0.52) 0%, rgba(125, 211, 252, 0.18) 46%, rgba(125, 211, 252, 0) 72%);
+        opacity: 0;
+        pointer-events: none;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKSubtleGlow 3s ease-in-out forwards;
+      }
+      .ms-k-logo {
+        position: relative;
+        width: min(39vw, 144px);
+        height: min(39vw, 144px);
+        border-radius: 9999px;
+        padding: 6px;
+        background: linear-gradient(135deg, #7DD3FC 0%, #0EA5E9 50%, #7DD3FC 100%);
+        box-shadow: 0 22px 44px -12px rgba(14, 165, 233, 0.34);
+        overflow: hidden;
+        opacity: 0;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        animation: msKLogoKineticIn 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-logo-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 9999px;
+        overflow: hidden;
+        background: #FFFFFF;
+      }
+      .ms-k-logo-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .ms-k-sheen {
+        position: absolute;
+        top: -15%;
+        bottom: -15%;
+        left: 0;
+        width: 52%;
+        pointer-events: none;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.78) 50%, rgba(255, 255, 255, 0) 100%);
+        opacity: 0;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKMetallicSheen 3s ease-in-out forwards;
+      }
+      .ms-k-brand-copy {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .ms-k-wordmark-svg {
+        display: block;
+        width: min(68vw, 248px);
+        height: auto;
+        overflow: visible;
+      }
+      .ms-k-word-accent {
+        fill: none;
+        stroke: #0EA5E9;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 360;
+        stroke-dashoffset: 360;
+        opacity: 0;
+        will-change: opacity;
+        animation: msKWordStrokeAccent 3s cubic-bezier(0.42, 0, 0.2, 1) forwards;
+      }
+      .ms-k-word-main {
+        fill: none;
+        stroke: #1D4ED8;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 360;
+        stroke-dashoffset: 360;
+        opacity: 0;
+        will-change: opacity;
+        animation: msKWordStrokeMain 3s cubic-bezier(0.42, 0, 0.2, 1) forwards;
+      }
+      .ms-k-word-fill {
+        opacity: 0;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKWordFillIn 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-dot {
+        fill: #0EA5E9;
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center;
+        will-change: transform, opacity;
+        animation: msKDotPop 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-text-1 {
+        margin: 0;
+        color: #475569;
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 500;
+        opacity: 0;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKTextSmoothUp 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .ms-k-progress-track {
+        width: 156px;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(125, 211, 252, 0.32);
+        overflow: hidden;
+        margin: 4px auto 0;
+        opacity: 0;
+        will-change: transform, opacity;
+        backface-visibility: hidden;
+        animation: msKTextSmoothUp 3s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+      }
+      .ms-k-progress {
+        width: 100%;
+        height: 100%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #0EA5E9 0%, #2563EB 100%);
+        transform-origin: left center;
+        transform: scale3d(0, 1, 1);
+        will-change: transform;
+        animation: msKProgress3s 3s ease-in-out forwards;
+      }
+      @keyframes msKSparkPop {
+        0% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.2, 0.2, 1); }
+        18% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1.25, 1.25, 1); }
+        38% { opacity: 0.9; transform: translate3d(0, 0, 0) scale3d(0.75, 0.75, 1); }
+        52%, 100% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.1, 0.1, 1); }
+      }
+      @keyframes msKRippleBurst {
+        0% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.35, 0.35, 1); }
+        25% { opacity: 0.7; }
+        65%, 100% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(1.55, 1.55, 1); }
+      }
+      @keyframes msKRibbonSweep {
+        0% { stroke-dashoffset: 320; opacity: 0; }
+        12% { opacity: 1; }
+        55% { stroke-dashoffset: 0; opacity: 1; }
+        72%, 100% { stroke-dashoffset: -320; opacity: 0; }
+      }
+      @keyframes msKLogoKineticIn {
+        0%, 18% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.55, 0.55, 1) rotate(-14deg); }
+        52% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1.04, 1.04, 1) rotate(2deg); }
+        68%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg); }
+      }
+      @keyframes msKWordStrokeAccent {
+        0%, 28% { stroke-dashoffset: 360; opacity: 0; }
+        34% { opacity: 1; }
+        72% { stroke-dashoffset: 0; opacity: 1; }
+        84%, 100% { stroke-dashoffset: 0; opacity: 0; }
+      }
+      @keyframes msKWordStrokeMain {
+        0%, 36% { stroke-dashoffset: 360; opacity: 0; }
+        42% { opacity: 1; }
+        78% { stroke-dashoffset: 0; opacity: 1; }
+        90%, 100% { stroke-dashoffset: 0; opacity: 0; }
+      }
+      @keyframes msKWordFillIn {
+        0%, 58% { opacity: 0; transform: translate3d(0, 4px, 0); }
+        82%, 100% { opacity: 1; transform: translate3d(0, 0, 0); }
+      }
+      @keyframes msKDotPop {
+        0%, 72% { opacity: 0; transform: scale3d(0.2, 0.2, 1); }
+        86% { opacity: 1; transform: scale3d(1.3, 1.3, 1); }
+        100% { opacity: 1; transform: scale3d(1, 1, 1); }
+      }
+      @keyframes msKSubtleGlow {
+        0%, 35% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.85, 0.85, 1); }
+        68% { opacity: 0.8; transform: translate3d(0, 0, 0) scale3d(1.08, 1.08, 1); }
+        100% { opacity: 0.5; transform: translate3d(0, 0, 0) scale3d(1.02, 1.02, 1); }
+      }
+      @keyframes msKMetallicSheen {
+        0%, 52% { transform: translate3d(-160%, 0, 0) skewX(-24deg); opacity: 0; }
+        66% { opacity: 0.95; }
+        92%, 100% { transform: translate3d(260%, 0, 0) skewX(-24deg); opacity: 0; }
+      }
+      @keyframes msKTextSmoothUp {
+        0%, 55% { opacity: 0; transform: translate3d(0, 12px, 0); }
+        100% { opacity: 1; transform: translate3d(0, 0, 0); }
+      }
+      @keyframes msKProgress3s {
+        0% { transform: scale3d(0, 1, 1); }
+        100% { transform: scale3d(1, 1, 1); }
+      }
+      @keyframes msKAmbientDrift {
+        0%, 100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+        50% { transform: translate3d(14px, -12px, 0) scale3d(1.06, 1.06, 1); }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .ms-splash-logo-img, .ms-magic-swirl, .ms-sparkle, .ad-ambient-glow, .ad-logo-stage, .ad-logo-img, .ad-orbit-ring, .ad-pulse-wave, .ad-sparkle {
+        .ms-splash-logo-img, .ms-magic-swirl, .ms-sparkle, .ad-ambient-glow, .ad-logo-stage, .ad-logo-img, .ad-orbit-ring, .ad-pulse-wave, .ad-sparkle,
+        .ms-k-orb, .ms-k-logo, .ms-k-glow, .ms-k-word-fill, .ms-k-dot, .ms-k-text-1, .ms-k-progress-track, .ms-k-progress {
           animation: none !important;
           opacity: 1 !important;
           transform: none !important;
         }
-        .ms-sparkle, .ad-sparkle, .ad-pulse-wave { opacity: 0 !important; }
+        .ms-sparkle, .ad-sparkle, .ad-pulse-wave,
+        .ms-k-spark, .ms-k-ripple, .ms-k-ribbon-1, .ms-k-ribbon-2, .ms-k-sheen, .ms-k-word-accent, .ms-k-word-main {
+          animation: none !important;
+          opacity: 0 !important;
+        }
       }
     </style>
   </head>
   <body class="bg-[#F6FBFE] text-[#0F172A] antialiased selection:bg-[#BAE6FD] selection:text-[#0C4A6E]">
-    <!-- MNSHOP — GPU-Accelerated Smooth Logo Splash Screen (Customer Storefront) -->
+    <!-- MNSHOP — 3-Second Kinetic Stroke & Logo Reveal Splash Screen (Customer Storefront) -->
     <div id="minishop-preloader" aria-hidden="true">
-      <div class="ms-magic-swirl"></div>
+      <div class="ms-k-ambient" aria-hidden="true">
+        <div class="ms-k-orb ms-k-orb-1"></div>
+        <div class="ms-k-orb ms-k-orb-2"></div>
+      </div>
 
-      <div class="ms-logo-svg-stage">
-        <img
-          src="/assets/clean/minishop_logo_2027.png?v=2027mn3"
-          alt="Mini Shop"
-          class="ms-splash-logo-img"
-          decoding="async"
-          fetchpriority="high"
-        />
+      <div class="ms-k-main">
+        <div class="ms-k-arena">
+          <span class="ms-k-spark"></span>
+          <span class="ms-k-ripple"></span>
 
-        <span class="ms-sparkle" style="top: 12px; left: 18px; --s-delay: 0.65s;"></span>
-        <span class="ms-sparkle" style="top: -6px; right: 24px; --s-delay: 0.78s;"></span>
-        <span class="ms-sparkle" style="bottom: 18px; left: 22px; --s-delay: 0.72s;"></span>
-        <span class="ms-sparkle" style="bottom: 22px; right: 16px; --s-delay: 0.86s;"></span>
+          <svg viewBox="0 0 220 220" class="ms-k-ribbons" aria-hidden="true">
+            <path d="M 18 176 Q 42 38, 178 44" class="ms-k-ribbon-1" />
+            <path d="M 202 48 Q 178 182, 42 176" class="ms-k-ribbon-2" />
+          </svg>
+
+          <span class="ms-k-glow"></span>
+
+          <div class="ms-k-logo">
+            <div class="ms-k-logo-inner">
+              <img
+                src="/assets/clean/minishop_logo_2027.png?v=2027mn3"
+                alt="Mini Shop"
+                class="ms-k-logo-img"
+                decoding="async"
+                fetchpriority="high"
+              />
+              <span class="ms-k-sheen"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ms-k-brand-copy">
+          <svg viewBox="0 0 264 52" class="ms-k-wordmark-svg" aria-hidden="true">
+            <text
+              x="114"
+              y="39"
+              text-anchor="end"
+              font-family="'Fredoka', 'Noto Sans Lao', sans-serif"
+              font-size="40"
+              font-weight="700"
+              letter-spacing="-0.5"
+              class="ms-k-word-accent"
+            >Mini</text>
+            <text
+              x="124"
+              y="39"
+              text-anchor="start"
+              font-family="'Fredoka', 'Noto Sans Lao', sans-serif"
+              font-size="40"
+              font-weight="700"
+              letter-spacing="-0.5"
+              class="ms-k-word-main"
+            >Shop</text>
+            <g class="ms-k-word-fill">
+              <text
+                x="114"
+                y="39"
+                text-anchor="end"
+                font-family="'Fredoka', 'Noto Sans Lao', sans-serif"
+                font-size="40"
+                font-weight="700"
+                letter-spacing="-0.5"
+                fill="#0EA5E9"
+              >Mini</text>
+              <text
+                x="124"
+                y="39"
+                text-anchor="start"
+                font-family="'Fredoka', 'Noto Sans Lao', sans-serif"
+                font-size="40"
+                font-weight="700"
+                letter-spacing="-0.5"
+                fill="#0F172A"
+              >Shop</text>
+            </g>
+            <circle cx="228" cy="36" r="4.5" class="ms-k-dot" />
+          </svg>
+          <p class="ms-k-text-1">ຮ້ານຄ້າອອນລາຍສິນຄ້າໄລຟ໌ສະໄຕລ໌</p>
+          <div class="ms-k-progress-track">
+            <div class="ms-k-progress"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -509,22 +919,38 @@
           setTimeout(finishSplash, 420);
         }
 
-        // Swap launch splash logo to Merchant/Shop logo when opening Shop Portal
+        // Keep original swirl splash for Merchant/Shop Portal
         if (window.__MINISHOP_PORTAL__ === 'shop') {
-          var shopSplashImg = splash.querySelector('.ms-splash-logo-img');
-          if (shopSplashImg) {
-            shopSplashImg.setAttribute('src', '/assets/clean/logo_shop_portal.png?v=2027shop2');
-            shopSplashImg.setAttribute('alt', 'Mini Shop Merchant');
-          }
+          splash.innerHTML =
+            '<div class="ms-magic-swirl"></div>' +
+            '<div class="ms-logo-svg-stage">' +
+              '<img src="/assets/clean/logo_shop_portal.png?v=2027shop2" alt="Mini Shop Merchant" class="ms-splash-logo-img" decoding="async" fetchpriority="high" />' +
+              '<span class="ms-sparkle" style="top: 12px; left: 18px; --s-delay: 0.65s;"></span>' +
+              '<span class="ms-sparkle" style="top: -6px; right: 24px; --s-delay: 0.78s;"></span>' +
+              '<span class="ms-sparkle" style="bottom: 18px; left: 22px; --s-delay: 0.72s;"></span>' +
+              '<span class="ms-sparkle" style="bottom: 22px; right: 16px; --s-delay: 0.86s;"></span>' +
+            '</div>';
+          setTimeout(startFadeOut, 1750);
+          setTimeout(finishSplash, 2500);
+          setTimeout(finishSplash, 3200);
+          return;
         }
 
-        // Swap launch splash logo to Mini Rider logo when opening Rider Portal
+        // Keep original swirl splash for Mini Rider Portal
         if (window.__MINISHOP_PORTAL__ === 'rider') {
-          var riderSplashImg = splash.querySelector('.ms-splash-logo-img');
-          if (riderSplashImg) {
-            riderSplashImg.setAttribute('src', '/assets/clean/logo_rider_portal.png?v=2027rider2');
-            riderSplashImg.setAttribute('alt', 'Mini Shop Rider');
-          }
+          splash.innerHTML =
+            '<div class="ms-magic-swirl"></div>' +
+            '<div class="ms-logo-svg-stage">' +
+              '<img src="/assets/clean/logo_rider_portal.png?v=2027rider2" alt="Mini Shop Rider" class="ms-splash-logo-img" decoding="async" fetchpriority="high" />' +
+              '<span class="ms-sparkle" style="top: 12px; left: 18px; --s-delay: 0.65s;"></span>' +
+              '<span class="ms-sparkle" style="top: -6px; right: 24px; --s-delay: 0.78s;"></span>' +
+              '<span class="ms-sparkle" style="bottom: 18px; left: 22px; --s-delay: 0.72s;"></span>' +
+              '<span class="ms-sparkle" style="bottom: 22px; right: 16px; --s-delay: 0.86s;"></span>' +
+            '</div>';
+          setTimeout(startFadeOut, 1750);
+          setTimeout(finishSplash, 2500);
+          setTimeout(finishSplash, 3200);
+          return;
         }
 
         // Dedicated 3-second New Orbital-Gear Admin Logo Splash Animation (Admin Portal ONLY)
@@ -589,10 +1015,10 @@
           return;
         }
 
-        // Customer / Shop / Rider default splash timing (unchanged)
-        setTimeout(startFadeOut, 1750);
-        setTimeout(finishSplash, 2500);
-        setTimeout(finishSplash, 3200);
+        // Customer 3.0s Kinetic Stroke & Logo Reveal: complete full 3s animation then smoothly enter app
+        setTimeout(startFadeOut, 3000);
+        setTimeout(finishSplash, 3440);
+        setTimeout(finishSplash, 3950);
       })();
       // Pause infinite decorative animations when tab/app is hidden to save GPU and resume smoothly at 60fps
       document.addEventListener('visibilitychange', function () {
