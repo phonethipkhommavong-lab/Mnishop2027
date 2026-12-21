@@ -1221,6 +1221,7 @@ export default function App() {
   const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
   const [flyingCartItems, setFlyingCartItems] = useState<FlyingCartItem[]>([]);
   const [cartPulseKey, setCartPulseKey] = useState(0);
+  const [lastCartAddedQty, setLastCartAddedQty] = useState(1);
 
   // Notifications Center State & iPhone Sound Mode (Synced from Cloud Firestore)
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -6730,9 +6731,16 @@ export default function App() {
     });
 
     if (!skipFlyAnimation && typeof window !== 'undefined') {
-      const cartBtnRect = document
+      const pdpCartRect = document
+        .getElementById('pdp-cart-button')
+        ?.getBoundingClientRect();
+      const navCartRect = document
         .getElementById('navbar-cart-button')
         ?.getBoundingClientRect();
+      const cartBtnRect =
+        pdpCartRect && pdpCartRect.width > 0 && pdpCartRect.height > 0
+          ? pdpCartRect
+          : navCartRect;
       const startX = sourceRect
         ? sourceRect.left + sourceRect.width / 2
         : window.innerWidth / 2;
@@ -6756,16 +6764,18 @@ export default function App() {
           startY,
           endX,
           endY,
+          quantity,
         },
       ]);
 
       window.setTimeout(() => {
+        setLastCartAddedQty(quantity);
         setCartPulseKey((k) => k + 1);
-      }, 960);
+      }, 700);
 
       window.setTimeout(() => {
         setFlyingCartItems((prev) => prev.filter((item) => item.id !== flyId));
-      }, 1120);
+      }, 780);
     }
 
     showToast(`ເພີ່ມ "${product.name}" ໃສ່ກະຕ່າແລ້ວ`);
@@ -11116,6 +11126,7 @@ export default function App() {
         activeOrderCount={activeOrderCount}
         unreadNotificationCount={notificationBadgeCount}
         cartPulseKey={cartPulseKey}
+        lastCartAddedQty={lastCartAddedQty}
         language={language}
         activeView={activeView}
         onNavigateView={(view) => {
@@ -11601,6 +11612,16 @@ export default function App() {
           onAdminDeleteReview={handleAdminDeleteReview}
           language={language}
           cartQuantityByProductId={cartQuantityByProductId}
+          cartCount={cartCount}
+          activeOrderCount={activeOrderCount}
+          cartPulseKey={cartPulseKey}
+          lastCartAddedQty={lastCartAddedQty}
+          onOpenCart={() => {
+            setCartFocusItemKey(null);
+            setCartHubTab('cart');
+            setCartInitialStep('cart');
+            setIsCartOpen(true);
+          }}
           currentCustomerName={currentCustomer.fullName}
           onClose={() => setSelectedProduct(null)}
           onGoHome={() => {
@@ -11662,7 +11683,10 @@ export default function App() {
           products={products}
           language={language}
           onClose={() => setIsScanModalOpen(false)}
-          onSelectProduct={(p) => setSelectedProduct(p)}
+          onSelectProduct={(p) => {
+            setIsScanModalOpen(false);
+            setSelectedProduct(p);
+          }}
           onAddToCart={(p, v, size) => addToCart(p, v, 1, size)}
           onBuyNow={(p, v, size) => handleBuyNow(p, v, 1, size)}
         />

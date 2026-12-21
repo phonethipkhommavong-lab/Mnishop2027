@@ -45,7 +45,8 @@ import { ProductReviewVideoPlayer } from './ProductReviewVideoPlayer';
 import { SquareAutoplayVideo } from './SquareAutoplayVideo';
 import { StoreLogoAvatar } from './StoreLogoAvatar';
 import { RedDiscountBadge } from './RedDiscountBadge';
-import { PageNavBar } from './PageNavBar';
+import { AmbientGlassBackground } from './AmbientGlassBackground';
+import { BackReturnButton } from './BackReturnButton';
 import { ProductMediaBox } from './ProductMediaBox';
 import { ImageLightboxModal, LightboxImageItem } from './ImageLightboxModal';
 import { getProductStoreMeta } from '../data/storeReviews';
@@ -75,8 +76,13 @@ interface ProductDetailModalProps {
   language: AppLanguage;
   currentCustomerName?: string;
   cartQuantityByProductId?: Record<string, number>;
+  cartCount?: number;
+  activeOrderCount?: number;
+  cartPulseKey?: number;
+  lastCartAddedQty?: number;
+  onOpenCart?: () => void;
   onClose: () => void;
-  onGoHome: () => void;
+  onGoHome?: () => void;
   onSelectProduct: (product: Product) => void;
   onViewStoreProducts?: (store: StoreProfile) => void;
   onOpenStoreChat?: (store: StoreProfile, product: Product) => void;
@@ -116,6 +122,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   language,
   currentCustomerName,
   cartQuantityByProductId = {},
+  cartCount = 0,
+  activeOrderCount = 0,
+  cartPulseKey = 0,
+  lastCartAddedQty = 1,
+  onOpenCart,
   onClose,
   onGoHome,
   onSelectProduct,
@@ -179,7 +190,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       setNewReviewStars(0);
       setNewReviewComment('');
       if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
       }
     } else {
       setHistoryStack([]);
@@ -463,7 +474,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const handleGoHomeAll = () => {
     setHistoryStack([]);
     onClose();
-    onGoHome();
+    onGoHome?.();
   };
 
   const handleOpenSimilar = (nextProduct: Product) => {
@@ -507,36 +518,90 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/40 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto overscroll-contain"
-      role="dialog"
-      aria-modal="true"
+      data-fullscreen-dialog="true"
+      data-product-detail-page="true"
+      className="fixed inset-0 z-40 w-full h-[100dvh] flex flex-col bg-transparent overflow-hidden"
+      role="region"
       aria-labelledby="pdp-title"
-      onClick={onClose}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl xl:max-w-6xl bg-white border border-sky-100 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto"
-      >
-        {/* Top Navigation Bar with BOTH Back 1 Step & Go Home */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-sky-100 bg-gradient-to-r from-sky-50/70 via-white to-cyan-50/40 shrink-0">
-          <div className="text-xs text-slate-500 flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-sky-900 truncate">
-              {displayCategory}
-            </span>
-            <span aria-hidden="true">/</span>
-            <span className="font-mono-tabular text-sky-700 shrink-0">
-              {product.sku}
-            </span>
-          </div>
-          <PageNavBar
-            compact
-            language={language}
-            onBack={handleBackOneStep}
-            onGoHome={handleGoHomeAll}
-          />
-        </div>
+      <AmbientGlassBackground variant="customer" />
+      <div className="relative z-10 w-full h-full flex flex-col glass-surface-scope">
+        {/* Top #0284C7 Accent Bar */}
+        <div
+          aria-hidden="true"
+          className="w-full h-1 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#0369A1] shrink-0"
+        />
 
-        {/* Scrollable Content */}
+        {/* Sticky Full-Page Header: Back Button Only (Left) + Category/SKU + Cart Target (Right) */}
+        <header className="w-full shrink-0 bg-white/85 backdrop-blur-xl border-b border-sky-100/90 shadow-[0_6px_24px_-12px_rgba(7,37,79,0.18)]">
+          <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <BackReturnButton
+                compact
+                onClick={handleBackOneStep}
+                label={t.backBtn}
+              />
+              <div className="text-xs text-slate-500 flex items-center gap-1.5 min-w-0">
+                <span className="font-semibold text-sky-900 truncate">
+                  {displayCategory}
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">/</span>
+                <span className="hidden sm:inline font-mono-tabular text-sky-700 shrink-0">
+                  {product.sku}
+                </span>
+              </div>
+            </div>
+
+            {onOpenCart && (
+              <div className="relative shrink-0">
+                {cartPulseKey > 0 && (
+                  <>
+                    <span
+                      key={`pdp-cart-ripple-${cartPulseKey}`}
+                      aria-hidden="true"
+                      className="animate-cart-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-[#38BDF8]"
+                    />
+                    <span
+                      key={`pdp-cart-plus-${cartPulseKey}`}
+                      aria-hidden="true"
+                      className="animate-cart-plus-one pointer-events-none absolute -top-2 left-1/2 z-20 font-mono-tabular text-xs font-extrabold text-[#0284C7] whitespace-nowrap drop-shadow-xs"
+                    >
+                      +{lastCartAddedQty}
+                    </span>
+                  </>
+                )}
+                <button
+                  id="pdp-cart-button"
+                  key={cartPulseKey > 0 ? `pdp-cart-pop-${cartPulseKey}` : 'pdp-cart-idle'}
+                  type="button"
+                  onClick={onOpenCart}
+                  aria-label={`${t.myCartTitle} (${cartCount})`}
+                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer ${
+                    cartPulseKey > 0 ? 'animate-cart-pop ring-2 ring-sky-400' : ''
+                  }`}
+                >
+                  <img
+                    src="/assets/aistudio/images__1__a9da8bee.jpg"
+                    alt={t.myCartTitle}
+                    referrerPolicy="no-referrer"
+                    className="w-5 h-5 sm:w-6 sm:h-6 object-contain mix-blend-multiply"
+                  />
+                  {cartCount > 0 ? (
+                    <span className="badge-3d-red absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full text-[10px] font-extrabold font-mono-tabular flex items-center justify-center">
+                      {cartCount}
+                    </span>
+                  ) : activeOrderCount > 0 ? (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-600 text-white border border-white text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shadow-[0_4px_10px_rgba(234,88,12,0.55)]">
+                      {activeOrderCount}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Scrollable Full-Page Content */}
         <div
           ref={scrollContainerRef}
           onScroll={(e) => {
@@ -547,7 +612,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           }}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12">
+          <div className="w-full max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 pb-10 space-y-4 sm:space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 bg-white sm:rounded-3xl sm:border sm:border-sky-100 sm:shadow-sm overflow-hidden">
             {/* Left Media Preview + Side-by-Side AI Product Review Video */}
             <div className="lg:col-span-6 bg-gradient-to-b from-[#EFF8FE] to-[#F7FBFF] p-4 sm:p-6 flex flex-col gap-3.5 border-b lg:border-b-0 lg:border-r border-sky-100">
               <div
@@ -1412,7 +1478,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
 
           {/* Customer Reviews & Feedback Comments Section */}
-          <div className="border-t border-sky-100 bg-[#FAFDFF] p-5 sm:p-7 space-y-5">
+          <div className="bg-[#FAFDFF] sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
@@ -1646,7 +1712,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
 
           {/* Category 2.5: Infinite Scroll Similar Products below Reviews & Price */}
-          <div className="border-t border-sky-100 bg-white p-5 sm:p-7 space-y-4">
+          <div className="bg-white sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
@@ -1662,11 +1728,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               </div>
 
-              <PageNavBar
+              <BackReturnButton
                 compact
-                language={language}
-                onBack={handleBackOneStep}
-                onGoHome={handleGoHomeAll}
+                onClick={handleBackOneStep}
+                label={t.backBtn}
               />
             </div>
 
@@ -1725,13 +1790,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <span className="text-xs font-semibold text-sky-600">
                 ກຳລັງໂຫຼດສິນຄ້າຄ້າຍຄືກັນເພີ່ມເຕີມ...
               </span>
-              <PageNavBar
+              <BackReturnButton
                 compact
-                language={language}
-                onBack={handleBackOneStep}
-                onGoHome={handleGoHomeAll}
+                onClick={handleBackOneStep}
+                label={t.backBtn}
               />
             </div>
+          </div>
           </div>
         </div>
       </div>

@@ -18,6 +18,7 @@ interface NavbarProps {
   activeOrderCount?: number;
   unreadNotificationCount?: number;
   cartPulseKey?: number;
+  lastCartAddedQty?: number;
   language: AppLanguage;
   activeView?: string;
   onNavigateView?: (view: NavbarDesktopView) => void;
@@ -35,6 +36,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeOrderCount = 0,
   unreadNotificationCount = 0,
   cartPulseKey = 0,
+  lastCartAddedQty = 1,
   language,
   activeView,
   onNavigateView,
@@ -97,38 +99,56 @@ export const Navbar: React.FC<NavbarProps> = ({
             label={t.backBtn}
           />
 
-          <button
-            id="navbar-cart-button"
-            key={cartPulseKey > 0 ? `cart-pop-${cartPulseKey}` : 'cart-idle'}
-            type="button"
-            onClick={onOpenCart}
-            aria-label={`${t.myCartTitle} (${cartCount})`}
-            className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer ${
-              cartPulseKey > 0 ? 'animate-cart-pop ring-2 ring-sky-400' : ''
-            }`}
-          >
-            <img
-              src="/assets/aistudio/images__1__a9da8bee.jpg"
-              alt={t.myCartTitle}
-              referrerPolicy="no-referrer"
-              className="w-5 h-5 sm:w-6 sm:h-6 object-contain mix-blend-multiply"
-            />
-            {cartCount > 0 ? (
-              <span className="badge-3d-red absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full text-[10px] font-extrabold font-mono-tabular flex items-center justify-center">
-                {cartCount}
-              </span>
-            ) : activeOrderCount > 0 ? (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-600 text-white border border-white text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shadow-[0_4px_10px_rgba(234,88,12,0.55)]">
-                {activeOrderCount}
-              </span>
-            ) : null}
-            {cartCount > 0 && activeOrderCount > 0 && (
-              <span
-                className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-gradient-to-b from-amber-400 to-orange-600 border-2 border-white shadow-xs"
-                aria-hidden="true"
-              />
+          <div className="relative shrink-0">
+            {cartPulseKey > 0 && (
+              <>
+                <span
+                  key={`nav-cart-ripple-${cartPulseKey}`}
+                  aria-hidden="true"
+                  className="animate-cart-ripple pointer-events-none absolute inset-0 rounded-full border-2 border-[#38BDF8]"
+                />
+                <span
+                  key={`nav-cart-plus-${cartPulseKey}`}
+                  aria-hidden="true"
+                  className="animate-cart-plus-one pointer-events-none absolute -top-2 left-1/2 z-20 font-mono-tabular text-xs font-extrabold text-[#0284C7] whitespace-nowrap drop-shadow-xs"
+                >
+                  +{lastCartAddedQty}
+                </span>
+              </>
             )}
-          </button>
+            <button
+              id="navbar-cart-button"
+              key={cartPulseKey > 0 ? `cart-pop-${cartPulseKey}` : 'cart-idle'}
+              type="button"
+              onClick={onOpenCart}
+              aria-label={`${t.myCartTitle} (${cartCount})`}
+              className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] hover:from-white hover:to-[#C0E2FF] border border-white ring-1 ring-sky-200/80 shadow-[0_6px_16px_-4px_rgba(2,132,199,0.34),inset_0_1.5px_2px_rgba(255,255,255,1)] flex items-center justify-center text-[#0284C7] transition-all active:scale-[0.96] shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 cursor-pointer ${
+                cartPulseKey > 0 ? 'animate-cart-pop ring-2 ring-sky-400' : ''
+              }`}
+            >
+              <img
+                src="/assets/aistudio/images__1__a9da8bee.jpg"
+                alt={t.myCartTitle}
+                referrerPolicy="no-referrer"
+                className="w-5 h-5 sm:w-6 sm:h-6 object-contain mix-blend-multiply"
+              />
+              {cartCount > 0 ? (
+                <span className="badge-3d-red absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full text-[10px] font-extrabold font-mono-tabular flex items-center justify-center">
+                  {cartCount}
+                </span>
+              ) : activeOrderCount > 0 ? (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-gradient-to-b from-amber-400 to-orange-600 text-white border border-white text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shadow-[0_4px_10px_rgba(234,88,12,0.55)]">
+                  {activeOrderCount}
+                </span>
+              ) : null}
+              {cartCount > 0 && activeOrderCount > 0 && (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-gradient-to-b from-amber-400 to-orange-600 border-2 border-white shadow-xs"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </div>
 
           {onRefresh && (
             <button
