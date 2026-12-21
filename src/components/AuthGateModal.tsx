@@ -593,10 +593,10 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
         />
       </div>
 
-      {/* Unified Responsive Auth Card: max-w-md (Mobile) -> max-w-lg (Tablet & Desktop) */}
-      <div className="relative z-10 w-full max-w-md sm:max-w-lg bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
+      {/* Unified Responsive Auth Card: Mobile (max-w-md) -> iPad (540px) -> Desktop (560px) */}
+      <div className="relative z-10 w-full max-w-md sm:max-w-lg md:max-w-[540px] lg:max-w-[560px] bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto ms-gate-fade-up ms-auth-card">
         {/* Card Header */}
-        <div className="px-4 sm:px-6 py-4 bg-[#F0F7FF]/80 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0 ms-auth-header">
+        <div className="px-4 sm:px-6 lg:px-7 py-4 sm:py-[18px] bg-[#F0F7FF]/80 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0 ms-auth-header">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={STORE_LOGO_URL}
@@ -631,7 +631,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-5 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
+        <div className="p-4 sm:p-6 lg:p-7 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
           {blockedNotice && (
             <div
               role="alert"
@@ -840,25 +840,28 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                   setForgotError(null);
                   setMode('login');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0369A1] hover:text-[#1D4ED8] transition-colors cursor-pointer ms-auth-link"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-[#0369A1] hover:text-[#1D4ED8] transition-colors cursor-pointer ms-auth-link"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>ກັບຄືນໜ້າເຂົ້າສູ່ລະບົບ</span>
               </button>
 
-              <div className="p-3.5 rounded-xl bg-[#F0F7FF] border border-[#E2E8F0] text-xs text-[#0C4A6E] leading-relaxed flex items-start gap-2.5 ms-auth-surface-box">
-                <KeyRound className="w-4 h-4 text-[#0369A1] shrink-0 mt-0.5 ms-auth-link" />
-                <span>
-                  ປ້ອນເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ ແລ້ວກົດ <strong>ສົ່ງລະຫັດ OTP</strong>{' '}
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-[#F0F7FF] border border-[#E2E8F0] flex items-start gap-2.5 ms-auth-surface-box">
+                <KeyRound className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-[#0369A1] shrink-0 mt-0.5 ms-auth-link" />
+                <p className="text-xs sm:text-[13px] text-[#475569] leading-relaxed ms-auth-muted">
+                  ປ້ອນເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ ແລ້ວກົດ{' '}
+                  <strong className="text-[#0F172A] font-semibold ms-auth-title">
+                    ສົ່ງລະຫັດ OTP
+                  </strong>{' '}
                   ເພື່ອຢືນຢັນຕົວຕົນ ແລະ ຕັ້ງລະຫັດຜ່ານໃໝ່ທັນທີ
-                </span>
+                </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
                   ເບີໂທລະສັບທີ່ລົງທະບຽນໄວ້ *
                 </label>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Smartphone className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ms-auth-input-icon" />
                     <input
@@ -884,7 +887,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                     type="button"
                     disabled={forgotOtpSending || forgotOtpCountdown > 0}
                     onClick={() => void handleSendForgotOtp()}
-                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs font-bold text-white bg-[#632ECD] hover:bg-[#5223B0] disabled:bg-[#CBD5E1] disabled:text-[#475569] rounded-xl shrink-0 transition-colors cursor-pointer shadow-xs ms-auth-otp-btn"
+                    className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-[13px] font-bold text-white bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] disabled:from-[#CBD5E1] disabled:to-[#CBD5E1] disabled:text-[#475569] disabled:shadow-none disabled:hover:translate-y-0 rounded-xl shrink-0 shadow-[0_6px_16px_-6px_rgba(37,99,235,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-transform duration-150 ease-out cursor-pointer disabled:cursor-not-allowed ms-auth-forgot-otp-btn"
                   >
                     {forgotOtpSending
                       ? 'ກຳລັງສົ່ງ...'
@@ -945,7 +948,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
                 </div>
               </div>
 
-              {/* Password pair: stacked on Mobile, side-by-side 2-col on Tablet & Desktop */}
+              {/* Password pair: stacked on Mobile, side-by-side 2-col on iPad & Desktop */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#0F172A] mb-1.5 ms-auth-label">
@@ -1018,12 +1021,8 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
 
               <button
                 type="submit"
-                disabled={isSubmitting || !forgotOtpChallengeToken}
-                className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 text-sm font-bold rounded-xl transition-all ${
-                  isSubmitting || !forgotOtpChallengeToken
-                    ? 'bg-[#D1FAE5] text-[#065F46]/75 border border-[#10B981]/30 cursor-not-allowed ms-auth-reset-btn-disabled'
-                    : 'bg-[#10B981] hover:bg-[#059669] text-white shadow-[0_8px_20px_-6px_rgba(16,185,129,0.48)] active:scale-[0.99] cursor-pointer'
-                }`}
+                disabled={isSubmitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] rounded-xl shadow-[0_8px_22px_-6px_rgba(37,99,235,0.48)] hover:-translate-y-0.5 active:translate-y-0 transition-transform duration-150 ease-out disabled:opacity-60 disabled:hover:translate-y-0 disabled:cursor-not-allowed cursor-pointer ms-gate-sheen ms-auth-primary-btn"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
