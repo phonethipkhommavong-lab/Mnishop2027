@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SITE_ORIGIN = 'https://www.minishoplaos.net';
-const OG_IMAGE_URL = `${SITE_ORIGIN}/og-image.jpg?v=2`;
+const OG_IMAGE_URL = `${SITE_ORIGIN}/og-banner-v2.jpg`;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 let cachedHtml = '';
@@ -17,17 +17,17 @@ const SITE_META_BY_LANG = {
   th: {
     description: 'ซื้อไว ชำระเงินไว จัดส่งไว ต้อง MiniShop เท่านั้น',
     locale: 'th_TH',
-    url: `${SITE_ORIGIN}/?lang=th`,
+    url: `${SITE_ORIGIN}/th`,
   },
   en: {
     description: 'Buy fast, pay fast, deliver fast — only at MiniShop.',
     locale: 'en_US',
-    url: `${SITE_ORIGIN}/?lang=en`,
+    url: `${SITE_ORIGIN}/en`,
   },
   zh: {
     description: '快速购买、快速支付、极速配送，尽在 MiniShop。',
     locale: 'zh_CN',
-    url: `${SITE_ORIGIN}/?lang=zh`,
+    url: `${SITE_ORIGIN}/zh`,
   },
 };
 
@@ -198,9 +198,9 @@ function buildFallbackHtml(lang, meta) {
     <meta name="description" content="${safeDesc}" />
     <link rel="canonical" href="${meta.url}" />
     <link rel="alternate" hreflang="lo" href="${SITE_ORIGIN}/" />
-    <link rel="alternate" hreflang="th" href="${SITE_ORIGIN}/?lang=th" />
-    <link rel="alternate" hreflang="en" href="${SITE_ORIGIN}/?lang=en" />
-    <link rel="alternate" hreflang="zh" href="${SITE_ORIGIN}/?lang=zh" />
+    <link rel="alternate" hreflang="th" href="${SITE_ORIGIN}/th" />
+    <link rel="alternate" hreflang="en" href="${SITE_ORIGIN}/en" />
+    <link rel="alternate" hreflang="zh" href="${SITE_ORIGIN}/zh" />
     <link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />

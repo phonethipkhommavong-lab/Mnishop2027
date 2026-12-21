@@ -65,20 +65,22 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
+    },
+    {
+      "source": "/og-banner-v2.jpg",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
     }
   ],
   "rewrites": [
-    {
-      "source": "/",
-      "has": [
-        { "type": "query", "key": "lang", "value": "(?<lang>lo|th|en|zh)" },
-        { "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|FacebookBot|facebookcatalog|meta-externalagent|Meta-ExternalAgent|Instagram|Messenger|TikTok|tiktok|Bytespider|ByteDance|Linespider|Line|LINE|WhatsApp|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|Googlebot|bingbot|Applebot|Viber|Zalo|KakaoTalk|Pinterest).*" }
-      ],
-      "destination": "/api/og-page?lang=:lang"
-    },
+    { "source": "/lo", "destination": "/api/og-page?lang=lo" },
+    { "source": "/th", "destination": "/api/og-page?lang=th" },
+    { "source": "/en", "destination": "/api/og-page?lang=en" },
+    { "source": "/zh", "destination": "/api/og-page?lang=zh" },
     { "source": "/api/og-page", "destination": "/api/og-page" },
     { "source": "/api/gemini", "destination": "/api/gemini" },
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/|assets/|src/assets/|icons/|favicon\\.ico|favicon-48x48\\.png|favicon-192x192\\.png|apple-touch-icon\\.png|og-image\\.jpg|manifest\\.json|manifest-admin\\.json|manifest-shop\\.json|manifest-rider\\.json|service-worker\\.js).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|src/assets/|icons/|favicon\\.ico|favicon-48x48\\.png|favicon-192x192\\.png|apple-touch-icon\\.png|og-image\\.jpg|og-banner-v2\\.jpg|manifest\\.json|manifest-admin\\.json|manifest-shop\\.json|manifest-rider\\.json|service-worker\\.js).*)", "destination": "/index.html" }
   ]
 }

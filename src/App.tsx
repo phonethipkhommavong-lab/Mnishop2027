@@ -784,10 +784,15 @@ export default function App() {
       const isCustomerPortalBoot =
         !isAdminPortalLocation() && !isShopPortalLocation() && !isRiderPortalLocation();
       if (isCustomerPortalBoot) {
-        const urlLang = new URLSearchParams(window.location.search)
-          .get('lang')
-          ?.trim()
-          .toLowerCase();
+        const cleanPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+        const pathLang =
+          cleanPath === '/lo' || cleanPath === '/th' || cleanPath === '/en' || cleanPath === '/zh'
+            ? cleanPath.slice(1)
+            : '';
+        const urlLang =
+          pathLang ||
+          new URLSearchParams(window.location.search).get('lang')?.trim().toLowerCase() ||
+          '';
         if (urlLang === 'lo' || urlLang === 'th' || urlLang === 'en' || urlLang === 'zh') {
           localStorage.setItem(STORAGE_KEYS.FORCE_LAO_MIGRATED, 'done');
           localStorage.setItem(STORAGE_KEYS.LANGUAGE, JSON.stringify(urlLang));
@@ -833,7 +838,7 @@ export default function App() {
       const canonicalUrl =
         language === 'lo'
           ? 'https://www.minishoplaos.net/'
-          : `https://www.minishoplaos.net/?lang=${language}`;
+          : `https://www.minishoplaos.net/${language}`;
 
       const setMetaContent = (selector: string, content: string) => {
         const el = document.querySelector(selector);
@@ -848,19 +853,24 @@ export default function App() {
       const canonicalEl = document.querySelector('link[rel="canonical"]');
       if (canonicalEl) canonicalEl.setAttribute('href', canonicalUrl);
 
-      // Sync ?lang= query param so copying/sharing the link preserves the active language
+      // Sync clean language path (/ for lo, /th /en /zh for others) on root/language routes
       const currentUrl = new URL(window.location.href);
-      const currentLangParam = currentUrl.searchParams.get('lang');
-      if (language === 'lo') {
-        if (currentLangParam !== null) {
+      const cleanPath = currentUrl.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+      const isLangRoute =
+        cleanPath === '/' ||
+        cleanPath === '/lo' ||
+        cleanPath === '/th' ||
+        cleanPath === '/en' ||
+        cleanPath === '/zh';
+      if (isLangRoute) {
+        const targetPath = language === 'lo' ? '/' : `/${language}`;
+        const hadLangQuery = currentUrl.searchParams.has('lang');
+        if (currentUrl.pathname !== targetPath || hadLangQuery) {
+          currentUrl.pathname = targetPath;
           currentUrl.searchParams.delete('lang');
           const next = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
           window.history.replaceState(null, '', next);
         }
-      } else if (currentLangParam !== language) {
-        currentUrl.searchParams.set('lang', language);
-        const next = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
-        window.history.replaceState(null, '', next);
       }
     } catch {
       // ignore DOM/history errors
