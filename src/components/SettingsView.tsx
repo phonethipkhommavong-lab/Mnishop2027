@@ -62,6 +62,8 @@ const SETTINGS_I18N: Record<
     switchAccountDesc: string;
     logout: string;
     logoutDesc: string;
+    accountPrefsTitle: string;
+    accountPrefsHint: string;
   }
 > = {
   lo: {
@@ -79,6 +81,8 @@ const SETTINGS_I18N: Record<
     switchAccountDesc: 'ເຂົ້າໃຊ້ບັນຊີອື່ນ ຫຼື ສະໝັກໃໝ່',
     logout: 'ອອກຈາກລະບົບ',
     logoutDesc: 'ອອກຈາກບັນຊີໃນເຄື່ອງນີ້',
+    accountPrefsTitle: 'ບັນຊີ ແລະ ການຕັ້ງຄ່າທົ່ວໄປ',
+    accountPrefsHint: 'ຈັດການພາສາ, ສະກຸນເງິນ ແລະ ຄວາມປອດໄພບັນຊີ',
   },
   th: {
     title: 'การตั้งค่า',
@@ -95,6 +99,8 @@ const SETTINGS_I18N: Record<
     switchAccountDesc: 'เข้าใช้งานบัญชีอื่นหรือสมัครใหม่',
     logout: 'ออกจากระบบ',
     logoutDesc: 'ออกจากบัญชีบนอุปกรณ์นี้',
+    accountPrefsTitle: 'บัญชีและการตั้งค่าทั่วไป',
+    accountPrefsHint: 'จัดการภาษา สกุลเงิน และความปลอดภัยบัญชี',
   },
   en: {
     title: 'Settings',
@@ -111,6 +117,8 @@ const SETTINGS_I18N: Record<
     switchAccountDesc: 'Sign in with another account or register',
     logout: 'Sign Out',
     logoutDesc: 'Sign out of your account on this device',
+    accountPrefsTitle: 'Account & Preferences',
+    accountPrefsHint: 'Manage language, currency, and account access',
   },
   zh: {
     title: '设置',
@@ -127,6 +135,8 @@ const SETTINGS_I18N: Record<
     switchAccountDesc: '登录其他账户或注册新账户',
     logout: '退出登录',
     logoutDesc: '退出当前设备上的登录状态',
+    accountPrefsTitle: '账户与常规设置',
+    accountPrefsHint: '管理语言、货币与账户安全',
   },
 };
 
@@ -483,8 +493,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-20 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 md:py-6 pb-24 md:pb-8 space-y-4 sm:space-y-5">
+      <div
+        data-settings-header="true"
+        className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#EBF5FF]/95 via-[#F5FAFF]/95 to-[#E0F2FE]/90 border border-sky-200/80 px-4 py-3.5 sm:px-6 sm:py-4 shadow-[0_10px_28px_-14px_rgba(2,132,199,0.22)] flex flex-wrap items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white flex items-center justify-center shadow-md shrink-0">
             <Settings className="w-5 h-5" />
@@ -499,286 +512,323 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <PageNavBar language={language} onBack={onBack} onGoHome={onGoHome} />
       </div>
 
-      {/* 1. Unified Interactive Sliding Light / Dark Mode Toggle Switch */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-extrabold text-[#0A2540] flex items-center gap-2">
-              {themeMode === 'dark' ? (
-                <Moon className="w-4 h-4 text-cyan-400" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-500" />
-              )}
-              <span>{s.screenMode}</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">{s.screenModeHint}</p>
-          </div>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-extrabold ${
-              themeMode === 'dark'
-                ? 'bg-cyan-950/80 border-cyan-700/70 text-cyan-300'
-                : 'bg-amber-50 border-amber-200 text-amber-800'
-            }`}
+      {/* Responsive 2-Column Layout for iPad & Desktop (Mobile stays cleanly stacked) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+        {/* Left Column: Display Mode + Push Notifications */}
+        <div className="md:col-span-6 flex flex-col gap-4 lg:gap-5">
+          {/* 1. Unified Interactive Sliding Light / Dark Mode Toggle Switch */}
+          <div
+            data-settings-card="true"
+            className="rounded-3xl bg-gradient-to-br from-white/95 via-[#F2F9FF]/95 to-[#E6F3FF]/90 border border-sky-200/80 shadow-[0_12px_30px_-14px_rgba(2,132,199,0.2)] p-5 sm:p-6 space-y-4"
           >
-            <span
-              className={`w-2 h-2 rounded-full animate-pulse ${
-                themeMode === 'dark' ? 'bg-cyan-400' : 'bg-amber-500'
-              }`}
-            />
-            <span>
-              {s.usingLabel}: {themeMode === 'dark' ? s.darkMode : s.lightMode}
-            </span>
-          </span>
-        </div>
-
-        {/* Centered Single Sliding Toggle Switch */}
-        <div className="flex flex-col items-center justify-center py-2">
-          <InteractiveThemeToggleSwitch
-            themeMode={themeMode}
-            lightLabel={s.lightMode}
-            darkLabel={s.darkMode}
-            onChangeMode={handleThemeChange}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-center">
-          {savedNotice ? (
-            <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1.5">
-              <Check className="w-4 h-4" />
-              <span>
-                {s.switchedTo(themeMode === 'dark' ? s.darkMode : s.lightMode)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-extrabold text-[#0A2540] flex items-center gap-2">
+                  {themeMode === 'dark' ? (
+                    <Moon className="w-4 h-4 text-cyan-400" />
+                  ) : (
+                    <Sun className="w-4 h-4 text-amber-500" />
+                  )}
+                  <span>{s.screenMode}</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">{s.screenModeHint}</p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-extrabold ${
+                  themeMode === 'dark'
+                    ? 'bg-cyan-950/80 border-cyan-700/70 text-cyan-300'
+                    : 'bg-amber-50 border-amber-200 text-amber-800'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full animate-pulse ${
+                    themeMode === 'dark' ? 'bg-cyan-400' : 'bg-amber-500'
+                  }`}
+                />
+                <span>
+                  {s.usingLabel}: {themeMode === 'dark' ? s.darkMode : s.lightMode}
+                </span>
               </span>
-            </span>
-          ) : (
-            <span className="text-[11px] text-slate-500">
-              {s.photoColorsNotice}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* 1B. Direct Phone Push Notifications (No Email Required) */}
-      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                pushEnabled
-                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-600'
-                  : 'bg-sky-50 border border-sky-200 text-sky-600'
-              }`}
-            >
-              {pushEnabled ? (
-                <BellRing className="w-5 h-5" />
-              ) : (
-                <Bell className="w-5 h-5" />
-              )}
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0A2540]">
-                {language === 'th'
-                  ? 'การแจ้งเตือนบนมือถือโดยตรง (Push Notification)'
-                  : language === 'en'
-                  ? 'Direct Phone Push Notifications'
-                  : 'ການແຈ້ງເຕືອນເທິງມືຖືໂດຍກົງ (Push Notification)'}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                {language === 'th'
-                  ? 'เด้งแจ้งเตือนสถานะออเดอร์ เงินคืน และข้อความแชตขึ้นหน้าจอมือถือทันที แม้ปิดเว็บไปแล้ว โดยไม่ต้องผ่านอีเมล'
-                  : language === 'en'
-                  ? 'Receive order status, refunds, and chat alerts directly on your phone screen without email.'
-                  : 'ເດັ້ງແຈ້ງເຕືອນສະຖານະອໍເດີ້, ເງິນຄືນ ແລະ ຂໍ້ຄວາມແຊັດຂຶ້ນໜ້າຈໍມືຖືທັນທີ ເຖິງປິດເວັບໄປແລ້ວ ໂດຍບໍ່ຕ້ອງຜ່ານອີເມວ'}
-              </p>
+
+            {/* Centered Single Sliding Toggle Switch */}
+            <div className="flex flex-col items-center justify-center py-1.5">
+              <InteractiveThemeToggleSwitch
+                themeMode={themeMode}
+                lightLabel={s.lightMode}
+                darkLabel={s.darkMode}
+                onChangeMode={handleThemeChange}
+              />
             </div>
-          </div>
 
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${
-              pushEnabled
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'bg-slate-100 border-slate-200 text-slate-600'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                pushEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-              }`}
-            />
-            <span>
-              {pushEnabled
-                ? language === 'th'
-                  ? 'เปิดใช้งานอยู่'
-                  : language === 'en'
-                  ? 'Active'
-                  : 'ເປີດໃຊ້ງານຢູ່'
-                : language === 'th'
-                ? 'ปิดอยู่'
-                : language === 'en'
-                ? 'Off'
-                : 'ປິດຢູ່'}
-            </span>
-          </span>
-        </div>
-
-        {iosNeedsInstall ? (
-          <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-900 space-y-1">
-            <p className="font-bold">
-              {language === 'th'
-                ? 'วิธีเปิดแจ้งเตือนสำหรับ iPhone / iPad:'
-                : 'ວິທີເປີດແຈ້ງເຕືອນສຳລັບ iPhone / iPad:'}
-            </p>
-            <p className="flex flex-wrap items-center gap-1 text-slate-700">
-              <span>
-                {language === 'th' ? '1. แตะปุ่ม แชร์' : '1. ແຕະປຸ່ມ ແຊຣ໌'}
-              </span>
-              <Share className="w-3.5 h-3.5 text-sky-600 inline" />
-              <span>
-                {language === 'th'
-                  ? 'ด้านล่างจอ Safari → 2. เลือก "เพิ่มไปยังหน้าจอโฮม" → 3. เปิดแอป Mini Shop จากหน้าจอโฮมแล้วกดเปิดแจ้งเตือนที่นี่'
-                  : 'ດ້ານລຸ່ມຈໍ Safari → 2. ເລືອກ "ເພີ່ມໃສ່ໜ້າຈໍຫຼັກ (Add to Home Screen)" → 3. ເປີດແອັບ Mini Shop ຈາກໜ້າຈໍຫຼັກ ແລ້ວກົດເປີດແຈ້ງເຕືອນຢູ່ບ່ອນນີ້'}
-              </span>
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              disabled={pushBusy || !pushSupported}
-              onClick={handleTogglePhonePush}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
-                pushEnabled
-                  ? 'bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200'
-                  : 'btn-3d-blue text-white'
-              }`}
-            >
-              {pushEnabled ? (
-                <>
-                  <BellOff className="w-3.5 h-3.5" />
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-center">
+              {savedNotice ? (
+                <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1.5">
+                  <Check className="w-4 h-4" />
                   <span>
+                    {s.switchedTo(themeMode === 'dark' ? s.darkMode : s.lightMode)}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-500">
+                  {s.photoColorsNotice}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* 1B. Direct Phone Push Notifications (No Email Required) */}
+          <div
+            data-settings-card="true"
+            className="rounded-3xl bg-gradient-to-br from-white/95 via-[#F2F9FF]/95 to-[#E6F3FF]/90 border border-sky-200/80 shadow-[0_12px_30px_-14px_rgba(2,132,199,0.2)] p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    pushEnabled
+                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-600'
+                      : 'bg-sky-50 border border-sky-200 text-sky-600'
+                  }`}
+                >
+                  {pushEnabled ? (
+                    <BellRing className="w-5 h-5" />
+                  ) : (
+                    <Bell className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0A2540]">
                     {language === 'th'
-                      ? 'ปิดการแจ้งเตือน'
+                      ? 'การแจ้งเตือนบนมือถือโดยตรง (Push Notification)'
                       : language === 'en'
-                      ? 'Disable Notifications'
-                      : 'ປິດການແຈ້ງເຕືອນ'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <BellRing className="w-3.5 h-3.5" />
-                  <span>
-                    {pushBusy
-                      ? language === 'th'
-                        ? 'กำลังเปิด...'
-                        : 'ກຳລັງເປີດ...'
-                      : language === 'th'
-                      ? 'เปิดแจ้งเตือนบนมือถือ'
+                      ? 'Direct Phone Push Notifications'
+                      : 'ການແຈ້ງເຕືອນເທິງມືຖືໂດຍກົງ (Push Notification)'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    {language === 'th'
+                      ? 'เด้งแจ้งเตือนสถานะออเดอร์ เงินคืน และข้อความแชตขึ้นหน้าจอมือถือทันที แม้ปิดเว็บไปแล้ว โดยไม่ต้องผ่านอีเมล'
                       : language === 'en'
-                      ? 'Enable Phone Notifications'
-                      : 'ເປີດແຈ້ງເຕືອນເທິງມືຖື'}
-                  </span>
-                </>
-              )}
-            </button>
+                      ? 'Receive order status, refunds, and chat alerts directly on your phone screen without email.'
+                      : 'ເດັ້ງແຈ້ງເຕືອນສະຖານະອໍເດີ້, ເງິນຄືນ ແລະ ຂໍ້ຄວາມແຊັດຂຶ້ນໜ້າຈໍມືຖືທັນທີ ເຖິງປິດເວັບໄປແລ້ວ ໂດຍບໍ່ຕ້ອງຜ່ານອີເມວ'}
+                  </p>
+                </div>
+              </div>
 
-            {pushEnabled && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${
+                  pushEnabled
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    pushEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                  }`}
+                />
+                <span>
+                  {pushEnabled
+                    ? language === 'th'
+                      ? 'เปิดใช้งานอยู่'
+                      : language === 'en'
+                      ? 'Active'
+                      : 'ເປີດໃຊ້ງານຢູ່'
+                    : language === 'th'
+                    ? 'ปิดอยู่'
+                    : language === 'en'
+                    ? 'Off'
+                    : 'ປິດຢູ່'}
+                </span>
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {iosNeedsInstall ? (
+                <div className="rounded-2xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-900 space-y-1">
+                  <p className="font-bold">
+                    {language === 'th'
+                      ? 'วิธีเปิดแจ้งเตือนสำหรับ iPhone / iPad:'
+                      : 'ວິທີເປີດແຈ້ງເຕືອນສຳລັບ iPhone / iPad:'}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-1 text-slate-700">
+                    <span>
+                      {language === 'th' ? '1. แตะปุ่ม แชร์' : '1. ແຕະປຸ່ມ ແຊຣ໌'}
+                    </span>
+                    <Share className="w-3.5 h-3.5 text-sky-600 inline" />
+                    <span>
+                      {language === 'th'
+                        ? 'ด้านล่างจอ Safari → 2. เลือก "เพิ่มไปยังหน้าจอโฮม" → 3. เปิดแอป Mini Shop จากหน้าจอโฮมแล้วกดเปิดแจ้งเตือนที่นี่'
+                        : 'ດ້ານລຸ່ມຈໍ Safari → 2. ເລືອກ "ເພີ່ມໃສ່ໜ້າຈໍຫຼັກ (Add to Home Screen)" → 3. ເປີດແອັບ Mini Shop ຈາກໜ້າຈໍຫຼັກ ແລ້ວກົດເປີດແຈ້ງເຕືອນຢູ່ບ່ອນນີ້'}
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={pushBusy || !pushSupported}
+                    onClick={handleTogglePhonePush}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer disabled:opacity-50 ${
+                      pushEnabled
+                        ? 'bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200'
+                        : 'btn-3d-blue text-white'
+                    }`}
+                  >
+                    {pushEnabled ? (
+                      <>
+                        <BellOff className="w-3.5 h-3.5" />
+                        <span>
+                          {language === 'th'
+                            ? 'ปิดการแจ้งเตือน'
+                            : language === 'en'
+                            ? 'Disable Notifications'
+                            : 'ປິດການແຈ້ງເຕືອນ'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <BellRing className="w-3.5 h-3.5" />
+                        <span>
+                          {pushBusy
+                            ? language === 'th'
+                              ? 'กำลังเปิด...'
+                              : 'ກຳລັງເປີດ...'
+                            : language === 'th'
+                            ? 'เปิดแจ้งเตือนบนมือถือ'
+                            : language === 'en'
+                            ? 'Enable Phone Notifications'
+                            : 'ເປີດແຈ້ງເຕືອນເທິງມືຖື'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  {pushEnabled && (
+                    <button
+                      type="button"
+                      disabled={pushBusy}
+                      onClick={handleTestPush}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {language === 'th'
+                          ? 'ทดสอบส่งแจ้งเตือน'
+                          : language === 'en'
+                          ? 'Send Test Alert'
+                          : 'ທົດສອບສົ່ງແຈ້ງເຕືອນ'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {pushStatusMsg && (
+                <p className="text-xs font-semibold text-sky-700">{pushStatusMsg}</p>
+              )}
+              {!pushSupported && !iosNeedsInstall && (
+                <p className="text-[11px] text-amber-700">
+                  {getWebPushPermissionStatus() === 'unsupported'
+                    ? language === 'th'
+                      ? 'เบราว์เซอร์นี้ยังไม่รองรับ Web Push กรุณาเปิดผ่าน Chrome หรือ Safari'
+                      : 'ບຣາວເຊີນີ້ຍັງບໍ່ຮອງຮັບ Web Push ກະລຸນາເປີດຜ່ານ Chrome ຫຼື Safari'
+                    : ''}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Account & Preferences */}
+        <div className="md:col-span-6 flex flex-col">
+          <div
+            data-settings-card="true"
+            className="rounded-3xl bg-gradient-to-br from-white/95 via-[#F2F9FF]/95 to-[#E6F3FF]/90 border border-sky-200/80 shadow-[0_12px_30px_-14px_rgba(2,132,199,0.2)] p-5 sm:p-6 h-full flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-3 pb-1">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-100 to-cyan-100 border border-sky-200 text-[#0284C7] flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[#0A2540]">
+                    {s.accountPrefsTitle}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {s.accountPrefsHint}
+                  </p>
+                </div>
+              </div>
+
               <button
                 type="button"
-                disabled={pushBusy}
-                onClick={handleTestPush}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                onClick={onOpenLanguageCurrency}
+                className="w-full p-4 rounded-2xl bg-white/92 hover:bg-white border border-sky-200/75 hover:border-[#0284C7]/50 shadow-2xs hover:shadow-sm flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>
-                  {language === 'th'
-                    ? 'ทดสอบส่งแจ้งเตือน'
-                    : language === 'en'
-                    ? 'Send Test Alert'
-                    : 'ທົດສອບສົ່ງແຈ້ງເຕືອນ'}
-                </span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center shrink-0">
+                    <Globe className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[#0A2540]">
+                      {s.languageAndCurrency}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {currentLang?.nativeLabel || 'ພາສາລາວ'} · {currencyOption.symbol}{' '}
+                      {currency}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-sky-500 shrink-0" />
               </button>
-            )}
-          </div>
-        )}
 
-        {pushStatusMsg && (
-          <p className="text-xs font-semibold text-sky-700">{pushStatusMsg}</p>
-        )}
-        {!pushSupported && !iosNeedsInstall && (
-          <p className="text-[11px] text-amber-700">
-            {getWebPushPermissionStatus() === 'unsupported'
-              ? language === 'th'
-                ? 'เบราว์เซอร์นี้ยังไม่รองรับ Web Push กรุณาเปิดผ่าน Chrome หรือ Safari'
-                : 'ບຣາວເຊີນີ້ຍັງບໍ່ຮອງຮັບ Web Push ກະລຸນາເປີດຜ່ານ Chrome ຫຼື Safari'
-              : ''}
-          </p>
-        )}
-      </div>
+              <button
+                type="button"
+                onClick={onSwitchAccount}
+                className="w-full p-4 rounded-2xl bg-white/92 hover:bg-white border border-sky-200/75 hover:border-[#0284C7]/50 shadow-2xs hover:shadow-sm flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                    <RefreshCw className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[#0A2540]">
+                      {s.switchAccount}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {s.switchAccountDesc}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-indigo-500 shrink-0" />
+              </button>
+            </div>
 
-      {/* 2. Language & Currency, Switch Account, Logout */}
-      <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-2.5">
-        <button
-          type="button"
-          onClick={onOpenLanguageCurrency}
-          className="w-full p-4 rounded-2xl bg-white/85 hover:bg-white border border-sky-100 hover:border-sky-300 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center shrink-0">
-              <Globe className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold text-[#0A2540]">
-                {s.languageAndCurrency}
-              </p>
-              <p className="text-xs text-slate-500 truncate">
-                {currentLang?.nativeLabel || 'ພາສາລາວ'} · {currencyOption.symbol}{' '}
-                {currency}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-sky-500 shrink-0" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onSwitchAccount}
-          className="w-full p-4 rounded-2xl bg-white/85 hover:bg-white border border-sky-100 hover:border-sky-300 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
-              <RefreshCw className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold text-[#0A2540]">
-                {s.switchAccount}
-              </p>
-              <p className="text-xs text-slate-500 truncate">
-                {s.switchAccountDesc}
-              </p>
+            <div className="pt-3 border-t border-sky-200/60">
+              <button
+                type="button"
+                onClick={onLogout}
+                className="w-full p-4 rounded-2xl bg-gradient-to-r from-rose-50/95 to-red-50/90 hover:from-rose-100/95 hover:to-red-100/90 border border-rose-200/90 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                    <LogOut className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-rose-700">
+                      {s.logout}
+                    </p>
+                    <p className="text-xs text-rose-600/80 truncate">
+                      {s.logoutDesc}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-rose-500 shrink-0" />
+              </button>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-indigo-500 shrink-0" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full p-4 rounded-2xl bg-rose-50/90 hover:bg-rose-100/90 border border-rose-200 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-              <LogOut className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold text-rose-700">
-                {s.logout}
-              </p>
-              <p className="text-xs text-rose-600/80 truncate">
-                {s.logoutDesc}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-rose-500 shrink-0" />
-        </button>
+        </div>
       </div>
     </div>
   );

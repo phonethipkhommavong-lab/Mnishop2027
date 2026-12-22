@@ -782,10 +782,10 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
 
   const colOffsetClasses = [
     'mt-0',
-    'mt-6 sm:mt-7',
-    'mt-2.5 sm:mt-3',
-    'mt-8 sm:mt-9',
     'mt-4 sm:mt-5',
+    'mt-0',
+    'mt-4 sm:mt-5',
+    'mt-0',
   ];
 
   return (
@@ -1262,13 +1262,11 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
                 colOffsetClasses[colIdx % colOffsetClasses.length]
               }`}
             >
-              {colItems.map(({ product }, rowIdx) => {
+              {colItems.map(({ product }) => {
                 const isOutOfStock = product.stock <= 0;
                 const localizedName = getLocalizedProductName(product, language);
                 const defaultSize = product.sizes?.[1] || product.sizes?.[0];
                 const storeMeta = getProductStoreMeta(product, language, stores);
-                const photoAspect =
-                  (rowIdx + colIdx) % 2 === 0 ? 'aspect-[4/5]' : 'aspect-square';
                 const inCartQty = cartQuantityByProductId[product.id] || 0;
                 const isGrouped =
                   product.productType === 'grouped' &&
@@ -1296,7 +1294,7 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
                           compact
                           product={product}
                           language={language}
-                          className={`${photoAspect} w-full`}
+                          className="aspect-square w-full"
                         />
                         {(product.videoUrl || product.reviewVideo) && (
                           <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-950/75 text-cyan-300 text-[10px] font-bold backdrop-blur-xs">
@@ -1312,7 +1310,7 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
                       </div>
 
                       <div className="px-2.5 pt-2 pb-2.5 sm:px-3 sm:pb-3 space-y-1.5">
-                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0A2540] group-hover:text-[#0284C7] transition-colors line-clamp-2 leading-snug">
+                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0A2540] group-hover:text-[#0284C7] transition-colors line-clamp-2 leading-snug min-h-[2.15rem] sm:min-h-[2.4rem]">
                           {localizedName}
                         </h3>
 

@@ -546,6 +546,13 @@ html[data-theme="dark"] [data-pdp-tabs="true"] {
   border-bottom-color: rgba(148, 163, 184, 0.22) !important;
 }
 
+html[data-theme="dark"] [data-settings-header="true"],
+html[data-theme="dark"] [data-settings-card="true"] {
+  background: linear-gradient(155deg, rgba(18, 32, 56, 0.94) 0%, rgba(13, 24, 44, 0.96) 100%) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.55) !important;
+}
+
 /* Customer Mini Shop Circular Logo: natural pastel-cyan contrast on dark surfaces without drop-shadow washout */
 html[data-theme="dark"] img[src*="minishop_logo_2027.png"] {
   filter: none !important;
