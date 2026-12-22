@@ -1379,8 +1379,8 @@ async function sendPushToAdminDevices(params: {
       body: params.body,
       url: params.url || '/admin',
       tag: params.tag,
-      icon: '/icons/admin-icon-192x192.png?v=2027admin5',
-      badge: '/icons/admin-icon-192x192.png?v=2027admin5',
+      icon: '/icons/admin-icon-192x192.png?v=2027admin6',
+      badge: '/icons/admin-icon-192x192.png?v=2027admin6',
       data: { ...(params.data || {}), targetPortal: 'admin' },
     },
     'admin'

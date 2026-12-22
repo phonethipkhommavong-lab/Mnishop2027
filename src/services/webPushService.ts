@@ -378,7 +378,7 @@ export async function sendTestPushToCurrentDevice(
       window.location.pathname === '/shop' ||
       window.location.pathname.startsWith('/shop/'));
   const iconUrl = isAdminOrigin
-    ? '/icons/admin-icon-192x192.png?v=2027admin5'
+    ? '/icons/admin-icon-192x192.png?v=2027admin6'
     : isShopOrigin
     ? '/icons/shop-icon-192x192.png?v=2027shop2'
     : '/icons/icon-192x192.png?v=2027mn3';
@@ -634,7 +634,7 @@ export async function showLocalDeviceNotification(params: {
       ? '/rider'
       : '/';
   const iconUrl = isAdminOrigin
-    ? '/icons/admin-icon-192x192.png?v=2027admin5'
+    ? '/icons/admin-icon-192x192.png?v=2027admin6'
     : portalHint === 'shop'
     ? '/icons/shop-icon-192x192.png?v=2027shop2'
     : '/icons/icon-192x192.png?v=2027mn3';

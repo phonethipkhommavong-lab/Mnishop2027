@@ -633,7 +633,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
               ) : (
                 <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
                   <img
-                    src="/assets/clean/logo_admin_mshop.png?v=2027admin5"
+                    src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
                     alt="AD Mshop Admin"
                     className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]"
                   />
@@ -744,7 +744,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                 ) : (
                   <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
                     <img
-                      src="/assets/clean/logo_admin_mshop.png?v=2027admin5"
+                      src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
                       alt="AD Mshop Admin"
                       className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]"
                     />

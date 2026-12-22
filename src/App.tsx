@@ -9798,7 +9798,7 @@ export default function App() {
           : 'droplet'
       }
       logoSrc={
-        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin5' : undefined
+        isAdminPortal ? '/assets/clean/logo_admin_mshop.png?v=2027admin6' : undefined
       }
       onComplete={() => {
         clearPageLoaderTimers();
