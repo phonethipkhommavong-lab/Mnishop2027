@@ -694,12 +694,12 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                   key={`sidebar-${tab.id}`}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-bold rounded-2xl transition-all cursor-pointer text-left ${
+                  className={`admin-shimmer-item w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-bold rounded-2xl cursor-pointer text-left ${
                     isActive
                       ? 'btn-3d-blue text-white'
                       : isUrgent
                       ? 'bg-amber-50/90 backdrop-blur-sm text-amber-950 border border-amber-300/90 hover:bg-amber-100/90 shadow-xs'
-                      : 'text-[#0B3B68] hover:text-[#0284C7] hover:bg-white/75 border border-transparent hover:border-white/80'
+                      : 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80 border border-transparent hover:border-white/90'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -787,12 +787,12 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`admin-shimmer-item inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'btn-3d-blue text-white'
                         : isUrgent
                         ? 'bg-amber-50/90 text-amber-950 border border-amber-300 hover:bg-amber-100'
-                        : 'text-[#0B3B68] hover:text-[#0284C7] hover:bg-white/70'
+                        : 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80'
                     }`}
                   >
                     {tab.icon}
@@ -879,7 +879,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('payments')}
-                className="px-4 py-2 text-xs font-bold text-[#0B3B68] glass-capsule rounded-full whitespace-nowrap self-start sm:self-center shrink-0 cursor-pointer"
+                className="admin-shimmer-item px-4 py-2 text-xs font-bold text-[#0B3B68] glass-capsule rounded-full whitespace-nowrap self-start sm:self-center shrink-0 cursor-pointer"
               >
                 {t.openFinanceApprovalTabBtn} →
               </button>
@@ -923,7 +923,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onConfirmBankPaymentReceived(order.orderId)}
-                      className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap cursor-pointer"
+                      className="admin-shimmer-item flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>{t.approvePaymentBtn}</span>

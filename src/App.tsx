@@ -6320,6 +6320,7 @@ export default function App() {
         return;
       }
       setAdminSession(session);
+      setIsAdminShopRegOpen(false);
       if (!isAdminPortal && !isShopPortal) {
         setViewHistory((prev) => [...prev, activeViewRef.current]);
       }
@@ -9896,6 +9897,9 @@ export default function App() {
             onToggleThemeMode={toggleAdminPortalTheme}
             onSuccess={handleAdminLoginSuccess}
             onOpenShopRegistration={() => setIsAdminShopRegOpen(true)}
+            gameTopUpStoreCount={
+              stores.filter((s) => s.shopType === 'game_topup').length
+            }
             wrongRoleSession={wrongRoleSession}
             onLogoutWrongRole={handleLogoutAdminMode}
           />
@@ -9950,6 +9954,7 @@ export default function App() {
 
     return (
       <div
+        data-admin-portal="true"
         className={`w-full min-h-screen flex flex-col relative ${
           isDarkPortal
             ? 'bg-[#071526] text-slate-100'

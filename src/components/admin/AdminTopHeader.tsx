@@ -146,7 +146,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
               >
                 AD Mshop Admin
               </p>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shrink-0">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0E8AA6] text-white shrink-0">
                 {roleLabel}
               </span>
             </div>
@@ -172,10 +172,10 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
             disabled={isRefreshing}
             title={labels.refresh}
             aria-label={labels.refresh}
-            className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all active:scale-[0.94] disabled:opacity-70 shrink-0 cursor-pointer ${
+            className={`admin-shimmer-item w-10 h-10 rounded-full flex items-center justify-center border active:scale-[0.94] disabled:opacity-70 shrink-0 cursor-pointer ${
               isDark
-                ? 'bg-slate-900/90 border-slate-700 text-sky-300 hover:bg-slate-800 hover:border-sky-500/50'
-                : 'bg-gradient-to-br from-white via-[#EEF7FF] to-[#D4EAFF] border-white ring-1 ring-sky-200/80 text-[#0369A1] hover:to-[#C0E2FF] shadow-xs'
+                ? 'bg-slate-900/90 border-slate-700 text-cyan-300 hover:bg-slate-800 hover:border-cyan-400/50'
+                : 'bg-gradient-to-br from-white via-[#ECFAFC] to-[#D4F0F5] border-white ring-1 ring-cyan-200/80 text-[#0E7C94] hover:to-[#BEE8F0] shadow-xs'
             }`}
           >
             <RefreshCw
@@ -193,12 +193,12 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
             aria-label={labels.settings}
             aria-haspopup="menu"
             aria-expanded={isSettingsOpen}
-            className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all active:scale-[0.94] shrink-0 cursor-pointer ${
+            className={`admin-shimmer-item w-10 h-10 rounded-full flex items-center justify-center border active:scale-[0.94] shrink-0 cursor-pointer ${
               isSettingsOpen
-                ? 'bg-sky-600 border-sky-500 text-white shadow-md shadow-sky-600/30'
+                ? 'bg-[#0E8AA6] border-[#0E8AA6] text-white shadow-md shadow-cyan-700/30'
                 : isDark
-                ? 'bg-slate-900/90 border-slate-700 text-slate-200 hover:bg-slate-800 hover:border-sky-500/50'
-                : 'bg-white border-sky-200 text-[#0A2540] hover:bg-sky-50 shadow-xs'
+                ? 'bg-slate-900/90 border-slate-700 text-slate-200 hover:bg-slate-800 hover:border-cyan-400/50'
+                : 'bg-white border-cyan-200 text-[#0A2540] hover:bg-cyan-50 shadow-xs'
             }`}
           >
             <Settings
@@ -266,12 +266,12 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                         role="menuitemradio"
                         aria-checked={active}
                         onClick={() => onChangeLanguage(opt.code)}
-                        className={`py-2 px-1 rounded-lg text-xs font-bold text-center transition-all cursor-pointer ${
+                        className={`admin-shimmer-item py-2 px-1 rounded-lg text-xs font-bold text-center cursor-pointer ${
                           active
-                            ? 'bg-sky-600 text-white shadow-xs'
+                            ? 'bg-[#0E8AA6] text-white shadow-xs'
                             : isDark
                             ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                            : 'text-slate-700 hover:bg-white hover:text-sky-800'
+                            : 'text-slate-700 hover:bg-white hover:text-[#0E7C94]'
                         }`}
                       >
                         {opt.label}
@@ -286,10 +286,10 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                 type="button"
                 role="menuitem"
                 onClick={onToggleThemeMode}
-                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                className={`admin-shimmer-item w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border cursor-pointer ${
                   isDark
                     ? 'bg-slate-900/75 border-slate-700/80 hover:bg-slate-800 text-slate-100'
-                    : 'bg-sky-50/70 border-sky-200/70 hover:bg-sky-100/70 text-[#0A2540]'
+                    : 'bg-cyan-50/70 border-cyan-200/70 hover:bg-cyan-100/70 text-[#0A2540]'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -297,7 +297,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                     className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                       isDark
                         ? 'bg-amber-500/15 text-amber-300'
-                        : 'bg-sky-500/15 text-sky-700'
+                        : 'bg-cyan-500/15 text-[#0E7C94]'
                     }`}
                   >
                     {isDark ? (
@@ -312,7 +312,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                     </span>
                     <span
                       className={`block text-[11px] mt-0.5 ${
-                        isDark ? 'text-sky-300' : 'text-slate-500'
+                        isDark ? 'text-cyan-300' : 'text-slate-500'
                       }`}
                     >
                       {isDark ? labels.themeDark : labels.themeLight}
@@ -323,7 +323,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                 <span
                   aria-hidden="true"
                   className={`w-10 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
-                    isDark ? 'bg-sky-600 justify-end' : 'bg-slate-300 justify-start'
+                    isDark ? 'bg-[#0E8AA6] justify-end' : 'bg-slate-300 justify-start'
                   }`}
                 >
                   <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
@@ -333,7 +333,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
               {/* 3. Logout Button */}
               <div
                 className={`pt-2 border-t ${
-                  isDark ? 'border-slate-700/80' : 'border-sky-100'
+                  isDark ? 'border-slate-700/80' : 'border-cyan-100'
                 }`}
               >
                 <button
@@ -343,7 +343,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                     setIsSettingsOpen(false);
                     onLogout();
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white btn-3d-red cursor-pointer"
+                  className="admin-shimmer-item w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white btn-3d-red cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>{labels.logout}</span>

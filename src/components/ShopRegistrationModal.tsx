@@ -641,34 +641,59 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C4A6E]/65 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
+        data-admin-portal="true"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#062333]/75 p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
         role="dialog"
         aria-modal="true"
         aria-label="ສະໝັກຮ້ານຄ້າ"
       >
-        <div className="w-full max-w-3xl bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto">
-          {/* Header — Lao Modern UI with Live Auto Shop Code & Real-Time Progress Bar */}
-          <div className="px-5 pt-4 pb-3.5 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] text-white shrink-0">
-            <div className="flex items-start sm:items-center justify-between gap-3">
+        {/* Isolated 60fps GPU-Only Animated Background Layer (drifting aqua orbs + rotating rings) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+          style={{ contain: 'strict', transform: 'translate3d(0,0,0)' }}
+        >
+          <div
+            className="admin-reg-orb-a absolute -top-24 -left-24 w-[360px] h-[360px] sm:w-[460px] sm:h-[460px] rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(103,232,249,0.34) 0%, rgba(14,138,166,0.14) 48%, rgba(14,138,166,0) 74%)',
+            }}
+          />
+          <div
+            className="admin-reg-orb-b absolute -bottom-24 -right-24 w-[380px] h-[380px] sm:w-[500px] sm:h-[500px] rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(129,140,248,0.28) 0%, rgba(56,189,248,0.14) 46%, rgba(56,189,248,0) 74%)',
+            }}
+          />
+          <div className="admin-reg-ring-a absolute left-1/2 top-1/2 w-[560px] h-[560px] sm:w-[780px] sm:h-[780px] rounded-full border border-cyan-300/15 border-t-cyan-200/45" />
+          <div className="admin-reg-ring-b absolute left-1/2 top-1/2 w-[720px] h-[720px] sm:w-[980px] sm:h-[980px] rounded-full border border-white/10 border-b-sky-200/35" />
+        </div>
+
+        <div className="relative z-10 w-full max-w-3xl bg-white border border-cyan-200/90 rounded-3xl shadow-[0_28px_72px_-16px_rgba(2,22,36,0.62)] overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[92dvh] flex flex-col my-auto">
+          {/* Header — Aqua-Cyan Modern UI with Sweeping Light Sheen & Gently Alive Title */}
+          <div className="admin-reg-header-sheen px-5 pt-4 pb-3.5 bg-gradient-to-r from-[#0A4F63] via-[#0E8AA6] to-[#38BDD2] text-white shrink-0">
+            <div className="relative z-10 flex items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-full bg-white text-[#0A2540] shadow-[0_4px_14px_rgba(0,0,0,0.18)] flex items-center justify-center shrink-0">
+                <div className="admin-reg-icon-float w-11 h-11 rounded-full bg-white text-[#0A2540] shadow-[0_4px_14px_rgba(0,0,0,0.18)] flex items-center justify-center shrink-0">
                   {shopType === 'game_topup' ? (
                     <Gamepad2 className="w-5 h-5 text-indigo-700" />
                   ) : (
-                    <Store className="w-5 h-5 text-[#0A2540]" />
+                    <Store className="w-5 h-5 text-[#0E7C94]" />
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-base sm:text-lg font-extrabold leading-tight">
+                    <h2 className="admin-reg-text-alive font-display text-base sm:text-lg font-extrabold leading-tight">
                       ສະໝັກຮ້ານຄ້າ (ຮ້ານຄ້າທົ່ວໄປ / ຮ້ານເຕີມເກມ)
                     </h2>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 border border-white/30 text-[11px] font-extrabold font-mono-tabular text-white shadow-xs shrink-0">
-                      <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.95)]" />
+                    <span className="admin-reg-badge-bob inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 border border-white/35 text-[11px] font-extrabold font-mono-tabular text-white shadow-xs shrink-0">
+                      <span className="w-2 h-2 rounded-full bg-emerald-300 admin-gate-pulse-dot" />
                       <span>{liveShopCode}</span>
                     </span>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-sky-100/95 mt-0.5 truncate">
+                  <p className="admin-reg-subtext-alive text-[11px] sm:text-xs text-cyan-50/95 mt-0.5 truncate">
                     ເລືອກປະເພດຮ້ານຄ້າ • ລະບົບອອກລະຫັດຮ້ານອັດຕະໂນມັດ ແລະ ແຈ້ງເຕືອນທັນທີ
                   </p>
                 </div>
@@ -676,7 +701,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 border border-white/25 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                className="admin-shimmer-item w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 border border-white/25 text-white flex items-center justify-center shrink-0 cursor-pointer"
                 aria-label="ປິດໜ້າຕ່າງ"
               >
                 <X className="w-4 h-4" />
@@ -685,10 +710,10 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
 
             {/* Live Progress Bar & Percentage */}
             {(currentCustomer || allowPublicSubmission) && (
-              <div className="mt-3.5 space-y-2.5">
+              <div className="relative z-10 mt-3.5 space-y-2.5">
                 <div className="flex items-center gap-3">
                   <div
-                    className="flex-1 h-2 rounded-full bg-[#0A2540]/30 overflow-hidden"
+                    className="flex-1 h-2 rounded-full bg-[#062E3B]/35 overflow-hidden"
                     role="progressbar"
                     aria-valuenow={registrationProgress.percent}
                     aria-valuemin={0}
@@ -703,7 +728,6 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                           registrationProgress.percent >= 100
                             ? 'linear-gradient(90deg, #34D399 0%, #6EE7B7 50%, #A7F3D0 100%)'
                             : 'linear-gradient(90deg, #5EEAD4 0%, #99F6E4 48%, #FDE68A 100%)',
-                        boxShadow: '0 0 10px rgba(153, 246, 228, 0.55)',
                       }}
                     />
                   </div>
@@ -720,12 +744,12 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                         key={sec.id}
                         type="button"
                         onClick={() => scrollToSection(sec.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+                        className={`admin-shimmer-item inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border cursor-pointer ${
                           sec.done
                             ? 'bg-emerald-400/25 border-emerald-200/60 text-white hover:bg-emerald-400/35'
                             : sec.partial
                             ? 'bg-white/20 border-amber-200/60 text-white hover:bg-white/30'
-                            : 'bg-white/10 border-white/20 text-sky-100 hover:bg-white/20'
+                            : 'bg-white/10 border-white/20 text-cyan-50 hover:bg-white/20'
                         }`}
                       >
                         <span
@@ -1019,7 +1043,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setModalStep('summary')}
-                    className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer"
+                    className="admin-shimmer-item px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer"
                   >
                     ກັບຄືນ
                   </button>
@@ -1027,7 +1051,7 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                     type="button"
                     disabled={!acceptedAgreement || isSubmitting}
                     onClick={handleFinalSubmit}
-                    className="px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+                    className="admin-aqua-cta px-4 py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
                   >
                     {isSubmitting ? 'ກຳລັງສົ່ງຂໍ້ມູນ...' : 'ຢືນຢັນສົ່ງແບບຟອມສະໝັກຮ້ານຄ້າ'}
                   </button>
@@ -1082,25 +1106,25 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                 {/* Section 0: Shop Type Selector */}
                 <div
                   ref={sectionTypeRef}
-                  className="scroll-mt-4 p-4 rounded-2xl bg-[#F8FCFF] border border-sky-200 space-y-2.5"
+                  className="scroll-mt-4 p-4 rounded-2xl bg-[#F4FCFD] border border-cyan-200 space-y-2.5"
                 >
-                  <label className="text-xs font-extrabold text-sky-950 block">
+                  <label className="text-xs font-extrabold text-[#0A4F63] block">
                     ເລືອກປະເພດຮ້ານຄ້າທີ່ຕ້ອງການສະໝັກ *
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setShopType('general')}
-                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      className={`admin-shimmer-item p-3.5 rounded-2xl border-2 text-left cursor-pointer ${
                         shopType === 'general'
-                          ? 'border-sky-600 bg-sky-50/90 shadow-xs'
-                          : 'border-sky-100 bg-white hover:border-sky-300'
+                          ? 'border-[#0E8AA6] bg-[#ECFAFC] shadow-xs'
+                          : 'border-cyan-100 bg-white hover:border-[#38BDD2]'
                       }`}
                     >
                       <div className="flex items-center gap-2 font-extrabold text-xs sm:text-sm text-[#0A2540]">
-                        <Store className="w-4 h-4 text-sky-600 shrink-0" />
+                        <Store className="w-4 h-4 text-[#0E8AA6] shrink-0" />
                         <span>ຮ້ານຄ້າທົ່ວໄປ</span>
-                        <span className="ml-auto text-[10px] font-mono-tabular px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                        <span className="ml-auto text-[10px] font-mono-tabular px-2 py-0.5 rounded-full bg-cyan-100 text-[#0A4F63]">
                           SHOP-XXXX
                         </span>
                       </div>
@@ -1112,10 +1136,10 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShopType('game_topup')}
-                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      className={`admin-shimmer-item p-3.5 rounded-2xl border-2 text-left cursor-pointer ${
                         shopType === 'game_topup'
                           ? 'border-indigo-600 bg-indigo-50/90 shadow-xs'
-                          : 'border-sky-100 bg-white hover:border-indigo-300'
+                          : 'border-cyan-100 bg-white hover:border-indigo-300'
                       }`}
                     >
                       <div className="flex items-center gap-2 font-extrabold text-xs sm:text-sm text-[#0A2540]">
@@ -1746,13 +1770,13 @@ export const ShopRegistrationModal: React.FC<ShopRegistrationModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer"
+                    className="admin-shimmer-item px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer"
                   >
                     ຍົກເລີກ
                   </button>
                   <button
                     type="submit"
-                    className="ms-customer-cta px-6 py-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+                    className="admin-aqua-cta px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
                   >
                     ກວດສອບຂໍ້ມູນ ແລະ ດຳເນີນການຕໍ່
                   </button>

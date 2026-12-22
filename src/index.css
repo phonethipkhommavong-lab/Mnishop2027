@@ -1879,7 +1879,25 @@ html.ms-tab-hidden .ms-gate-float-b,
 html.ms-tab-hidden .ms-gate-ambient-a,
 html.ms-tab-hidden .ms-gate-ambient-b,
 html.ms-tab-hidden .ms-gate-soft-pulse,
-html.ms-tab-hidden .ms-gate-sheen::after {
+html.ms-tab-hidden .ms-gate-sheen::after,
+html.ms-tab-hidden .admin-aqua-cta::after,
+html.ms-tab-hidden .admin-gate-ambient-a,
+html.ms-tab-hidden .admin-gate-ambient-b,
+html.ms-tab-hidden .admin-gate-float-a,
+html.ms-tab-hidden .admin-gate-float-b,
+html.ms-tab-hidden .admin-gate-logo-float,
+html.ms-tab-hidden .admin-gate-pulse-dot,
+html.ms-tab-hidden .admin-reg-orb-a,
+html.ms-tab-hidden .admin-reg-orb-b,
+html.ms-tab-hidden .admin-reg-ring-a,
+html.ms-tab-hidden .admin-reg-ring-b,
+html.ms-tab-hidden .admin-reg-header-sheen::after,
+html.ms-tab-hidden .admin-reg-icon-float,
+html.ms-tab-hidden .admin-reg-text-alive,
+html.ms-tab-hidden .admin-reg-subtext-alive,
+html.ms-tab-hidden .admin-reg-badge-bob,
+html.ms-tab-hidden [data-admin-portal="true"] .btn-3d-blue::after,
+html.ms-tab-hidden [data-admin-portal="true"] .btn-3d-emerald::after {
   animation-play-state: paused !important;
 }
 
@@ -2803,4 +2821,363 @@ html[data-theme="dark"] [data-checkout-block="true"] .border-sky-200\/80,
 html[data-theme="dark"] [data-checkout-block="true"] .divide-sky-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(56, 189, 248, 0.22) !important;
 }
+
+/* =========================================================================
+   ADMIN PORTAL — Aqua-Cyan Edition Landing, Shimmer/Glow & Live Reg Modal
+   60fps GPU-Only Animations (translate3d / scale3d / rotate / opacity only)
+   Strictly scoped to [data-admin-portal="true"] and .admin-* classes
+   ========================================================================= */
+
+@keyframes adminFloatGentle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes adminFloatMicro {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0);
+  }
+}
+
+@keyframes adminAmbientDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale3d(1.07, 1.07, 1);
+  }
+}
+
+@keyframes adminOrbSpin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+@keyframes adminPulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0) scale3d(0.82, 0.82, 1);
+  }
+}
+
+@keyframes adminTextAlive {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate3d(0, -2px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes adminSheenSlow {
+  0%,
+  48% {
+    transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(340%, 0, 0) skewX(-20deg);
+  }
+}
+
+/* Primary Aqua-Cyan Pill Button with Continuous White Diagonal Shimmer Sweep */
+.admin-aqua-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #67d1e1 0%, #2eb3c9 52%, #0f8ba8 100%);
+  color: #062b38;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 12px 26px -10px rgba(14, 138, 166, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+.admin-aqua-cta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.56) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-145%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 3.1s ease-in-out infinite;
+}
+
+.admin-aqua-cta:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow:
+    0 14px 30px -8px rgba(14, 138, 166, 0.62),
+    0 0 18px -2px rgba(255, 255, 255, 0.72),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85);
+}
+
+.admin-aqua-cta:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+html[data-theme="dark"] .admin-aqua-cta {
+  color: #ffffff;
+  border-color: rgba(165, 243, 252, 0.5);
+  background: linear-gradient(135deg, #22b8cf 0%, #0e8aa6 55%, #0b5f78 100%);
+  box-shadow:
+    0 12px 28px -8px rgba(34, 184, 207, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Customer-matched white shimmer / glow glide on hover & tap for ALL clickable Admin menus & buttons */
+.admin-shimmer-item {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.admin-shimmer-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.62) 45%,
+    rgba(158, 231, 237, 0.34) 58%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(-145%, 0, 0) skewX(-20deg);
+}
+
+@media (hover: hover) {
+  .admin-shimmer-item:hover::after {
+    opacity: 1;
+    transform: translate3d(340%, 0, 0) skewX(-20deg);
+    transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  }
+
+  .admin-shimmer-item:hover:not(:disabled) {
+    box-shadow:
+      0 8px 22px -8px rgba(14, 138, 166, 0.3),
+      0 0 0 1px rgba(255, 255, 255, 0.65);
+  }
+}
+
+.admin-shimmer-item:active::after {
+  opacity: 1;
+  transform: translate3d(340%, 0, 0) skewX(-20deg);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease;
+}
+
+html[data-theme="dark"] .admin-shimmer-item::after {
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 46%,
+    rgba(103, 232, 249, 0.2) 58%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Continuous periodic white diagonal sheen on Admin primary 3D buttons (matches Customer portal) */
+[data-admin-portal="true"] .btn-3d-blue:not(:disabled):not([data-allow-overflow="true"]),
+[data-admin-portal="true"] .btn-3d-emerald:not(:disabled):not([data-allow-overflow="true"]) {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-portal="true"] .btn-3d-blue:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-admin-portal="true"] .btn-3d-emerald:not(:disabled):not([data-allow-overflow="true"])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-135%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 3.3s ease-in-out infinite;
+}
+
+/* Admin Gate Ambient & Floating Motion */
+.admin-gate-ambient-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminAmbientDrift 11s ease-in-out infinite;
+}
+
+.admin-gate-ambient-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminAmbientDrift 13s ease-in-out 1.4s infinite reverse;
+}
+
+.admin-gate-float-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminFloatGentle 3.9s ease-in-out infinite;
+}
+
+.admin-gate-float-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminFloatGentle 4.3s ease-in-out 0.65s infinite;
+}
+
+.admin-gate-logo-float {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminFloatGentle 3.6s ease-in-out infinite;
+}
+
+.admin-gate-pulse-dot {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: adminPulseDot 2.3s ease-in-out infinite;
+}
+
+/* Shop / Game Top-Up Registration Modal Lively 60fps Background & Header Motion */
+.admin-reg-orb-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminAmbientDrift 9.5s ease-in-out infinite;
+}
+
+.admin-reg-orb-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminAmbientDrift 11.5s ease-in-out 1.2s infinite reverse;
+}
+
+.admin-reg-ring-a {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminOrbSpin 36s linear infinite;
+}
+
+.admin-reg-ring-b {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminOrbSpin 48s linear infinite reverse;
+}
+
+.admin-reg-header-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-reg-header-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 4.2s ease-in-out infinite;
+}
+
+.admin-reg-icon-float {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminFloatMicro 2.8s ease-in-out infinite;
+}
+
+.admin-reg-text-alive {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: adminTextAlive 3.2s ease-in-out infinite;
+}
+
+.admin-reg-subtext-alive {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: adminTextAlive 3.8s ease-in-out 0.45s infinite;
+}
+
+.admin-reg-badge-bob {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: adminFloatMicro 3.4s ease-in-out 0.3s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-aqua-cta::after,
+  .admin-shimmer-item::after,
+  [data-admin-portal="true"] .btn-3d-blue::after,
+  [data-admin-portal="true"] .btn-3d-emerald::after,
+  .admin-gate-ambient-a,
+  .admin-gate-ambient-b,
+  .admin-gate-float-a,
+  .admin-gate-float-b,
+  .admin-gate-logo-float,
+  .admin-gate-pulse-dot,
+  .admin-reg-orb-a,
+  .admin-reg-orb-b,
+  .admin-reg-ring-a,
+  .admin-reg-ring-b,
+  .admin-reg-header-sheen::after,
+  .admin-reg-icon-float,
+  .admin-reg-text-alive,
+  .admin-reg-subtext-alive,
+  .admin-reg-badge-bob {
+    animation: none !important;
+  }
+}
+
 
