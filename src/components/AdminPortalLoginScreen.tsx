@@ -1,14 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Check,
+  Clock,
   Eye,
   EyeOff,
   FileSpreadsheet,
   Gamepad2,
-  Globe,
   Headphones,
   KeyRound,
   Lock,
@@ -22,7 +21,6 @@ import {
   Sun,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { AppLanguage } from '../types/shop';
 import { AppThemeMode } from './SettingsView';
@@ -31,7 +29,7 @@ import {
   loginAdminWithCredentials,
 } from '../services/adminAuthService';
 import { LOGO_ADMIN_MSHOP_URL } from '../data/brandLogos';
-import { ProSignInBackdrop } from './ui/pro-sign-in-animation';
+import { AdminLanguageDropdown } from './admin/AdminLanguageDropdown';
 
 interface AdminPortalLoginScreenProps {
   language: AppLanguage;
@@ -53,17 +51,15 @@ interface FeatureStepItem {
   icon: 'receipt' | 'users' | 'sync';
 }
 
-const LANG_OPTIONS: Array<{
-  code: AppLanguage;
-  shortLabel: string;
-  nativeLabel: string;
-  subLabel: string;
-}> = [
-  { code: 'lo', shortLabel: 'ລາວ', nativeLabel: 'ພາສາລາວ', subLabel: 'Lao' },
-  { code: 'th', shortLabel: 'ไทย', nativeLabel: 'ภาษาไทย', subLabel: 'Thai' },
-  { code: 'en', shortLabel: 'EN', nativeLabel: 'English', subLabel: 'English' },
-  { code: 'zh', shortLabel: '中文', nativeLabel: '简体中文', subLabel: 'Chinese' },
-];
+const AMBIENT_LIGHT_STYLE: React.CSSProperties = {
+  background:
+    'radial-gradient(58% 62% at 18% 36%, rgba(117, 213, 227, 0.34) 0%, rgba(117, 213, 227, 0.08) 54%, rgba(245, 250, 251, 0) 100%), radial-gradient(46% 52% at 82% 72%, rgba(117, 213, 227, 0.24) 0%, rgba(117, 213, 227, 0) 100%), linear-gradient(180deg, #EAF8FA 0%, #F5FAFB 100%)',
+};
+
+const AMBIENT_DARK_STYLE: React.CSSProperties = {
+  background:
+    'radial-gradient(58% 62% at 18% 36%, rgba(34, 184, 207, 0.20) 0%, rgba(14, 116, 144, 0.06) 54%, rgba(6, 19, 34, 0) 100%), radial-gradient(46% 52% at 82% 72%, rgba(56, 189, 248, 0.16) 0%, rgba(6, 19, 34, 0) 100%), linear-gradient(180deg, #07192D 0%, #051222 100%)',
+};
 
 export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
   language,
@@ -86,28 +82,9 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [loggingOutWrongRole, setLoggingOutWrongRole] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isHoveringPrimary, setIsHoveringPrimary] = useState(false);
-
-  // Globe Language Picker Modal state (select + confirm)
-  const [isLangModalOpen, setIsLangModalOpen] = useState(false);
-  const [draftLanguage, setDraftLanguage] = useState<AppLanguage>(language);
-
-  useEffect(() => {
-    setDraftLanguage(language);
-  }, [language]);
-
-  useEffect(() => {
-    if (!isLangModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsLangModalOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isLangModalOpen]);
 
   const isDark = themeMode === 'dark';
-  const currentLangMeta =
-    LANG_OPTIONS.find((opt) => opt.code === language) || LANG_OPTIONS[0];
+  const ambientStyle = isDark ? AMBIENT_DARK_STYLE : AMBIENT_LIGHT_STYLE;
 
   const gameChipLabel =
     typeof gameTopUpStoreCount === 'number' && gameTopUpStoreCount > 0
@@ -149,25 +126,28 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
           onlinePill: 'Online',
           cardTitle: 'ศูนย์ควบคุม Mini Shop Admin',
           cardSubtitle: 'จัดการออเดอร์ อนุมัติบิล และแชตลูกค้า 24/7',
-          loginTitle: 'เข้าสู่ระบบหลังบ้านแอดมิน',
-          loginSubtitle:
-            'สำหรับ Super Admin และแอดมินที่ได้รับอนุมัติสิทธิ์เท่านั้น · เชื่อมต่อฐานข้อมูลแบบ Real-time',
+          loginHeroLine1: 'เข้าสู่ระบบ',
+          loginHeroLine2: 'หลังบ้านแอดมิน',
+          loginHeroDesc:
+            'สำหรับ Super Admin และแอดมินที่ได้รับอนุมัติสิทธิ์เท่านั้น — จัดการออเดอร์ อนุมัติสลิป และควบคุมร้านค้าแบบ Real-time',
+          securityEncrypted: 'เข้ารหัสปลอดภัย',
+          securityRemember: 'จดจำสถานะ 7 วัน',
+          loginCardTitle: 'ยืนยันตัวตนแอดมิน',
+          loginCardSubtitle: 'กรอกข้อมูลบัญชีเพื่อเข้าสู่ระบบหลังบ้าน',
+          loginBadge: 'ADMIN',
           phoneLabel: 'เบอร์โทรศัพท์แอดมิน (Phone Number) *',
           idLabel: 'รหัสแอดมิน (Admin ID) *',
           passLabel: 'รหัสผ่าน (Password) *',
           idPlaceholder: 'เช่น Admin-2005',
+          passPlaceholder: 'กรอกรหัสผ่านของคุณ',
           submit: 'เข้าสู่ระบบแอดมิน',
           submitting: 'กำลังตรวจสอบสิทธิ์แอดมิน...',
-          orLabel: 'หรือสำหรับผู้ประกอบการ',
           shopRegBtn: 'ส่งฟอร์มสมัครเปิดร้านค้า / ร้านเติมเกม',
-          shopRegSub: 'สมัครเปิดร้านค้าทั่วไปหรือร้านเติมเกมใหม่ส่งตรงถึงแอดมิน',
+          shopRegSub: 'สมัครเปิดร้านค้าทั่วไปหรือร้านเติมเกมส่งตรงถึงแอดมิน',
           footerLeft: '© 2026 Mini Shop Laos · Admin System',
           footerRight: 'v2.5 · Aqua-Cyan Edition',
           footerNote:
             'เฉพาะ Super Admin / Admin · จดจำสถานะการเข้าสู่ระบบอัตโนมัติ 7 วัน',
-          langModalTitle: 'เลือกภาษา (Language)',
-          langConfirm: 'ยืนยันภาษา',
-          langCancel: 'ยกเลิก',
           wrongRoleTitle: 'บัญชีปัจจุบันเป็นสิทธิ์เจ้าของร้าน (Shop Owner)',
           wrongRoleDesc:
             'พอร์ทัล admin.minishoplaos.net สงวนไว้สำหรับ Super Admin และ Admin เท่านั้น กรุณาออกจากระบบก่อนเพื่อเข้าสู่ระบบด้วยบัญชีแอดมิน',
@@ -220,25 +200,28 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
           onlinePill: 'Online',
           cardTitle: 'Mini Shop Admin Control Center',
           cardSubtitle: 'Manage orders, approvals & customer chats 24/7',
-          loginTitle: 'Admin Control Center Sign In',
-          loginSubtitle:
-            'Restricted to Super Admin and approved administrators · Real-time synced backend',
+          loginHeroLine1: 'Sign in to',
+          loginHeroLine2: 'Admin Backend',
+          loginHeroDesc:
+            'Restricted to Super Admin and authorized administrators — manage orders, approve payment slips, and control stores in real time.',
+          securityEncrypted: 'Encrypted & Secure',
+          securityRemember: 'Remembered 7 days',
+          loginCardTitle: 'Admin Identity Verification',
+          loginCardSubtitle: 'Enter your credentials to access the backend',
+          loginBadge: 'ADMIN',
           phoneLabel: 'Admin Phone Number *',
           idLabel: 'Admin ID *',
           passLabel: 'Password *',
           idPlaceholder: 'e.g. Admin-2005',
+          passPlaceholder: 'Enter your password',
           submit: 'Sign In to Admin Portal',
           submitting: 'Verifying admin credentials...',
-          orLabel: 'or for merchants',
           shopRegBtn: 'Apply to Open Shop / Game Top-Up Store',
           shopRegSub: 'Submit your general store or game top-up application directly',
           footerLeft: '© 2026 Mini Shop Laos · Admin System',
           footerRight: 'v2.5 · Aqua-Cyan Edition',
           footerNote:
             'Super Admin & Admin only · Session remembered securely for 7 days',
-          langModalTitle: 'Select Language',
-          langConfirm: 'Confirm Language',
-          langCancel: 'Cancel',
           wrongRoleTitle: 'Currently Signed In as Shop Owner',
           wrongRoleDesc:
             'admin.minishoplaos.net is restricted to Super Admin and Admin roles. Please sign out first to sign in with an Admin account.',
@@ -290,23 +273,27 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
           onlinePill: 'Online',
           cardTitle: 'Mini Shop Admin 控制中心',
           cardSubtitle: '全天候管理订单、审批账单与客服对话 24/7',
-          loginTitle: '管理员后台登录',
-          loginSubtitle: '仅限超级管理员及已授权管理员访问 · 实时同步系统数据',
+          loginHeroLine1: '登录系统',
+          loginHeroLine2: '管理员后台',
+          loginHeroDesc:
+            '仅限超级管理员及已授权管理员访问 — 实时管理订单、审批转账凭证并管控店铺。',
+          securityEncrypted: '加密安全保护',
+          securityRemember: '保持登录 7 天',
+          loginCardTitle: '管理员身份验证',
+          loginCardSubtitle: '输入您的管理员账号信息以进入后台',
+          loginBadge: 'ADMIN',
           phoneLabel: '管理员手机号 (Phone Number) *',
           idLabel: '管理员 ID (Admin ID) *',
           passLabel: '登录密码 (Password) *',
           idPlaceholder: '例如 Admin-2005',
+          passPlaceholder: '请输入登录密码',
           submit: '登录管理员后台',
           submitting: '正在验证管理员权限...',
-          orLabel: '或商家入驻申请',
           shopRegBtn: '提交开店 / 游戏充值店申请表',
           shopRegSub: '提交普通店铺或游戏充值店入驻申请直达管理员审核',
           footerLeft: '© 2026 Mini Shop Laos · Admin System',
           footerRight: 'v2.5 · Aqua-Cyan Edition',
           footerNote: '仅限 Super Admin / Admin · 安全保持登录状态 7 天',
-          langModalTitle: '选择语言 (Language)',
-          langConfirm: '确认语言',
-          langCancel: '取消',
           wrongRoleTitle: '当前已登录为商家账号 (Shop Owner)',
           wrongRoleDesc:
             'admin.minishoplaos.net 仅限管理员登录，请先退出当前商家账号再使用管理员账号登录。',
@@ -357,25 +344,28 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
           onlinePill: 'Online',
           cardTitle: 'ສູນຄວບຄຸມ Mini Shop Admin',
           cardSubtitle: 'ຈັດການອໍເດີ, ອະນຸມັດບິນ ແລະ ແຊັດລູກຄ້າ 24/7',
-          loginTitle: 'ເຂົ້າສູ່ລະບົບຫຼັງບ້ານແອັດມິນ',
-          loginSubtitle:
-            'ສຳລັບແອັດມິນຫຼັກ (Super Admin) ແລະ ແອັດມິນທີ່ໄດ້ຮັບອະນຸມັດສິດເທົ່ານັ້ນ · ເຊື່ອມຕໍ່ແບບ Real-time',
+          loginHeroLine1: 'ເຂົ້າສູ່ລະບົບ',
+          loginHeroLine2: 'ຫຼັງບ້ານແອັດມິນ',
+          loginHeroDesc:
+            'ສຳລັບແອັດມິນຫຼັກ (Super Admin) ແລະ ແອັດມິນທີ່ໄດ້ຮັບອະນຸມັດສິດເທົ່ານັ້ນ — ຈັດການອໍເດີ, ອະນຸມັດສະລິບ ແລະ ຄວບຄຸມຮ້ານຄ້າແບບ Real-time.',
+          securityEncrypted: 'ເຂົ້າລະຫັດປອດໄພ',
+          securityRemember: 'ຈື່ສະຖານະ 7 ວັນ',
+          loginCardTitle: 'ຢືນຢັນຕົວຕົນແອັດມິນ',
+          loginCardSubtitle: 'ປ້ອນຂໍ້ມູນບັນຊີເພື່ອເຂົ້າສູ່ລະບົບຫຼັງບ້ານ',
+          loginBadge: 'ADMIN',
           phoneLabel: 'ເບີໂທລະສັບແອັດມິນ (Phone Number) *',
           idLabel: 'ລະຫັດແອັດມິນ (Admin ID) *',
           passLabel: 'ລະຫັດຜ່ານ (Password) *',
           idPlaceholder: 'ເຊັ່ນ Admin-2005',
+          passPlaceholder: 'ປ້ອນລະຫັດຜ່ານຂອງທ່ານ',
           submit: 'ເຂົ້າສູ່ລະບົບແອັດມິນ',
           submitting: 'ກຳລັງກວດສອບສິດແອັດມິນ...',
-          orLabel: 'ຫຼື ສຳລັບຜູ້ສະໝັກເປີດຮ້ານ',
           shopRegBtn: 'ສົ່ງຟອມສະໝັກເປີດຮ້ານຄ້າ / ຮ້ານເຕີມເກມ',
           shopRegSub: 'ສະໝັກເປີດຮ້ານຄ້າທົ່ວໄປ ຫຼື ຮ້ານເຕີມເກມສົ່ງຕົງເຖິງແອັດມິນ',
           footerLeft: '© 2026 Mini Shop Laos · Admin System',
           footerRight: 'v2.5 · Aqua-Cyan Edition',
           footerNote:
             'ສະເພາະ Super Admin / Admin · ຈື່ສະຖານະການເຂົ້າລະບົບອັດຕະໂນມັດ 7 ວັນ',
-          langModalTitle: 'ເລືອກພາສາ (Language)',
-          langConfirm: 'ຢືນຢັນພາສາ',
-          langCancel: 'ຍົກເລີກ',
           wrongRoleTitle: 'ບັນຊີປັດຈຸບັນເປັນສິດເຈົ້າຂອງຮ້ານ (Shop Owner)',
           wrongRoleDesc:
             'ພໍທັລ admin.minishoplaos.net ສະຫງວນໄວ້ສຳລັບ Super Admin ແລະ Admin ເທົ່ານັ້ນ ກະລຸນາອອກຈາກລະບົບກ່ອນເພື່ອເຂົ້າສູ່ລະບົບແອັດມິນ',
@@ -469,16 +459,6 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
     }
   };
 
-  const handleOpenLangModal = () => {
-    setDraftLanguage(language);
-    setIsLangModalOpen(true);
-  };
-
-  const handleConfirmLanguage = () => {
-    onChangeLanguage(draftLanguage);
-    setIsLangModalOpen(false);
-  };
-
   const renderFeatureIcon = (icon: FeatureStepItem['icon']) => {
     if (icon === 'receipt') return <ReceiptText className="w-5 h-5 shrink-0" />;
     if (icon === 'users') return <Users className="w-5 h-5 shrink-0" />;
@@ -515,154 +495,17 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
       </div>
     ) : null;
 
-  const languageModal = isLangModalOpen ? (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="admin-login-lang-title"
-      onClick={() => setIsLangModalOpen(false)}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-xs sm:max-w-sm rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-1.5rem)] ${
-          isDark
-            ? 'bg-[#0C213D] border-cyan-400/35 text-slate-100'
-            : 'bg-white border-cyan-200 text-[#0A2540]'
-        }`}
-      >
-        <div
-          className={`px-4 py-3.5 border-b flex items-center justify-between gap-2 shrink-0 ${
-            isDark ? 'border-slate-700/80' : 'border-cyan-100'
-          }`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                isDark
-                  ? 'bg-cyan-500/20 text-cyan-300'
-                  : 'bg-cyan-50 text-cyan-700'
-              }`}
-            >
-              <Globe className="w-4 h-4" />
-            </span>
-            <h2
-              id="admin-login-lang-title"
-              className="text-sm font-extrabold truncate"
-            >
-              {copy.langModalTitle}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsLangModalOpen(false)}
-            aria-label="Close"
-            className={`admin-shimmer-item w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
-              isDark
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-            }`}
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-3.5 overflow-y-auto overscroll-contain space-y-2">
-          <div className="grid grid-cols-1 landscape:grid-cols-2 sm:grid-cols-1 gap-2">
-            {LANG_OPTIONS.map((opt) => {
-              const selected = draftLanguage === opt.code;
-              return (
-                <button
-                  key={opt.code}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setDraftLanguage(opt.code)}
-                  className={`admin-shimmer-item w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border-2 text-left cursor-pointer ${
-                    selected
-                      ? isDark
-                        ? 'border-cyan-400 bg-cyan-500/20 text-white'
-                        : 'border-[#1E9BB3] bg-[#ECFAFC] text-[#063847]'
-                      : isDark
-                      ? 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-500'
-                      : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-cyan-300'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold leading-tight truncate">
-                      {opt.nativeLabel}
-                    </p>
-                    <p
-                      className={`text-[11px] ${
-                        selected
-                          ? isDark
-                            ? 'text-cyan-200'
-                            : 'text-[#0E7C94]'
-                          : isDark
-                          ? 'text-slate-400'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      {opt.subLabel}
-                    </p>
-                  </div>
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                      selected
-                        ? 'bg-[#1E9BB3] border-[#1E9BB3] text-white'
-                        : isDark
-                        ? 'border-slate-600'
-                        : 'border-slate-300'
-                    }`}
-                  >
-                    {selected && <Check className="w-3 h-3 stroke-[3]" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div
-          className={`px-4 py-3 border-t flex items-center gap-2 shrink-0 ${
-            isDark ? 'border-slate-700/80' : 'border-cyan-100'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setIsLangModalOpen(false)}
-            className={`admin-shimmer-item flex-1 py-2.5 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
-              isDark
-                ? 'border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-                : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            {copy.langCancel}
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirmLanguage}
-            className="admin-aqua-cta flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold cursor-pointer"
-          >
-            {copy.langConfirm}
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : null;
-
   // =========================================================================
   // VIEW 1: ADMIN PORTAL HOME / WELCOME LANDING (Aqua-Cyan Edition)
-  // Desktop & iPad (md+) match reference image.png · Mobile (<md) has its own UI
+  // Desktop & iPad (md+) match reference · Mobile (<md) has its own UI
   // =========================================================================
   if (viewMode === 'gate') {
     return (
       <div
         data-admin-portal="true"
+        style={ambientStyle}
         className={`relative w-full min-h-[100dvh] flex flex-col overflow-x-clip ${
-          isDark
-            ? 'bg-gradient-to-br from-[#061322] via-[#091D33] to-[#0D2640] text-slate-100'
-            : 'bg-gradient-to-br from-[#EAF9FC] via-[#F7FDFE] to-[#DDF3F8] text-[#0F172A]'
+          isDark ? 'text-slate-100' : 'text-[#0F172A]'
         }`}
       >
         {/* Top 4px Aqua-Cyan Brand Accent Strip */}
@@ -681,30 +524,30 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
             className="admin-gate-ambient-a absolute -top-28 -left-24 w-[380px] h-[380px] lg:w-[540px] lg:h-[540px] rounded-full"
             style={{
               background: isDark
-                ? 'radial-gradient(circle, rgba(34,184,207,0.22) 0%, rgba(14,138,166,0.08) 48%, rgba(14,138,166,0) 74%)'
-                : 'radial-gradient(circle, rgba(158,231,237,0.58) 0%, rgba(158,231,237,0.22) 48%, rgba(158,231,237,0) 74%)',
+                ? 'radial-gradient(circle, rgba(34,184,207,0.18) 0%, rgba(14,138,166,0.06) 48%, rgba(14,138,166,0) 74%)'
+                : 'radial-gradient(circle, rgba(158,231,237,0.52) 0%, rgba(158,231,237,0.18) 48%, rgba(158,231,237,0) 74%)',
             }}
           />
           <div
             className="admin-gate-ambient-b absolute top-[28%] -right-28 w-[360px] h-[360px] lg:w-[520px] lg:h-[520px] rounded-full"
             style={{
               background: isDark
-                ? 'radial-gradient(circle, rgba(56,189,248,0.18) 0%, rgba(14,116,144,0.07) 46%, rgba(14,116,144,0) 74%)'
-                : 'radial-gradient(circle, rgba(72,199,219,0.28) 0%, rgba(158,231,237,0.14) 46%, rgba(158,231,237,0) 74%)',
+                ? 'radial-gradient(circle, rgba(56,189,248,0.15) 0%, rgba(14,116,144,0.05) 46%, rgba(14,116,144,0) 74%)'
+                : 'radial-gradient(circle, rgba(72,199,219,0.24) 0%, rgba(158,231,237,0.12) 46%, rgba(158,231,237,0) 74%)',
             }}
           />
         </div>
 
         {/* -----------------------------------------------------------------
-            DESKTOP & IPAD LAYOUT (md+): Matches Reference Screenshot Design
+            DESKTOP & IPAD LAYOUT (md+)
             ----------------------------------------------------------------- */}
         <div className="hidden md:flex flex-col flex-1 relative z-10 min-h-[calc(100dvh-4px)]">
           {/* Top Navigation Bar */}
           <header
             className={`w-full border-b ${
               isDark
-                ? 'bg-[#07192D]/85 border-cyan-400/15'
-                : 'bg-white/75 border-cyan-200/70'
+                ? 'bg-[#07192D]/90 border-cyan-400/15'
+                : 'bg-white/95 border-cyan-200/60'
             }`}
           >
             <div className="w-full max-w-6xl mx-auto px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
@@ -712,7 +555,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                 <img
                   src={LOGO_ADMIN_MSHOP_URL}
                   alt="Mini Shop Admin"
-                  className="w-10 h-10 object-contain shrink-0"
+                  className="w-10 h-10 object-contain shrink-0 rounded-full border-2 border-[#75D5E3]"
                 />
                 <div className="min-w-0 leading-tight">
                   <p
@@ -723,7 +566,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                     {copy.brandName}
                   </p>
                   <p
-                    className={`text-[11px] font-semibold truncate ${
+                    className={`text-[11px] font-semibold font-mono-tabular truncate ${
                       isDark ? 'text-cyan-300' : 'text-[#0E7C94]'
                     }`}
                   >
@@ -739,7 +582,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                   className={`admin-shimmer-item px-4 py-2 rounded-full text-xs lg:text-sm font-bold whitespace-nowrap cursor-pointer ${
                     isDark
                       ? 'text-cyan-100 hover:bg-white/10'
-                      : 'text-[#0F3342] hover:bg-white/90'
+                      : 'text-[#0F3342] hover:bg-[#ECFAFC]'
                   }`}
                 >
                   {copy.navRegister}
@@ -754,20 +597,11 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                   <span>{copy.navLogin}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleOpenLangModal}
-                  aria-label={copy.langModalTitle}
-                  title={copy.langModalTitle}
-                  className={`admin-shimmer-item inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border whitespace-nowrap cursor-pointer ${
-                    isDark
-                      ? 'bg-[#0C213D]/90 border-cyan-400/30 text-cyan-100 hover:bg-[#123052]'
-                      : 'bg-white/95 border-slate-200/90 text-[#0B2533] hover:border-cyan-300 shadow-xs'
-                  }`}
-                >
-                  <Globe className="w-3.5 h-3.5 text-[#0E8AA6] shrink-0" />
-                  <span>{currentLangMeta.shortLabel}</span>
-                </button>
+                <AdminLanguageDropdown
+                  language={language}
+                  onChangeLanguage={onChangeLanguage}
+                  isDark={isDark}
+                />
 
                 <button
                   type="button"
@@ -776,8 +610,8 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                   title={isDark ? 'Light Mode' : 'Dark Mode'}
                   className={`admin-shimmer-item w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer shrink-0 ${
                     isDark
-                      ? 'bg-[#0C213D]/90 border-cyan-400/30 text-amber-300 hover:bg-[#123052]'
-                      : 'bg-white/95 border-slate-200/90 text-[#0E7C94] hover:border-cyan-300 shadow-xs'
+                      ? 'bg-[#0C213D]/95 border-cyan-400/35 text-amber-300 hover:bg-[#123052]'
+                      : 'bg-white/95 border-cyan-200/90 text-[#0E7C94] hover:border-[#38BDD2] shadow-xs'
                   }`}
                 >
                   {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -796,10 +630,10 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                     className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold ${
                       isDark
                         ? 'bg-[#0D2840]/90 border-cyan-400/30 text-cyan-200'
-                        : 'bg-white/90 border-cyan-200/90 text-[#0E7C94] shadow-[0_6px_18px_-8px_rgba(14,138,166,0.22)]'
+                        : 'bg-white border-[#75D5E3]/70 text-[#0E7C94] shadow-xs'
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-[#24A9C4] admin-gate-pulse-dot shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 admin-gate-pulse-dot shrink-0" />
                     <span>{copy.statusPill}</span>
                   </div>
 
@@ -850,7 +684,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                       className={`admin-shimmer-item inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 rounded-full border text-sm font-bold whitespace-nowrap cursor-pointer ${
                         isDark
                           ? 'bg-[#0C213D]/90 border-cyan-400/30 text-white hover:border-cyan-300'
-                          : 'bg-white border-slate-200/95 text-[#0F172A] hover:border-cyan-300 shadow-[0_8px_20px_-10px_rgba(15,23,42,0.16)]'
+                          : 'bg-white border-slate-200/95 text-[#0F172A] hover:border-[#38BDD2] shadow-[0_8px_20px_-10px_rgba(15,23,42,0.16)]'
                       }`}
                     >
                       <UserPlus className="w-4 h-4 text-[#0E8AA6] shrink-0" />
@@ -897,12 +731,12 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                       </div>
                     </div>
 
-                    {/* Main Control Center White Card */}
+                    {/* Main Control Center Card */}
                     <div
                       className={`relative z-10 rounded-[28px] border p-5 lg:p-6 ${
                         isDark
                           ? 'bg-[#0C213A]/95 border-cyan-400/25 shadow-[0_26px_60px_-20px_rgba(2,6,23,0.85)]'
-                          : 'bg-white/97 border-white shadow-[0_24px_60px_-20px_rgba(14,116,144,0.22),0_4px_14px_-4px_rgba(15,23,42,0.06)]'
+                          : 'bg-white/97 border-[#75D5E3]/45 shadow-[0_24px_60px_-20px_rgba(14,116,144,0.22),0_4px_14px_-4px_rgba(15,23,42,0.06)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-3 mb-4">
@@ -1034,13 +868,13 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
             className={`w-full border-t py-4 ${
               isDark
                 ? 'bg-[#07192D]/80 border-cyan-400/15 text-slate-400'
-                : 'bg-white/65 border-cyan-200/60 text-[#64748B]'
+                : 'bg-white/70 border-cyan-200/50 text-[#64748B]'
             }`}
           >
             <div className="w-full max-w-6xl mx-auto px-6 lg:px-8 flex items-center justify-between gap-4 text-xs">
               <span className="font-semibold">{copy.footerLeft}</span>
               <span
-                className={`font-semibold ${
+                className={`font-semibold font-mono-tabular ${
                   isDark ? 'text-cyan-300' : 'text-[#0E7C94]'
                 }`}
               >
@@ -1064,23 +898,16 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 admin-gate-pulse-dot shrink-0" />
-              <span className="truncate">{copy.domain}</span>
+              <span className="truncate font-mono-tabular">{copy.domain}</span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleOpenLangModal}
-                aria-label={copy.langModalTitle}
-                title={copy.langModalTitle}
-                className={`admin-shimmer-item w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer ${
-                  isDark
-                    ? 'bg-[#0C213D]/95 border-cyan-400/30 text-cyan-200'
-                    : 'bg-white/95 border-cyan-200 text-[#0E7C94] shadow-xs'
-                }`}
-              >
-                <Globe className="w-4 h-4" />
-              </button>
+              <AdminLanguageDropdown
+                language={language}
+                onChangeLanguage={onChangeLanguage}
+                isDark={isDark}
+                compact
+              />
               <button
                 type="button"
                 onClick={onToggleThemeMode}
@@ -1098,12 +925,11 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
 
           {/* Centered Mobile Hero Stack */}
           <main className="flex-1 w-full px-4 py-4 flex flex-col justify-center gap-4 max-w-md mx-auto">
-            {/* Compact Mobile Identity Card */}
             <div
               className={`rounded-[28px] border p-5 text-center space-y-3 ${
                 isDark
                   ? 'bg-[#0C213A]/95 border-cyan-400/25 shadow-[0_18px_42px_-16px_rgba(2,6,23,0.85)]'
-                  : 'bg-white/95 border-white shadow-[0_18px_42px_-16px_rgba(14,116,144,0.22)]'
+                  : 'bg-white/95 border-[#75D5E3]/45 shadow-[0_18px_42px_-16px_rgba(14,116,144,0.22)]'
               }`}
             >
               <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
@@ -1169,7 +995,6 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
 
             {wrongRoleBanner}
 
-            {/* Full-Width Thumb-Zone Actions */}
             <div className="space-y-2.5">
               <button
                 type="button"
@@ -1194,7 +1019,6 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
               </button>
             </div>
 
-            {/* Compact Interactive 3-Tab Feature Spotlight */}
             <div
               className={`rounded-2xl border p-3.5 space-y-3 ${
                 isDark
@@ -1264,305 +1088,469 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
             {copy.footerLeft} · {copy.footerRight}
           </footer>
         </div>
-
-        {languageModal}
       </div>
     );
   }
 
   // =========================================================================
-  // VIEW 2: CREDENTIALS SIGN-IN FORM (ProSignInBackdrop + Aqua-Cyan Harmonized)
+  // VIEW 2: STITCH AQUA-CYAN PASSWORD LOGIN SCREEN (Clean Floating Card,
+  // No Orbital Backdrop, No Dark Header Box, Open Left Column + Flag Dropdown)
   // =========================================================================
   return (
-    <div data-admin-portal="true">
-      <ProSignInBackdrop isDark={isDark} isHoveringPrimary={isHoveringPrimary}>
-        {/* Top utility bar: Back to Admin Home on Left + Globe Icon & Theme Toggle on Right */}
-        <header className="relative z-20 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 sm:pt-5 flex items-center justify-between gap-2.5 flex-nowrap">
+    <div
+      data-admin-portal="true"
+      style={ambientStyle}
+      className={`min-h-[100dvh] flex flex-col overflow-x-clip ${
+        isDark ? 'text-slate-100' : 'text-[#0F172A]'
+      }`}
+    >
+      {/* Top 4px Brand Accent Bar */}
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] shrink-0"
+      />
+
+      {/* Shared Crisp White Header (matches Stitch design & Admin Landing Gate) */}
+      <header
+        className={`w-full border-b shrink-0 ${
+          isDark
+            ? 'bg-[#07192D]/95 border-cyan-400/20'
+            : 'bg-white/95 border-cyan-200/60'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => {
               setError(null);
               setViewMode('gate');
             }}
-            className={`admin-shimmer-item inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border min-w-0 cursor-pointer ${
-              isDark
-                ? 'bg-[#0B1F3A]/95 border-cyan-400/35 text-cyan-200 hover:bg-slate-800'
-                : 'bg-white/95 border-cyan-200/95 text-[#0E7C94] shadow-xs hover:bg-[#ECFAFC]'
-            }`}
+            className="flex items-center gap-2.5 sm:gap-3 min-w-0 text-left cursor-pointer group"
+            aria-label={copy.backHome}
           >
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{copy.backHome}</span>
+            <img
+              src={LOGO_ADMIN_MSHOP_URL}
+              alt="Mini Shop Admin Logo"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-contain border-2 border-[#75D5E3] shrink-0 transition-transform group-hover:scale-105"
+            />
+            <div className="min-w-0 leading-tight">
+              <div
+                className={`font-display text-sm sm:text-base font-extrabold truncate ${
+                  isDark ? 'text-white' : 'text-[#0B2533]'
+                }`}
+              >
+                {copy.brandName}
+              </div>
+              <div
+                className={`font-mono-tabular text-[11px] font-semibold truncate ${
+                  isDark ? 'text-cyan-300' : 'text-[#0E7C94]'
+                }`}
+              >
+                {copy.domain}
+              </div>
+            </div>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <nav
+            className="flex items-center gap-2 sm:gap-3 shrink-0"
+            aria-label="Admin login header navigation"
+          >
             <button
               type="button"
-              onClick={handleOpenLangModal}
-              aria-label={copy.langModalTitle}
-              title={copy.langModalTitle}
-              aria-haspopup="dialog"
-              aria-expanded={isLangModalOpen}
-              className={`admin-shimmer-item w-10 h-10 rounded-full flex items-center justify-center border cursor-pointer ${
-                isLangModalOpen
-                  ? 'bg-[#0E8AA6] border-[#0E8AA6] text-white shadow-md'
-                  : isDark
-                  ? 'bg-[#0B1F3A]/95 border-cyan-400/35 text-cyan-200 hover:bg-slate-800'
-                  : 'bg-white/95 border-cyan-200 text-[#0E7C94] hover:bg-cyan-50 shadow-xs'
+              onClick={onOpenShopRegistration}
+              className={`admin-shimmer-item hidden sm:inline-flex items-center px-3.5 py-2 rounded-full text-xs lg:text-sm font-bold whitespace-nowrap cursor-pointer ${
+                isDark
+                  ? 'text-cyan-100 hover:bg-white/10'
+                  : 'text-[#0F3342] hover:bg-[#ECFAFC]'
               }`}
             >
-              <Globe className="w-4.5 h-4.5" />
+              {copy.navRegister}
             </button>
+
+            <span
+              className={`hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs lg:text-sm font-extrabold border whitespace-nowrap ${
+                isDark
+                  ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200'
+                  : 'bg-[#DFF5F9] border-[#75D5E3]/70 text-[#064A5B]'
+              }`}
+            >
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>{copy.navLogin}</span>
+            </span>
+
+            <AdminLanguageDropdown
+              language={language}
+              onChangeLanguage={onChangeLanguage}
+              isDark={isDark}
+              compact
+            />
 
             <button
               type="button"
               onClick={onToggleThemeMode}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Light Mode' : 'Dark Mode'}
-              className={`admin-shimmer-item w-10 h-10 rounded-full flex items-center justify-center border cursor-pointer ${
+              className={`admin-shimmer-item w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer shrink-0 ${
                 isDark
-                  ? 'bg-[#0B1F3A]/95 border-cyan-400/35 text-amber-300 hover:bg-slate-800'
-                  : 'bg-white/95 border-cyan-200 text-[#0E7C94] hover:bg-cyan-50 shadow-xs'
+                  ? 'bg-[#0C213D]/95 border-cyan-400/35 text-amber-300 hover:bg-[#123052]'
+                  : 'bg-white border-cyan-200/90 text-[#0E7C94] hover:border-[#38BDD2] shadow-xs'
               }`}
             >
-              {isDark ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-          </div>
-        </header>
+          </nav>
+        </div>
+      </header>
 
-        {/* Main Responsive Centered Sign-In Card */}
-        <main className="relative z-10 flex-1 flex items-center justify-center px-3.5 sm:px-6 py-5 sm:py-8">
-          <div
-            className={`admin-pro-rise w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${
-              isDark
-                ? 'bg-[#0A1D36]/[0.97] border-cyan-400/35 shadow-[0_24px_64px_-16px_rgba(2,6,23,0.85)]'
-                : 'bg-white/[0.97] border-cyan-200/95 shadow-[0_24px_64px_-16px_rgba(14,116,144,0.24)]'
+      {/* Main 2-Column Split Content (Mobile shows Login Card first for instant sign-in) */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 md:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 lg:gap-12 items-center">
+        {/* Left Column: Open on Ambient Background (No Heavy Box) */}
+        <section className="md:col-span-6 order-2 md:order-1 flex flex-col items-start gap-4 sm:gap-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setViewMode('gate');
+              }}
+              className={`admin-shimmer-item inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold cursor-pointer ${
+                isDark
+                  ? 'bg-[#0C213D]/90 border-cyan-400/30 text-cyan-200 hover:bg-[#123052]'
+                  : 'bg-white border-cyan-200 text-[#0E7C94] hover:bg-[#ECFAFC] shadow-xs'
+              }`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>{copy.backHome}</span>
+            </button>
+
+            <div
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold ${
+                isDark
+                  ? 'bg-[#0D2840]/90 border-cyan-400/30 text-cyan-200'
+                  : 'bg-white border-[#75D5E3]/65 text-[#0E7C94] shadow-xs'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 admin-gate-pulse-dot shrink-0" />
+              <span>{copy.statusPill}</span>
+            </div>
+          </div>
+
+          <div className="hidden md:flex flex-col gap-2">
+            <h1
+              className={`font-display text-4xl lg:text-[46px] font-extrabold leading-[1.18] tracking-tight ${
+                isDark ? 'text-white' : 'text-[#0F172A]'
+              }`}
+            >
+              {copy.loginHeroLine1}
+              <span
+                className={`block mt-1 ${
+                  isDark ? 'text-[#5FE3EE]' : 'text-[#0E7C94]'
+                }`}
+              >
+                {copy.loginHeroLine2}
+              </span>
+            </h1>
+            <div className="w-40 h-1 rounded-full bg-[#75D5E3]" />
+          </div>
+
+          <p
+            className={`hidden md:block text-sm lg:text-[15px] leading-relaxed max-w-prose ${
+              isDark ? 'text-slate-300' : 'text-[#475569]'
             }`}
           >
-            {/* Header Banner harmonized with Aqua-Cyan Edition */}
-            <div className="bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7] px-5 sm:px-6 py-5 sm:py-6 text-white relative">
-              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                <div className="w-15 h-15 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center overflow-visible">
-                  <img
-                    src={LOGO_ADMIN_MSHOP_URL}
-                    alt="Mini Shop Admin"
-                    className="w-15 h-15 sm:w-16 sm:h-16 object-contain"
-                  />
+            {copy.loginHeroDesc}
+          </p>
+
+          {/* Lightweight Security Highlights */}
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div
+              className={`inline-flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                isDark ? 'text-slate-200' : 'text-[#334155]'
+              }`}
+            >
+              <span
+                className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 ${
+                  isDark
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-[#D1FAE5] text-[#059669]'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              <span>{copy.securityEncrypted}</span>
+            </div>
+
+            <div
+              className={`inline-flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+                isDark ? 'text-slate-200' : 'text-[#334155]'
+              }`}
+            >
+              <span
+                className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 ${
+                  isDark
+                    ? 'bg-cyan-500/20 text-cyan-300'
+                    : 'bg-[#E0F6FA] text-[#0E7C94]'
+                }`}
+              >
+                <Clock className="w-4 h-4" />
+              </span>
+              <span>{copy.securityRemember}</span>
+            </div>
+          </div>
+
+          {/* Secondary Action: Store / Game Top-Up Application */}
+          <button
+            type="button"
+            onClick={onOpenShopRegistration}
+            className={`admin-shimmer-item w-full max-w-md mt-1 p-4 rounded-2xl border text-left flex items-center justify-between gap-3 cursor-pointer ${
+              isDark
+                ? 'bg-[#0C213D]/90 border-cyan-400/30 hover:border-cyan-300 text-white shadow-md'
+                : 'bg-white/95 border-[#75D5E3]/65 hover:border-[#0E8AA6] text-[#0F172A] shadow-sm'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  isDark
+                    ? 'bg-cyan-500/20 text-cyan-300'
+                    : 'bg-[#DFF5F9] text-[#0E7C94]'
+                }`}
+              >
+                <Store className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold leading-snug">
+                  {copy.shopRegBtn}
                 </div>
+                <div
+                  className={`text-[11px] sm:text-xs mt-0.5 leading-snug ${
+                    isDark ? 'text-slate-300' : 'text-[#64748B]'
+                  }`}
+                >
+                  {copy.shopRegSub}
+                </div>
+              </div>
+            </div>
+            <ArrowRight
+              className={`w-4.5 h-4.5 shrink-0 ${
+                isDark ? 'text-cyan-300' : 'text-[#0E7C94]'
+              }`}
+            />
+          </button>
+        </section>
+
+        {/* Right Column: Clean Floating White Login Card (No Dark Header Box) */}
+        <section className="md:col-span-6 order-1 md:order-2 flex justify-center md:justify-end">
+          <div
+            className={`w-full max-w-lg rounded-2xl border p-5 sm:p-8 flex flex-col gap-5 ${
+              isDark
+                ? 'bg-[#0B2038]/96 border-cyan-400/30 shadow-[0_24px_60px_-20px_rgba(2,6,23,0.85)]'
+                : 'bg-white border-[#75D5E3]/55 shadow-[0_22px_54px_-18px_rgba(14,116,144,0.22)]'
+            }`}
+          >
+            {/* Airy Card Header blending cleanly into the card */}
+            <div
+              className={`flex items-center justify-between gap-3 pb-4 border-b ${
+                isDark ? 'border-cyan-400/15' : 'border-cyan-100'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={LOGO_ADMIN_MSHOP_URL}
+                  alt="Admin Shield"
+                  className="w-11 h-11 rounded-full object-contain border-2 border-[#75D5E3] shrink-0"
+                />
                 <div className="min-w-0">
-                  <h1 className="font-display text-base sm:text-xl font-extrabold leading-tight">
-                    {copy.loginTitle}
-                  </h1>
-                  <p className="text-[11px] sm:text-xs text-cyan-50/90 mt-1 leading-relaxed">
-                    {copy.loginSubtitle}
+                  <h2
+                    className={`font-display text-base sm:text-xl font-extrabold leading-tight truncate ${
+                      isDark ? 'text-white' : 'text-[#0B2533]'
+                    }`}
+                  >
+                    {copy.loginCardTitle}
+                  </h2>
+                  <p
+                    className={`text-[11px] sm:text-xs mt-0.5 leading-snug ${
+                      isDark ? 'text-slate-300' : 'text-[#64748B]'
+                    }`}
+                  >
+                    {copy.loginCardSubtitle}
                   </p>
                 </div>
               </div>
+              <span
+                className={`font-mono-tabular text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                  isDark
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/30'
+                    : 'bg-[#E0F6FA] text-[#0E7C94]'
+                }`}
+              >
+                {copy.loginBadge}
+              </span>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-4">
-              {wrongRoleBanner}
+            {wrongRoleBanner}
 
-              <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="admin-portal-phone"
-                    className={`text-xs font-bold flex items-center gap-1.5 ${
-                      isDark ? 'text-cyan-100' : 'text-slate-700'
-                    }`}
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#0E8AA6]" />
-                    <span>{copy.phoneLabel}</span>
-                  </label>
-                  <input
-                    id="admin-portal-phone"
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="020xxxxxxxx"
-                    className={`w-full px-3.5 py-2.5 text-sm font-mono-tabular rounded-xl border focus:outline-none transition-colors ${
-                      isDark
-                        ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400'
-                        : 'bg-[#F5FCFD] border-cyan-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6]'
-                    }`}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="admin-portal-id"
-                    className={`text-xs font-bold flex items-center gap-1.5 ${
-                      isDark ? 'text-cyan-100' : 'text-slate-700'
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5 text-[#0E8AA6]" />
-                    <span>{copy.idLabel}</span>
-                  </label>
-                  <input
-                    id="admin-portal-id"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={adminId}
-                    onChange={(e) => setAdminId(e.target.value)}
-                    placeholder={copy.idPlaceholder}
-                    className={`w-full px-3.5 py-2.5 text-sm font-mono-tabular rounded-xl border focus:outline-none transition-colors ${
-                      isDark
-                        ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400'
-                        : 'bg-[#F5FCFD] border-cyan-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6]'
-                    }`}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="admin-portal-password"
-                    className={`text-xs font-bold flex items-center gap-1.5 ${
-                      isDark ? 'text-cyan-100' : 'text-slate-700'
-                    }`}
-                  >
-                    <Lock className="w-3.5 h-3.5 text-[#0E8AA6]" />
-                    <span>{copy.passLabel}</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="admin-portal-password"
-                      type={showPass ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className={`w-full pl-3.5 pr-10 py-2.5 text-sm font-mono-tabular rounded-xl border focus:outline-none transition-colors ${
-                        isDark
-                          ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400'
-                          : 'bg-[#F5FCFD] border-cyan-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6]'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPass((prev) => !prev)}
-                      aria-label="Toggle password visibility"
-                      className={`absolute right-3 top-1/2 -translate-y-1/2 transition-colors cursor-pointer ${
-                        isDark
-                          ? 'text-slate-400 hover:text-slate-200'
-                          : 'text-slate-400 hover:text-slate-700'
-                      }`}
-                    >
-                      {showPass ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {error && (
-                  <div
-                    className={`p-3 rounded-xl border text-xs font-semibold flex items-start gap-2 ${
-                      isDark
-                        ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
-                        : 'bg-rose-50 border-rose-200 text-rose-700'
-                    }`}
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={
-                    submitting ||
-                    !phone.trim() ||
-                    !adminId.trim() ||
-                    !password.trim()
-                  }
-                  onPointerEnter={() => setIsHoveringPrimary(true)}
-                  onPointerLeave={() => setIsHoveringPrimary(false)}
-                  className="admin-aqua-cta w-full py-3.5 px-4 rounded-xl text-sm font-extrabold disabled:opacity-55 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>{submitting ? copy.submitting : copy.submit}</span>
-                  {!submitting && <ArrowRight className="w-4 h-4 shrink-0" />}
-                </button>
-              </form>
-
-              {/* Divider */}
-              <div className="flex items-center gap-3 pt-1">
-                <div
-                  className={`h-px flex-1 ${
-                    isDark ? 'bg-cyan-500/20' : 'bg-cyan-200/80'
-                  }`}
-                />
-                <span
-                  className={`text-[11px] font-semibold whitespace-nowrap ${
-                    isDark ? 'text-cyan-200/75' : 'text-slate-500'
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              {/* Phone Number */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="admin-portal-phone"
+                  className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold ${
+                    isDark ? 'text-cyan-100' : 'text-[#0F172A]'
                   }`}
                 >
-                  {copy.orLabel}
-                </span>
-                <div
-                  className={`h-px flex-1 ${
-                    isDark ? 'bg-cyan-500/20' : 'bg-cyan-200/80'
+                  <Phone className="w-4 h-4 text-[#0E8AA6] shrink-0" />
+                  <span>{copy.phoneLabel}</span>
+                </label>
+                <input
+                  id="admin-portal-phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="020xxxxxxxx"
+                  className={`w-full rounded-xl border px-4 py-3 text-sm font-mono-tabular focus:outline-none focus:ring-2 transition-colors ${
+                    isDark
+                      ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-cyan-400/25'
+                      : 'bg-[#F5FAFB] border-slate-200 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6] focus:ring-[#75D5E3]/45'
                   }`}
                 />
               </div>
 
-              {/* Shop / Game Top-Up Registration Form CTA Button */}
-              <button
-                type="button"
-                onClick={onOpenShopRegistration}
-                className={`admin-shimmer-item w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 cursor-pointer ${
-                  isDark
-                    ? 'bg-gradient-to-r from-cyan-950/75 via-[#0E2A4A]/85 to-indigo-950/75 border-cyan-400/35 hover:border-cyan-300/60 text-white shadow-md'
-                    : 'bg-gradient-to-r from-[#ECFAFC] via-[#F2FDFE] to-indigo-50/70 border-cyan-300/90 hover:border-[#0E8AA6] text-[#0A2540]'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isDark
-                        ? 'bg-cyan-500/20 border border-cyan-400/35 text-cyan-300'
-                        : 'bg-[#0E8AA6] text-white shadow-xs'
-                    }`}
-                  >
-                    <Store className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-extrabold leading-snug">
-                      {copy.shopRegBtn}
-                    </p>
-                    <p
-                      className={`text-[11px] mt-0.5 leading-snug ${
-                        isDark ? 'text-cyan-200/80' : 'text-slate-600'
-                      }`}
-                    >
-                      {copy.shopRegSub}
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight
-                  className={`w-4 h-4 shrink-0 ${
-                    isDark ? 'text-cyan-300' : 'text-[#0E8AA6]'
+              {/* Admin ID */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="admin-portal-id"
+                  className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold ${
+                    isDark ? 'text-cyan-100' : 'text-[#0F172A]'
+                  }`}
+                >
+                  <KeyRound className="w-4 h-4 text-[#0E8AA6] shrink-0" />
+                  <span>{copy.idLabel}</span>
+                </label>
+                <input
+                  id="admin-portal-id"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={adminId}
+                  onChange={(e) => setAdminId(e.target.value)}
+                  placeholder={copy.idPlaceholder}
+                  className={`w-full rounded-xl border px-4 py-3 text-sm font-mono-tabular focus:outline-none focus:ring-2 transition-colors ${
+                    isDark
+                      ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-cyan-400/25'
+                      : 'bg-[#F5FAFB] border-slate-200 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6] focus:ring-[#75D5E3]/45'
                   }`}
                 />
-              </button>
+              </div>
 
-              <p
-                className={`text-[11px] text-center leading-relaxed ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
-                }`}
+              {/* Password */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="admin-portal-password"
+                  className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold ${
+                    isDark ? 'text-cyan-100' : 'text-[#0F172A]'
+                  }`}
+                >
+                  <Lock className="w-4 h-4 text-[#0E8AA6] shrink-0" />
+                  <span>{copy.passLabel}</span>
+                </label>
+                <div className="relative">
+                  <input
+                    id="admin-portal-password"
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={copy.passPlaceholder}
+                    className={`w-full rounded-xl border pl-4 pr-11 py-3 text-sm font-mono-tabular focus:outline-none focus:ring-2 transition-colors ${
+                      isDark
+                        ? 'bg-slate-900/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-cyan-400/25'
+                        : 'bg-[#F5FAFB] border-slate-200 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0E8AA6] focus:ring-[#75D5E3]/45'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((prev) => !prev)}
+                    aria-label="Toggle password visibility"
+                    className={`absolute inset-y-0 right-3 flex items-center transition-colors cursor-pointer ${
+                      isDark
+                        ? 'text-slate-400 hover:text-cyan-300'
+                        : 'text-slate-400 hover:text-[#0E7C94]'
+                    }`}
+                  >
+                    {showPass ? (
+                      <EyeOff className="w-4.5 h-4.5" />
+                    ) : (
+                      <Eye className="w-4.5 h-4.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <div
+                  className={`p-3 rounded-xl border text-xs font-semibold flex items-start gap-2 ${
+                    isDark
+                      ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* Primary CTA Pill */}
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  !phone.trim() ||
+                  !adminId.trim() ||
+                  !password.trim()
+                }
+                className="admin-aqua-cta w-full mt-1 py-3.5 px-6 rounded-full text-sm font-extrabold disabled:opacity-55 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
               >
-                {copy.footerNote}
-              </p>
+                <span>{submitting ? copy.submitting : copy.submit}</span>
+                {!submitting && <ArrowRight className="w-4.5 h-4.5 shrink-0" />}
+              </button>
+            </form>
+
+            {/* Footnote */}
+            <div
+              className={`pt-1 text-center text-[11px] sm:text-xs leading-relaxed ${
+                isDark ? 'text-slate-400' : 'text-[#64748B]'
+              }`}
+            >
+              {copy.footerNote}
             </div>
           </div>
-        </main>
+        </section>
+      </main>
 
-        {languageModal}
-      </ProSignInBackdrop>
+      {/* Shared Footer */}
+      <footer
+        className={`w-full border-t shrink-0 ${
+          isDark
+            ? 'bg-[#07192D]/85 border-cyan-400/15 text-slate-400'
+            : 'bg-white/75 border-cyan-200/50 text-[#64748B]'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold">{copy.footerLeft}</span>
+          <span
+            className={`font-semibold font-mono-tabular ${
+              isDark ? 'text-cyan-300' : 'text-[#0E7C94]'
+            }`}
+          >
+            {copy.footerRight}
+          </span>
+        </div>
+      </footer>
     </div>
   );
 };

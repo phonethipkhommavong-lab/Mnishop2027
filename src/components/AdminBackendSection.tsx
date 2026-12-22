@@ -620,7 +620,13 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
       <div className="w-full max-w-none min-h-screen flex flex-col lg:flex-row">
         {/* Desktop Sticky Left Sidebar Navigation (w-64 / xl:w-72) — 3D Frosted Glass */}
         <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 bg-gradient-to-b from-white/84 via-[#EAF5FF]/78 to-[#D8EBFF]/74 backdrop-blur-2xl border-r border-white/90 shadow-[12px_0_36px_-14px_rgba(7,37,79,0.22)] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] overflow-y-auto">
-          <div className="p-5 border-b border-white/40 bg-gradient-to-br from-[#0A2540] via-[#0369A1] to-[#0284C7] text-white space-y-2.5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.2)]">
+          <div
+            className={`p-5 border-b border-white/40 text-white space-y-2.5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.2)] ${
+              isEffectiveShopOwner
+                ? 'bg-gradient-to-br from-[#0A2540] via-[#0369A1] to-[#0284C7]'
+                : 'bg-gradient-to-br from-[#083344] via-[#0E7490] to-[#29B1C7]'
+            }`}
+          >
             <div className="flex items-center gap-3">
               {isEffectiveShopOwner ? (
                 <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-white/60 shadow-sm flex items-center justify-center p-1.5">
@@ -640,7 +646,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-sky-200 uppercase tracking-wider">
+                <p className="text-[11px] font-bold text-cyan-100 uppercase tracking-wider">
                   {isEffectiveShopOwner
                     ? 'SHOP OWNER MODE'
                     : adminRole === 'super_admin'
@@ -731,7 +737,13 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
         <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-6">
           {/* Mobile / Tablet Admin Header Banner & Horizontal Tabs */}
           <div className="lg:hidden space-y-4">
-            <div className="rounded-3xl bg-gradient-to-r from-[#0A2540] via-[#0369A1] to-[#0284C7] border border-white/50 p-5 text-white shadow-[0_18px_40px_-14px_rgba(7,37,79,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div
+              className={`rounded-3xl border border-white/50 p-5 text-white shadow-[0_18px_40px_-14px_rgba(7,37,79,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                isEffectiveShopOwner
+                  ? 'bg-gradient-to-r from-[#0A2540] via-[#0369A1] to-[#0284C7]'
+                  : 'bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7]'
+              }`}
+            >
               <div className="flex items-center gap-3.5 min-w-0">
                 {isEffectiveShopOwner ? (
                   <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-white/60 shadow-sm flex items-center justify-center p-1.5">

@@ -3,6 +3,7 @@ import { Globe, LogOut, Moon, RefreshCw, Settings, Sun } from 'lucide-react';
 import { AppLanguage } from '../../types/shop';
 import { AppThemeMode } from '../SettingsView';
 import { LOGO_ADMIN_MSHOP_URL } from '../../data/brandLogos';
+import { ADMIN_LANG_OPTIONS, CountryFlagIcon } from './AdminLanguageDropdown';
 
 interface AdminTopHeaderProps {
   language: AppLanguage;
@@ -16,13 +17,6 @@ interface AdminTopHeaderProps {
   onRefresh: () => void;
   onLogout: () => void;
 }
-
-const LANG_OPTIONS: Array<{ code: AppLanguage; label: string }> = [
-  { code: 'lo', label: 'ລາວ' },
-  { code: 'th', label: 'ไทย' },
-  { code: 'en', label: 'EN' },
-  { code: 'zh', label: '中文' },
-];
 
 export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
   language,
@@ -257,7 +251,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                       : 'bg-sky-50/80 border-sky-200/70'
                   }`}
                 >
-                  {LANG_OPTIONS.map((opt) => {
+                  {ADMIN_LANG_OPTIONS.map((opt) => {
                     const active = language === opt.code;
                     return (
                       <button
@@ -266,7 +260,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                         role="menuitemradio"
                         aria-checked={active}
                         onClick={() => onChangeLanguage(opt.code)}
-                        className={`admin-shimmer-item py-2 px-1 rounded-lg text-xs font-bold text-center cursor-pointer ${
+                        className={`admin-shimmer-item py-2 px-1 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center gap-1 cursor-pointer ${
                           active
                             ? 'bg-[#0E8AA6] text-white shadow-xs'
                             : isDark
@@ -274,7 +268,8 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
                             : 'text-slate-700 hover:bg-white hover:text-[#0E7C94]'
                         }`}
                       >
-                        {opt.label}
+                        <CountryFlagIcon code={opt.code} className="w-5 h-3.5" />
+                        <span>{opt.shortLabel}</span>
                       </button>
                     );
                   })}
