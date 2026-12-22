@@ -9913,6 +9913,9 @@ export default function App() {
               onClose={() => setIsAdminShopRegOpen(false)}
               currentCustomer={null}
               allowPublicSubmission={true}
+              language={language}
+              onChangeLanguage={setLanguage}
+              themeMode={themeMode}
               onRequireLogin={() => setIsAdminShopRegOpen(false)}
               onSubmitApplication={handleSubmitPublicShopApplication}
             />
