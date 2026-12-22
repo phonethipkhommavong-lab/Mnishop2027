@@ -10,12 +10,14 @@ interface ProductMediaBoxProps {
   product: Product;
   language: AppLanguage;
   className?: string;
+  compact?: boolean;
 }
 
 export const ProductMediaBox: React.FC<ProductMediaBoxProps> = ({
   product,
   language,
   className = '',
+  compact = false,
 }) => {
   const [imgError, setImgError] = useState(false);
   const [showZoom, setShowZoom] = useState(false);
@@ -58,7 +60,7 @@ export const ProductMediaBox: React.FC<ProductMediaBoxProps> = ({
           )}
         </div>
 
-        {/* Top-Right Wishlist / Favorite Heart Button with Lao Label */}
+        {/* Top-Right Wishlist / Favorite Heart Button */}
         <button
           type="button"
           data-wishlist-btn={product.id}
@@ -68,24 +70,30 @@ export const ProductMediaBox: React.FC<ProductMediaBoxProps> = ({
           }}
           aria-label={saved ? 'ບັນທຶກເປັນລາຍການທີ່ມັກແລ້ວ' : 'ບັນທຶກເປັນລາຍການທີ່ມັກ'}
           title={saved ? 'ບັນທຶກເປັນລາຍການທີ່ມັກແລ້ວ' : 'ບັນທຶກເປັນລາຍການທີ່ມັກ'}
-          className={`absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[9px] sm:text-[10px] font-extrabold border shadow-xs md:backdrop-blur-xs transition-all active:scale-95 cursor-pointer max-w-[68%] ${
+          className={`absolute top-2 right-2 z-20 rounded-full border shadow-xs md:backdrop-blur-xs transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
+            compact
+              ? 'w-7 h-7'
+              : 'inline-flex gap-1 px-2 py-1 text-[9px] sm:text-[10px] font-extrabold max-w-[68%]'
+          } ${
             saved
               ? 'bg-rose-600 text-white border-rose-400 shadow-rose-500/30'
               : 'bg-white/92 hover:bg-rose-50 text-slate-800 hover:text-rose-700 border-white/90'
           }`}
         >
           <Heart
-            className={`w-3 h-3 shrink-0 ${
-              saved ? 'fill-white text-white' : 'text-rose-500'
-            }`}
+            className={`shrink-0 ${
+              compact ? 'w-3.5 h-3.5' : 'w-3 h-3'
+            } ${saved ? 'fill-white text-white' : 'text-rose-500'}`}
           />
-          <span className="truncate">
-            {saved ? 'ບັນທຶກແລ້ວ' : 'ບັນທຶກເປັນລາຍການທີ່ມັກ'}
-          </span>
+          {!compact && (
+            <span className="truncate">
+              {saved ? 'ບັນທຶກແລ້ວ' : 'ບັນທຶກເປັນລາຍການທີ່ມັກ'}
+            </span>
+          )}
         </button>
 
         {/* 1-Tap Full-Screen Zoom Button (Bottom-Left so Top-Right stays dedicated to Wishlist Heart) */}
-        {!imgError && safeImage && (
+        {!compact && !imgError && safeImage && (
           <button
             type="button"
             onClick={(e) => {

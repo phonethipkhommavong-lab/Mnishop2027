@@ -11,7 +11,6 @@ import {
   Video,
   Zap,
 } from 'lucide-react';
-import { CreditCardCheckIcon } from './ChatAndPayIcons';
 import {
   AppLanguage,
   CollectionFilter,
@@ -35,7 +34,6 @@ import {
 } from './CollectionLogos';
 import { RedDiscountBadge } from './RedDiscountBadge';
 import { ProductMediaBox } from './ProductMediaBox';
-import { StoreLogoAvatar } from './StoreLogoAvatar';
 import { GameTopUpItem } from './GameTopUpBanner';
 import {
   BANNER_GAME_PUBG_MOBILE_URL,
@@ -199,9 +197,29 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
   onViewAllProducts,
   onSelectProduct,
   onQuickAdd,
-  onBuyNow,
   cartQuantityByProductId = {},
 }) => {
+  const [columnCount, setColumnCount] = useState<number>(() => {
+    if (typeof window === 'undefined') return 2;
+    const w = window.innerWidth;
+    if (w >= 1280) return 5;
+    if (w >= 1024) return 4;
+    if (w >= 640) return 3;
+    return 2;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const updateCols = () => {
+      const w = window.innerWidth;
+      const next = w >= 1280 ? 5 : w >= 1024 ? 4 : w >= 640 ? 3 : 2;
+      setColumnCount((prev) => (prev === next ? prev : next));
+    };
+    updateCols();
+    window.addEventListener('resize', updateCols, { passive: true });
+    return () => window.removeEventListener('resize', updateCols);
+  }, []);
+
   const [activeSlide, setActiveSlide] = useState(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isPaused, setIsPaused] = useState(false);
@@ -749,6 +767,27 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
     return mixed;
   }, [products, stores, mixSeed]);
 
+  // Round-robin masonry column buckets so "Load more" appends only to the bottom without reshuffling existing cards
+  const feedColumns = useMemo(() => {
+    const cols: Array<Array<{ product: Product; idx: number }>> = Array.from(
+      { length: columnCount },
+      () => []
+    );
+    const slice = displayedFeed.slice(0, visibleFeedCount);
+    slice.forEach((product, idx) => {
+      cols[idx % columnCount].push({ product, idx });
+    });
+    return cols;
+  }, [displayedFeed, visibleFeedCount, columnCount]);
+
+  const colOffsetClasses = [
+    'mt-0',
+    'mt-6 sm:mt-7',
+    'mt-2.5 sm:mt-3',
+    'mt-8 sm:mt-9',
+    'mt-4 sm:mt-5',
+  ];
+
   return (
     <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-4 pb-12 space-y-6">
       {/* Scroll-Up Floating Quick Choices Bar (Category list removed from Home to avoid clutter) */}
@@ -1210,182 +1249,138 @@ export const PostLoginHomeView: React.FC<PostLoginHomeViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3.5 sm:gap-5">
-          {displayedFeed.slice(0, visibleFeedCount).map((product) => {
-            const isOutOfStock = product.stock <= 0;
-            const localizedName = getLocalizedProductName(product, language);
-            const defaultSize = product.sizes?.[1] || product.sizes?.[0];
-            const storeMeta = getProductStoreMeta(product, language, stores);
-            const storePromoActive = isStorePromoActiveToday(
-              storeMeta.store,
-              todayKey
-            );
-            const storeDiscount = storePromoActive
-              ? storeMeta.store.promotion?.discountPercent || 0
-              : 0;
-            const effectiveDiscount = Math.max(
-              product.discountPercent || 0,
-              storeDiscount
-            );
+        <div
+          className="grid items-start gap-3 sm:gap-4"
+          style={{
+            gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+          }}
+        >
+          {feedColumns.map((colItems, colIdx) => (
+            <div
+              key={`home-col-${colIdx}`}
+              className={`flex flex-col gap-3 sm:gap-4 min-w-0 ${
+                colOffsetClasses[colIdx % colOffsetClasses.length]
+              }`}
+            >
+              {colItems.map(({ product }, rowIdx) => {
+                const isOutOfStock = product.stock <= 0;
+                const localizedName = getLocalizedProductName(product, language);
+                const defaultSize = product.sizes?.[1] || product.sizes?.[0];
+                const storeMeta = getProductStoreMeta(product, language, stores);
+                const photoAspect =
+                  (rowIdx + colIdx) % 2 === 0 ? 'aspect-[4/5]' : 'aspect-square';
+                const inCartQty = cartQuantityByProductId[product.id] || 0;
+                const isGrouped =
+                  product.productType === 'grouped' &&
+                  Boolean(product.groupedItems && product.groupedItems.length > 0);
 
-            return (
-              <article
-                key={product.id}
-                className="product-card-opt group glass-card rounded-3xl p-2.5 sm:p-3 flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 transition-transform duration-200"
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onSelectProduct(product)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectProduct(product);
-                    }
-                  }}
-                  className="text-left space-y-2 w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500 rounded-2xl"
-                >
-                  <div className="relative">
-                    <ProductMediaBox
-                      product={product}
-                      language={language}
-                      className="aspect-square rounded-2xl border border-white/80 shadow-inner"
-                    />
-                    {(product.videoUrl || product.reviewVideo) && (
-                      <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-950/75 text-cyan-300 text-[10px] font-bold backdrop-blur-xs">
-                        <Video className="w-3 h-3" />
-                        <span>
-                          {product.videoDurationSec ||
-                            product.reviewVideo?.durationSec ||
-                            15}
-                          s
-                        </span>
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    {/* Unique Realistic Store Logo + Store Name */}
-                    <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#0B3B68] bg-white/75 backdrop-blur-xs border border-white/85 px-2 py-0.5 rounded-full max-w-full shadow-[0_2px_6px_rgba(14,165,233,0.1)]">
-                      <StoreLogoAvatar store={storeMeta.store} size="xs" />
-                      <span className="truncate">{storeMeta.storeName}</span>
-                    </div>
-
-                    <h3 className="text-xs sm:text-sm font-bold text-[#0A2540] group-hover:text-[#0284C7] transition-colors line-clamp-2 leading-snug">
-                      {localizedName}
-                    </h3>
-
-                    <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-500 flex-wrap">
-                      <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 font-mono-tabular">
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-                        <span>{storeMeta.rating.toFixed(1)}</span>
-                      </span>
-                      <span className="text-slate-300">·</span>
-                      <span className="font-mono-tabular truncate">
-                        {t.soldCountPrefix}{' '}
-                        {storeMeta.soldCount.toLocaleString('en-US')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {product.variants.slice(0, 4).map((v) => (
-                      <span
-                        key={v.id}
-                        className="w-2.5 h-2.5 rounded-full border border-slate-300"
-                        style={{ backgroundColor: v.colorHex }}
-                      />
-                    ))}
-                    <span className="text-[10px] text-slate-400 ml-1">
-                      {product.sizes?.length || 3} {t.sizesUnit}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-2 w-full pt-2 border-t border-white/75">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono-tabular text-sm sm:text-base font-extrabold text-[#0369A1] whitespace-nowrap">
-                        {formatPrice(product.price)}
-                      </span>
-                      <RedDiscountBadge
-                        discountPercent={
-                          effectiveDiscount > 0 ? effectiveDiscount : undefined
+                return (
+                  <article
+                    key={product.id}
+                    className="product-card-opt group glass-card rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col hover:-translate-y-0.5 transition-transform duration-200"
+                  >
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onSelectProduct(product)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectProduct(product);
                         }
-                      />
-                    </div>
-                    {product.originalPrice && product.originalPrice > product.price && (
-                      <span className="font-mono-tabular text-[11px] text-slate-400 line-through block">
-                        {formatPrice(product.originalPrice)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {(() => {
-                      const inCartQty = cartQuantityByProductId[product.id] || 0;
-                      const isGrouped =
-                        product.productType === 'grouped' &&
-                        Boolean(product.groupedItems && product.groupedItems.length > 0);
-                      return (
-                        <button
-                          type="button"
-                          data-home-add-cart={product.id}
-                          disabled={isOutOfStock}
-                          onClick={(e) => {
-                            if (isGrouped) {
-                              onSelectProduct(product);
-                              return;
-                            }
-                            onQuickAdd(
-                              product,
-                              product.variants[0],
-                              defaultSize,
-                              e.currentTarget.getBoundingClientRect(),
-                              product.brandOptions?.[0]
-                            );
-                          }}
-                          aria-label={`${t.addToCartBtn} ${localizedName}`}
-                          className={`relative h-9 rounded-xl disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-95 ${
-                            inCartQty > 0
-                              ? 'px-2.5 gap-1 bg-slate-950 hover:bg-slate-900 text-white border border-slate-800 shadow-sm'
-                              : 'w-9 glass-capsule text-[#0284C7]'
-                          }`}
-                        >
-                          <ShoppingCart className="w-4 h-4 shrink-0" />
-                          {inCartQty > 0 && (
-                            <span
-                              data-cart-qty-badge={product.id}
-                              className="text-[11px] font-mono-tabular font-extrabold leading-none"
-                            >
-                              {inCartQty}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })()}
-
-                    <button
-                      type="button"
-                      disabled={isOutOfStock}
-                      onClick={() =>
-                        onBuyNow(
-                          product,
-                          product.variants[0],
-                          defaultSize,
-                          product.brandOptions?.[0]
-                        )
-                      }
-                      className="flex-1 h-9 inline-flex items-center justify-center gap-1 px-2.5 rounded-xl btn-3d-blue text-white text-[11px] sm:text-xs font-bold disabled:opacity-40 whitespace-nowrap cursor-pointer"
+                      }}
+                      className="text-left w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500 rounded-2xl sm:rounded-3xl"
                     >
-                      <CreditCardCheckIcon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{t.buyNowBtn}</span>
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                      <div className="relative">
+                        <ProductMediaBox
+                          compact
+                          product={product}
+                          language={language}
+                          className={`${photoAspect} w-full`}
+                        />
+                        {(product.videoUrl || product.reviewVideo) && (
+                          <span className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-950/75 text-cyan-300 text-[10px] font-bold backdrop-blur-xs">
+                            <Video className="w-3 h-3" />
+                            <span>
+                              {product.videoDurationSec ||
+                                product.reviewVideo?.durationSec ||
+                                15}
+                              s
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="px-2.5 pt-2 pb-2.5 sm:px-3 sm:pb-3 space-y-1.5">
+                        <h3 className="text-xs sm:text-[13px] font-bold text-[#0A2540] group-hover:text-[#0284C7] transition-colors line-clamp-2 leading-snug">
+                          {localizedName}
+                        </h3>
+
+                        <div className="flex items-end justify-between gap-1.5 pt-0.5">
+                          <div className="min-w-0 space-y-0.5">
+                            <span className="block font-mono-tabular text-sm sm:text-[15px] font-extrabold text-[#0369A1] leading-tight truncate">
+                              {formatPrice(product.price)}
+                            </span>
+                            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 leading-none min-w-0">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                              <span className="font-bold text-amber-600 font-mono-tabular shrink-0">
+                                {storeMeta.rating.toFixed(1)}
+                              </span>
+                              {storeMeta.soldCount > 0 && (
+                                <>
+                                  <span className="text-slate-300 shrink-0">·</span>
+                                  <span className="font-mono-tabular truncate">
+                                    {t.soldCountPrefix}{' '}
+                                    {storeMeta.soldCount.toLocaleString('en-US')}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-home-add-cart={product.id}
+                            disabled={isOutOfStock}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (isGrouped) {
+                                onSelectProduct(product);
+                                return;
+                              }
+                              onQuickAdd(
+                                product,
+                                product.variants[0],
+                                defaultSize,
+                                e.currentTarget.getBoundingClientRect(),
+                                product.brandOptions?.[0]
+                              );
+                            }}
+                            aria-label={`${t.addToCartBtn} ${localizedName}`}
+                            className={`relative rounded-xl disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-95 ${
+                              inCartQty > 0
+                                ? 'h-8 px-2 gap-1 bg-slate-950 hover:bg-slate-900 text-white border border-slate-800 shadow-sm'
+                                : 'w-8 h-8 glass-capsule text-[#0284C7]'
+                            }`}
+                          >
+                            <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+                            {inCartQty > 0 && (
+                              <span
+                                data-cart-qty-badge={product.id}
+                                className="text-[11px] font-mono-tabular font-extrabold leading-none"
+                              >
+                                {inCartQty}
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {visibleFeedCount < displayedFeed.length && (

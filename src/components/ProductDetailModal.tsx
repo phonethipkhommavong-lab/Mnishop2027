@@ -112,6 +112,57 @@ interface ProductDetailModalProps {
   ) => void;
 }
 
+type PdpSectionTab = 'overview' | 'details' | 'reviews' | 'recommended';
+
+const PDP_SECTION_ORDER: PdpSectionTab[] = [
+  'overview',
+  'details',
+  'reviews',
+  'recommended',
+];
+
+const PDP_TAB_LABELS: Record<
+  AppLanguage,
+  Record<PdpSectionTab | 'same_store' | 'similar' | 'specsTitle', string>
+> = {
+  lo: {
+    overview: 'ພາບລວມ',
+    details: 'ລາຍລະອຽດສິນຄ້າ',
+    reviews: 'ຣີວິວ',
+    recommended: 'ສິນຄ້າແນະນຳ',
+    same_store: 'ຈາກຮ້ານດຽວກັນ',
+    similar: 'ສິນຄ້າທີ່ຄ້າຍຄືກັນ',
+    specsTitle: 'ລາຍລະອຽດ ແລະ ສະເປັກສິນຄ້າ',
+  },
+  th: {
+    overview: 'ภาพรวม',
+    details: 'รายละเอียดสินค้า',
+    reviews: 'รีวิว',
+    recommended: 'สินค้าแนะนำ',
+    same_store: 'จากร้านเดียวกัน',
+    similar: 'สินค้าที่คล้ายกัน',
+    specsTitle: 'รายละเอียดและสเปกสินค้า',
+  },
+  en: {
+    overview: 'Overview',
+    details: 'Details',
+    reviews: 'Reviews',
+    recommended: 'Recommended',
+    same_store: 'From Same Store',
+    similar: 'Similar Items',
+    specsTitle: 'Product Details & Specs',
+  },
+  zh: {
+    overview: '概览',
+    details: '商品详情',
+    reviews: '评价',
+    recommended: '推荐商品',
+    same_store: '同店商品',
+    similar: '相似商品',
+    specsTitle: '商品详情与规格',
+  },
+};
+
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product,
   allProducts,
@@ -153,6 +204,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [reviewsVersion, setReviewsVersion] = useState<number>(0);
   const [newReviewStars, setNewReviewStars] = useState<number>(0);
   const [newReviewComment, setNewReviewComment] = useState<string>('');
+  const [activeSectionTab, setActiveSectionTab] =
+    useState<PdpSectionTab>('overview');
+  const [shelfTab, setShelfTab] = useState<'same_store' | 'similar'>('similar');
 
   useEffect(() => {
     const onUpdated = () => setReviewsVersion((v) => v + 1);
@@ -161,10 +215,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   }, []);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const overviewSectionRef = useRef<HTMLDivElement | null>(null);
+  const detailsSectionRef = useRef<HTMLDivElement | null>(null);
+  const reviewsSectionRef = useRef<HTMLDivElement | null>(null);
+  const recommendedSectionRef = useRef<HTMLDivElement | null>(null);
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
+  const shelfScrollRef = useRef<HTMLDivElement | null>(null);
+  const pageSwipeRef = useRef<{ x: number; y: number; ignore: boolean } | null>(
+    null
+  );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const swipePointerRef = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
 
   const t = TRANSLATIONS[language];
+  const pdpLabels = PDP_TAB_LABELS[language] || PDP_TAB_LABELS.lo;
   const { formatPrice } = useCurrency();
 
   useEffect(() => {
@@ -189,8 +253,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       setSimilarCount(8);
       setNewReviewStars(0);
       setNewReviewComment('');
+      setActiveSectionTab('overview');
+      setShelfTab('similar');
       if (scrollContainerRef.current) {
         scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      if (shelfScrollRef.current) {
+        shelfScrollRef.current.scrollTo({ left: 0, behavior: 'auto' });
       }
     } else {
       setHistoryStack([]);
@@ -283,6 +352,51 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     );
     return [...sameCategory, ...others];
   }, [product, allProducts]);
+
+  // Products from the same store for the Lazada-style horizontal shelf
+  const sameStoreProducts = useMemo(() => {
+    if (!product || !storeMeta) return [];
+    return allProducts.filter((p) => {
+      if (p.id === product.id) return false;
+      const meta = getProductStoreMeta(p, language, stores);
+      return meta.store.id === storeMeta.store.id;
+    });
+  }, [product, storeMeta, allProducts, language, stores]);
+
+  const scrollToSection = (tab: PdpSectionTab) => {
+    setActiveSectionTab(tab);
+    const refMap: Record<PdpSectionTab, React.RefObject<HTMLDivElement | null>> = {
+      overview: overviewSectionRef,
+      details: detailsSectionRef,
+      reviews: reviewsSectionRef,
+      recommended: recommendedSectionRef,
+    };
+    const targetEl = refMap[tab].current;
+    const container = scrollContainerRef.current;
+    if (targetEl && container) {
+      const top = Math.max(0, targetEl.offsetTop - 16);
+      container.scrollTo({ top, behavior: 'smooth' });
+    }
+    const tabBtn = tabStripRef.current?.querySelector<HTMLElement>(
+      `[data-pdp-tab-btn="${tab}"]`
+    );
+    tabBtn?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  };
+
+  const stepSectionTab = (delta: -1 | 1) => {
+    const idx = PDP_SECTION_ORDER.indexOf(activeSectionTab);
+    const nextIdx = Math.max(
+      0,
+      Math.min(PDP_SECTION_ORDER.length - 1, idx + delta)
+    );
+    if (nextIdx !== idx) {
+      scrollToSection(PDP_SECTION_ORDER[nextIdx]);
+    }
+  };
 
   // Produce endless stream for infinite scroll
   const infiniteSimilarList = useMemo(() => {
@@ -601,6 +715,70 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
         </header>
 
+        {/* Sticky Horizontal Swipeable Section Menu Bar (Overview / Details / Reviews / Recommended) */}
+        <nav
+          data-pdp-tabs="true"
+          aria-label={pdpLabels.specsTitle}
+          className="w-full shrink-0 bg-white/92 backdrop-blur-md border-b border-sky-100/90 z-20"
+        >
+          <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+            <div
+              ref={tabStripRef}
+              data-horizontal-scroll="true"
+              className="flex-1 flex items-center gap-1 sm:gap-3 overflow-x-auto no-scrollbar"
+            >
+              {PDP_SECTION_ORDER.map((tab) => {
+                const isActive = activeSectionTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    data-pdp-tab-btn={tab}
+                    aria-current={isActive ? 'true' : undefined}
+                    onClick={() => scrollToSection(tab)}
+                    className={`relative shrink-0 px-2.5 sm:px-3.5 py-2.5 text-xs sm:text-[13px] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'border-[#0284C7] text-[#0284C7] font-extrabold'
+                        : 'border-transparent text-slate-600 hover:text-sky-700 font-semibold'
+                    }`}
+                  >
+                    <span>{pdpLabels[tab]}</span>
+                    {tab === 'reviews' && totalReviewCount > 0 && (
+                      <span className="ml-1 text-[10px] font-mono-tabular opacity-80">
+                        ({totalReviewCount})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => stepSectionTab(-1)}
+                disabled={activeSectionTab === PDP_SECTION_ORDER[0]}
+                aria-label="Previous section"
+                className="w-7 h-7 rounded-full border border-sky-100 bg-sky-50/70 hover:bg-sky-100 text-sky-800 flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stepSectionTab(1)}
+                disabled={
+                  activeSectionTab ===
+                  PDP_SECTION_ORDER[PDP_SECTION_ORDER.length - 1]
+                }
+                aria-label="Next section"
+                className="w-7 h-7 rounded-full border border-sky-100 bg-sky-50/70 hover:bg-sky-100 text-sky-800 flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </nav>
+
         {/* Scrollable Full-Page Content */}
         <div
           ref={scrollContainerRef}
@@ -609,11 +787,58 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             if (el.scrollHeight - el.scrollTop - el.clientHeight < 360) {
               setSimilarCount((prev) => prev + 8);
             }
+            const scrollProbe = el.scrollTop + 90;
+            const entries: Array<[PdpSectionTab, HTMLDivElement | null]> = [
+              ['overview', overviewSectionRef.current],
+              ['details', detailsSectionRef.current],
+              ['reviews', reviewsSectionRef.current],
+              ['recommended', recommendedSectionRef.current],
+            ];
+            let current: PdpSectionTab = 'overview';
+            for (const [key, node] of entries) {
+              if (node && node.offsetTop <= scrollProbe) {
+                current = key;
+              }
+            }
+            setActiveSectionTab((prev) => (prev === current ? prev : current));
+          }}
+          onTouchStart={(e) => {
+            if (e.touches.length !== 1) {
+              pageSwipeRef.current = null;
+              return;
+            }
+            const target = e.target as HTMLElement | null;
+            const ignore = Boolean(
+              target?.closest(
+                '[data-horizontal-scroll="true"], [data-product-media="true"], input, textarea, select'
+              )
+            );
+            pageSwipeRef.current = {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY,
+              ignore,
+            };
+          }}
+          onTouchEnd={(e) => {
+            const state = pageSwipeRef.current;
+            pageSwipeRef.current = null;
+            if (!state || state.ignore) return;
+            const changed = e.changedTouches[0];
+            if (!changed) return;
+            const dx = changed.clientX - state.x;
+            const dy = changed.clientY - state.y;
+            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+              if (dx < 0) stepSectionTab(1);
+              else stepSectionTab(-1);
+            }
           }}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
         >
           <div className="w-full max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 pb-10 space-y-4 sm:space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 bg-white sm:rounded-3xl sm:border sm:border-sky-100 sm:shadow-sm overflow-hidden">
+            <div
+              ref={overviewSectionRef}
+              className="grid grid-cols-1 lg:grid-cols-12 bg-white sm:rounded-3xl sm:border sm:border-sky-100 sm:shadow-sm overflow-hidden"
+            >
             {/* Left Media Preview + Side-by-Side AI Product Review Video */}
             <div className="lg:col-span-6 bg-gradient-to-b from-[#EFF8FE] to-[#F7FBFF] p-4 sm:p-6 flex flex-col gap-3.5 border-b lg:border-b-0 lg:border-r border-sky-100">
               <div
@@ -836,7 +1061,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               {/* Swipeable Store Photos Strip */}
               {storeGallerySlides.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto w-full py-1 px-0.5">
+                <div
+                  data-horizontal-scroll="true"
+                  className="flex items-center gap-2 overflow-x-auto no-scrollbar w-full py-1 px-0.5"
+                >
                   {storeGallerySlides.map((slide, idx) => {
                     const isSelected = safeSlideIndex === idx;
                     return (
@@ -1019,16 +1247,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   ) : null}
                 </div>
 
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {getLocalizedProductDescription(product, language)}
-                </p>
-
-                <p className="text-xs text-slate-500 pt-2 border-t border-sky-50">
-                  {getLocalizedProductSpecs(product, language)}
-                  {!isSimpleProduct && effectiveSize
-                    ? ` · ${effectiveSize.dimensionText}`
-                    : ''}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                    {getLocalizedProductDescription(product, language)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('details')}
+                    className="inline-flex items-center gap-0.5 text-xs font-bold text-[#0284C7] hover:text-[#0369A1] cursor-pointer"
+                  >
+                    <span>{pdpLabels.details}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
 
                 {/* Grouped Product Interactive Sub-Item Selector */}
                 {isGroupedProduct && groupedItems.length > 0 && (
@@ -1155,7 +1386,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         {selectedBrand || brands[0]}
                       </span>
                     </p>
-                    <div className="flex flex-wrap gap-2">
+                    <div
+                      data-horizontal-scroll="true"
+                      className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1"
+                    >
                       {brands.map((brand) => {
                         const isSelected = (selectedBrand || brands[0]) === brand;
                         return (
@@ -1163,7 +1397,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             key={brand}
                             type="button"
                             onClick={() => setSelectedBrand(brand)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                               isSelected
                                 ? 'border-sky-600 bg-sky-50 text-sky-950 ring-2 ring-sky-200'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -1189,7 +1423,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         {displayColor}
                       </span>
                     </p>
-                    <div className="flex flex-wrap gap-2">
+                    <div
+                      data-horizontal-scroll="true"
+                      className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1"
+                    >
                       {product.variants.map((variant) => {
                         const isSelected = variant.id === activeVariant.id;
                         const vLabel = getLocalizedColorLabel(variant, language);
@@ -1198,7 +1435,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             key={variant.id}
                             type="button"
                             onClick={() => setSelectedVariantId(variant.id)}
-                            className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-all ${
+                            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition-all ${
                               isSelected
                                 ? 'border-sky-600 bg-sky-50 text-sky-950 ring-2 ring-sky-200'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -1274,7 +1511,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               {activeChoice}
                             </span>
                           </p>
-                          <div className="flex flex-wrap gap-2">
+                          <div
+                            data-horizontal-scroll="true"
+                            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1"
+                          >
                             {grp.options.map((choice) => {
                               const isSelected = activeChoice === choice.label;
                               return (
@@ -1287,7 +1527,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                                       [grp.name]: choice.label,
                                     }))
                                   }
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                                     isSelected
                                       ? 'border-violet-600 bg-violet-50 text-violet-950 ring-2 ring-violet-200'
                                       : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300'
@@ -1477,8 +1717,91 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
+          {/* Dedicated Product Details & Specs Section */}
+          <div
+            ref={detailsSectionRef}
+            className="bg-white sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-4 scroll-mt-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-[#0284C7] shrink-0">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                    {pdpLabels.specsTitle}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {displayCategory} · <span className="font-mono-tabular">{product.sku}</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+              {getLocalizedProductDescription(product, language)}
+            </p>
+
+            <div className="rounded-2xl bg-[#F0F7FF] border border-sky-100 p-3.5 text-xs text-slate-700 space-y-1.5">
+              <p className="font-medium leading-relaxed">
+                {getLocalizedProductSpecs(product, language)}
+                {!isSimpleProduct && effectiveSize
+                  ? ` · ${effectiveSize.dimensionText}`
+                  : ''}
+              </p>
+              {getLocalizedProductPromotion(product, language) && (
+                <p className="text-sky-800 font-semibold pt-1.5 border-t border-sky-200/70">
+                  {t.promoLabel}: {getLocalizedProductPromotion(product, language)}
+                </p>
+              )}
+            </div>
+
+            <div className="bg-gradient-to-r from-sky-50 via-white to-cyan-50 border border-sky-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <StoreLogoAvatar store={storeMeta.store} size="md" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-sky-950 truncate">
+                    {storeMeta.storeName}
+                  </p>
+                  <p className="text-xs text-slate-600 truncate">
+                    {storeMeta.store.city[language]} · ★ {storeMeta.rating.toFixed(1)} · {t.soldCountPrefix}{' '}
+                    {storeMeta.soldCount.toLocaleString('en-US')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                {onViewStoreProducts && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetStore = storeMeta.store;
+                      onClose();
+                      onViewStoreProducts(targetStore);
+                    }}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <Store className="w-3.5 h-3.5 shrink-0" />
+                    <span>{pdpLabels.same_store}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onOpenStoreChat?.(storeMeta.store, product)}
+                  className="ms-customer-cta flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>ແຊັດກັບທາງຮ້ານ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Customer Reviews & Feedback Comments Section */}
-          <div className="bg-[#FAFDFF] sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-5">
+          <div
+            ref={reviewsSectionRef}
+            className="bg-[#FAFDFF] sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-5 scroll-mt-4"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
@@ -1711,9 +2034,192 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Category 2.5: Infinite Scroll Similar Products below Reviews & Price */}
-          <div className="bg-white sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Category 2.5: Recommended Horizontal Shelf + Infinite Scroll Similar Products */}
+          <div
+            ref={recommendedSectionRef}
+            className="bg-white sm:rounded-3xl border-y sm:border border-sky-100 p-4 sm:p-7 space-y-5 scroll-mt-4"
+          >
+            {/* Lazada-style Horizontal Swipeable Shelf: From Same Store / Similar Items */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  data-horizontal-scroll="true"
+                  className="flex items-center gap-4 overflow-x-auto no-scrollbar"
+                >
+                  {sameStoreProducts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShelfTab('same_store');
+                        shelfScrollRef.current?.scrollTo({
+                          left: 0,
+                          behavior: 'smooth',
+                        });
+                      }}
+                      className={`shrink-0 pb-1.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                        shelfTab === 'same_store'
+                          ? 'border-[#0284C7] text-[#0284C7] font-extrabold'
+                          : 'border-transparent text-slate-500 hover:text-sky-700 font-semibold'
+                      }`}
+                    >
+                      {pdpLabels.same_store} ({sameStoreProducts.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShelfTab('similar');
+                      shelfScrollRef.current?.scrollTo({
+                        left: 0,
+                        behavior: 'smooth',
+                      });
+                    }}
+                    className={`shrink-0 pb-1.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                      shelfTab === 'similar' || sameStoreProducts.length === 0
+                        ? 'border-[#0284C7] text-[#0284C7] font-extrabold'
+                        : 'border-transparent text-slate-500 hover:text-sky-700 font-semibold'
+                    }`}
+                  >
+                    {pdpLabels.similar}
+                  </button>
+                </div>
+
+                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      shelfScrollRef.current?.scrollBy({
+                        left: -260,
+                        behavior: 'smooth',
+                      })
+                    }
+                    aria-label="Scroll shelf left"
+                    className="w-8 h-8 rounded-full border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-sky-800 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      shelfScrollRef.current?.scrollBy({
+                        left: 260,
+                        behavior: 'smooth',
+                      })
+                    }
+                    aria-label="Scroll shelf right"
+                    className="w-8 h-8 rounded-full border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-sky-800 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={shelfScrollRef}
+                data-horizontal-scroll="true"
+                className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-2"
+              >
+                {(shelfTab === 'same_store' && sameStoreProducts.length > 0
+                  ? sameStoreProducts
+                  : similarPool.slice(0, 14)
+                ).map((item) => {
+                  const itemStore = getProductStoreMeta(item, language, stores);
+                  const itemInCart = cartQuantityByProductId[item.id] || 0;
+                  const itemIsGrouped =
+                    item.productType === 'grouped' &&
+                    Boolean(item.groupedItems && item.groupedItems.length > 0);
+                  const defaultItemSize = item.sizes?.[1] || item.sizes?.[0];
+                  const itemOut = item.stock <= 0;
+
+                  return (
+                    <article
+                      key={`shelf-${shelfTab}-${item.id}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenSimilar(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleOpenSimilar(item);
+                        }
+                      }}
+                      className="group w-[152px] sm:w-[176px] shrink-0 snap-start bg-[#FAFDFF] hover:bg-white border border-sky-100 hover:border-sky-300 rounded-2xl overflow-hidden flex flex-col justify-between shadow-2xs hover:shadow-md transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500"
+                    >
+                      <ProductMediaBox
+                        compact
+                        product={item}
+                        language={language}
+                        className="aspect-square w-full border-b border-sky-50"
+                      />
+
+                      <div className="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                        <p className="text-xs font-bold text-slate-900 group-hover:text-sky-700 line-clamp-2 leading-snug">
+                          {getLocalizedProductName(item, language)}
+                        </p>
+
+                        <div className="flex items-end justify-between gap-1.5 pt-0.5">
+                          <div className="min-w-0 space-y-0.5">
+                            <span className="block font-mono-tabular text-xs sm:text-sm font-extrabold text-[#0369A1] truncate leading-tight">
+                              {formatPrice(item.price)}
+                            </span>
+                            <div className="flex items-center gap-1 text-[10px] text-slate-500 leading-none">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                              <span className="font-bold text-amber-600 font-mono-tabular shrink-0">
+                                {itemStore.rating.toFixed(1)}
+                              </span>
+                              {itemStore.soldCount > 0 && (
+                                <span className="font-mono-tabular truncate">
+                                  · {itemStore.soldCount.toLocaleString('en-US')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={itemOut}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (itemIsGrouped) {
+                                handleOpenSimilar(item);
+                                return;
+                              }
+                              onAddToCart(
+                                item,
+                                item.variants[0],
+                                1,
+                                defaultItemSize,
+                                e.currentTarget.getBoundingClientRect(),
+                                item.brandOptions?.[0]
+                              );
+                            }}
+                            aria-label={t.addToCartBtn}
+                            className={`relative rounded-xl disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-95 ${
+                              itemInCart > 0
+                                ? 'h-7 px-1.5 gap-0.5 bg-slate-950 hover:bg-slate-900 text-white border border-slate-800'
+                                : 'w-7 h-7 bg-[#0284C7] hover:bg-[#0369A1] text-white'
+                            }`}
+                          >
+                            {itemInCart > 0 ? (
+                              <>
+                                <ShoppingCart className="w-3 h-3 shrink-0" />
+                                <span className="text-[10px] font-mono-tabular font-extrabold leading-none">
+                                  {itemInCart}
+                                </span>
+                              </>
+                            ) : (
+                              <Plus className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sky-100">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
                   <Sparkles className="w-4 h-4" />
@@ -1754,6 +2260,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   >
                     <div className="space-y-2 w-full">
                       <ProductMediaBox
+                        compact
                         product={simProd}
                         language={language}
                         className="aspect-square rounded-xl border border-sky-50"

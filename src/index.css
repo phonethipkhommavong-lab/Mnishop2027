@@ -79,6 +79,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes cartPopBounce {
   0% {
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
@@ -530,6 +539,11 @@ html[data-theme="dark"] #pdp-cart-button img {
 }
 html[data-theme="dark"] .animate-cart-plus-one {
   color: #38bdf8 !important;
+}
+
+html[data-theme="dark"] [data-pdp-tabs="true"] {
+  background: rgba(15, 28, 50, 0.94) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.22) !important;
 }
 
 /* Customer Mini Shop Circular Logo: natural pastel-cyan contrast on dark surfaces without drop-shadow washout */
