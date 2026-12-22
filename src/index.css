@@ -546,11 +546,44 @@ html[data-theme="dark"] [data-pdp-tabs="true"] {
   border-bottom-color: rgba(148, 163, 184, 0.22) !important;
 }
 
-html[data-theme="dark"] [data-settings-header="true"],
+/* Settings View — Stitch Ambient Canvas & Surface Styling */
+[data-settings-canvas="true"] {
+  background-image:
+    radial-gradient(circle at 14% 20%, rgba(2, 132, 199, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 30%, rgba(0, 97, 148, 0.11), transparent 46%),
+    radial-gradient(circle at 50% 88%, rgba(2, 132, 199, 0.08), transparent 42%);
+}
+
+html[data-theme="dark"] [data-settings-canvas="true"] {
+  background-image:
+    radial-gradient(circle at 14% 20%, rgba(2, 132, 199, 0.24), transparent 44%),
+    radial-gradient(circle at 86% 30%, rgba(0, 123, 185, 0.18), transparent 46%);
+}
+
 html[data-theme="dark"] [data-settings-card="true"] {
-  background: linear-gradient(155deg, rgba(18, 32, 56, 0.94) 0%, rgba(13, 24, 44, 0.96) 100%) !important;
+  background: #152035 !important;
   border-color: rgba(148, 163, 184, 0.24) !important;
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.55) !important;
+  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme="dark"] [data-settings-row="sky"] {
+  background: rgba(2, 132, 199, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+}
+
+html[data-theme="dark"] [data-settings-row="violet"] {
+  background: rgba(124, 58, 237, 0.14) !important;
+  border-color: rgba(167, 139, 250, 0.32) !important;
+}
+
+html[data-theme="dark"] [data-settings-row="danger"] {
+  background: rgba(225, 29, 72, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.36) !important;
+}
+
+html[data-theme="dark"] [data-settings-footer="true"] {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-top-color: rgba(148, 163, 184, 0.22) !important;
 }
 
 /* Customer Mini Shop Circular Logo: natural pastel-cyan contrast on dark surfaces without drop-shadow washout */
