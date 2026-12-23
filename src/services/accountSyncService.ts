@@ -50,6 +50,7 @@ export interface SyncedAccountState {
 
 export interface SharedStorefrontSnapshot {
   stores?: StoreProfile[];
+  deletedStoreIds?: string[];
   products?: Product[];
   bankSettings?: BankAccountSettings;
   chats?: Record<string, StoreChatMessage[]>;

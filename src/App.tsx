@@ -97,8 +97,10 @@ import {
   adminUpdateCustomerKycInCloud,
   deductCustomerCheckoutBenefitsInCloud,
   deleteAllOrdersFromCloud,
+  deleteCustomerFromCloud,
   deleteOrderFromCloud,
   deleteProductFromCloud,
+  deleteStoreFromCloud,
   deleteTestOrdersBeforeCutoffFromCloud,
   deleteVoucherFromCloud,
   ensureAndLoadUserCloudAccount,
@@ -131,6 +133,7 @@ import {
   SubmitShopApplicationPayload,
   addAdminExpenseOnServer,
   adminApproveShopApplicationOnServer,
+  adminBulkCustomersActionOnServer,
   adminClearAllOrdersOnServer,
   adminCreateCustomerOnServer,
   adminDeleteCustomerOnServer,
@@ -3224,6 +3227,7 @@ export default function App() {
                   const c = isOwner
                     ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
                     : raw;
+                  if (!isOwner && deletedCustomerIdsRef.current.has(c.customerId)) return;
                   byId.set(c.customerId, c);
                 });
                 // Keep richer local details for currently active profile
@@ -3232,6 +3236,7 @@ export default function App() {
                   const c = isOwner
                     ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
                     : raw;
+                  if (!isOwner && deletedCustomerIdsRef.current.has(c.customerId)) return;
                   const existing = byId.get(c.customerId);
                   if (!existing) {
                     byId.set(c.customerId, c);
@@ -4818,7 +4823,11 @@ export default function App() {
     (storeId: string) => {
       const nextStores = deleteStoreProfile(storeId);
       setStores(nextStores);
-      void syncAdminStorefrontToServer({ stores: nextStores });
+      void deleteStoreFromCloud(storeId);
+      void syncAdminStorefrontToServer({
+        stores: nextStores,
+        deletedStoreIds: [storeId],
+      });
       showToast('ລຶບຮ້ານຄ້າອອກຈາກລະບົບຮຽບຮ້ອຍແລ້ວ');
     },
     [showToast]
@@ -5647,11 +5656,10 @@ export default function App() {
         showToast('ບັນຊີຫຼັກ Admin-2005 ຖືກລັອກ ບໍ່ສາມາດລຶບ ຫຼື ບລັອກໄດ້');
         return;
       }
-      try {
-        await adminDeleteCustomerOnServer(customerId);
-      } catch {
-        // Still remove locally if cold serverless container didn't have this record
-      }
+      await Promise.allSettled([
+        adminDeleteCustomerOnServer(customerId),
+        deleteCustomerFromCloud(targetCustomer?.firebaseUid, customerId),
+      ]);
       if (targetCustomer?.phone) {
         removeLocalCustomerAuthRehydrate(targetCustomer.phone);
       }
@@ -5670,6 +5678,60 @@ export default function App() {
       showToast(`ລຶບບັນຊີລູກຄ້າ ${customerId} ຮຽບຮ້ອຍແລ້ວ`);
     },
     [removeLocalCustomerAuthRehydrate, showToast]
+  );
+
+  const handleBulkDeleteCustomers = useCallback(
+    async (
+      customerIds: string[],
+      password: string
+    ): Promise<{ affected: number }> => {
+      const targets = customerIds
+        .map((id) => ({
+          id,
+          record: registeredCustomersRef.current.find((c) => c.customerId === id),
+        }))
+        .filter(
+          ({ id, record }) =>
+            Boolean(id) &&
+            id !== PRIMARY_ADMIN_MEMBER_ID &&
+            id !== 'super_admin' &&
+            !isPrimaryOwnerCustomer(record)
+        );
+      if (targets.length === 0) {
+        return { affected: 0 };
+      }
+      const targetIds = targets.map((t) => t.id);
+      const res = await adminBulkCustomersActionOnServer({
+        action: 'delete',
+        customerIds: targetIds,
+        password,
+      });
+      await Promise.allSettled(
+        targets.map(({ id, record }) =>
+          deleteCustomerFromCloud(record?.firebaseUid, id)
+        )
+      );
+      const deletedSet = new Set(targetIds);
+      targets.forEach(({ id, record }) => {
+        if (record?.phone) {
+          removeLocalCustomerAuthRehydrate(record.phone);
+        }
+        deletedCustomerIdsRef.current.add(id);
+      });
+      safeWriteStorage(
+        DELETED_CUSTOMER_IDS_STORAGE_KEY,
+        Array.from(deletedCustomerIdsRef.current),
+        100_000
+      );
+      setRegisteredCustomers((prev) =>
+        prev.filter((c) => !deletedSet.has(c.customerId))
+      );
+      setSheetCustomers((prev) =>
+        prev.filter((c) => !deletedSet.has(c.customerId))
+      );
+      return { affected: Math.max(res.affected || 0, targetIds.length) };
+    },
+    [removeLocalCustomerAuthRehydrate]
   );
 
   const handleExportFinanceReportToGoogleSheets = useCallback(
@@ -10050,6 +10112,7 @@ export default function App() {
               onAdminUpdateCustomer={handleAdminUpdateCustomer}
               onToggleBlockCustomer={handleToggleBlockCustomer}
               onDeleteCustomer={handleDeleteCustomer}
+              onBulkDeleteCustomers={handleBulkDeleteCustomers}
               orders={orders}
               onOpenReceipt={(order) => setReceiptOrderId(order.orderId)}
               onConfirmBankPaymentReceived={handleConfirmBankPaymentReceived}
@@ -10987,6 +11050,7 @@ export default function App() {
               onAdminUpdateCustomer={handleAdminUpdateCustomer}
               onToggleBlockCustomer={handleToggleBlockCustomer}
               onDeleteCustomer={handleDeleteCustomer}
+              onBulkDeleteCustomers={handleBulkDeleteCustomers}
               orders={orders}
               onOpenReceipt={(order) => setReceiptOrderId(order.orderId)}
               onConfirmBankPaymentReceived={handleConfirmBankPaymentReceived}

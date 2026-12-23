@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
+import { downloadStyledFinanceExcel } from '../../utils/styledFinanceExcelExport';
 import {
   BarChart3,
   CheckCircle2,
@@ -424,69 +424,53 @@ export const MonthlyFinanceStackedChart: React.FC<
       // Fall through cleanly to local Google Sheets-ready .xlsx download so export ALWAYS works 1-click
     }
 
-    // Guaranteed 1-click fallback: Download Google Sheets-ready .xlsx workbook + direct sheets.new open link
+    // Guaranteed 1-click fallback: Download professionally styled Google Sheets-ready .xlsx workbook + direct sheets.new open link
     try {
-      const wb = XLSX.utils.book_new();
-      const sheetMatrix: (string | number)[][] = [
-        [reportTitle],
-        [`ປະຈຳເດືອນ: ${activeMonth.fullLabel} ${selectedYear}`],
-        [],
+      await downloadStyledFinanceExcel({
+        fileName: `MiniShop_Finance_${selectedYear}-${monthNum}.xlsx`,
+        sheetTabName: `ລາຍງານການເງິນ_${selectedYear}-${monthNum}`,
+        reportTitle,
+        subtitleLeft: `ປະຈຳເດືອນ: ${activeMonth.fullLabel} ${selectedYear}`,
+        subtitleRight: titlePrefix,
         headers,
-        ...payload.rows,
-        [],
-        ['ສະຫຼຸບປະຈຳເດືອນ', 'ຈຳນວນ'],
-        ...summaryRows,
-      ];
-      const ws = XLSX.utils.aoa_to_sheet(sheetMatrix);
-      ws['!cols'] = [
-        { wch: 22 },
-        { wch: 18 },
-        { wch: 14 },
-        { wch: 18 },
-        { wch: 28 },
-        { wch: 36 },
-        { wch: 32 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-      ];
-      XLSX.utils.book_append_sheet(
-        wb,
-        ws,
-        `ລາຍງານການເງິນ_${selectedYear}-${monthNum}`
-      );
-      if (monthProductSales.length > 0) {
-        const wsProd = XLSX.utils.aoa_to_sheet([
-          ['ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ (Product Sales Summary)'],
-          [`ປະຈຳເດືອນ: ${activeMonth.fullLabel} ${selectedYear}`],
-          [],
-          ['ຊື່ສິນຄ້າ', 'ຈຳນວນຂາຍໄດ້ (ຊິ້ນ)', 'ຈຳນວນຍົກເລີກ (ຊິ້ນ)', 'ຍອດຂາຍລວມ (ກີບ)', 'ລິ້ງຮູບສິນຄ້າ'],
-          ...monthProductSales.map((p) => [
-            p.name,
-            p.qtySold,
-            p.cancelledQty,
-            p.totalRevenue,
-            resolvePublicImageUrlForSheets(p.image) || '-',
-          ]),
-        ]);
-        wsProd['!cols'] = [
-          { wch: 36 },
-          { wch: 20 },
-          { wch: 20 },
-          { wch: 20 },
-          { wch: 46 },
-        ];
-        XLSX.utils.book_append_sheet(wb, wsProd, 'ສະຫຼຸບຍອດຂາຍສິນຄ້າ');
-      }
-      XLSX.writeFile(
-        wb,
-        `MiniShop_Finance_${selectedYear}-${monthNum}.xlsx`
-      );
+        rows: payload.rows,
+        rowStatuses: payload.rowStatuses,
+        grandTotalsRow: [
+          'ສະຫຼຸບຍອດລວມ',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          activeMonth.sales,
+          activeMonth.cost,
+          activeMonth.expenses + activeMonth.shipping,
+          monthCancelledTotal,
+          activeMonth.netProfit,
+        ],
+        summaryTitle: 'ສະຫຼຸບປະຈຳເດືອນ (Monthly Summary)',
+        summaryRows,
+        bankColIndex: 4,
+        incomeColIndex: 7,
+        costColIndex: 8,
+        expenseColIndex: 9,
+        cancelledColIndex: 10,
+        profitColIndex: 11,
+        productSalesRows: monthProductSales.map((p) => ({
+          name: p.name,
+          qtySold: p.qtySold,
+          cancelledQty: p.cancelledQty,
+          revenue: p.totalRevenue,
+          imageUrl:
+            p.image && /^data:image\//i.test(p.image)
+              ? p.image
+              : resolvePublicImageUrlForSheets(p.image) || p.image || '',
+        })),
+      });
       setExportStatus({
         type: 'info',
-        message: `ດາວໂຫຼດໄຟລ໌ຕາຕະລາງສຳລັບ Google Sheets ປະຈຳເດືອນ ${activeMonth.fullLabel} ${selectedYear} ແລ້ວ (ສາມາດນຳເຂົ້າ Google Sheets ໄດ້ທັນທີ)`,
+        message: `ດາວໂຫຼດໄຟລ໌ຕາຕະລາງສຳລັບ Google Sheets ປະຈຳເດືອນ ${activeMonth.fullLabel} ${selectedYear} (ຈັດຮູບແບບສຳເລັດຮູບແລ້ວ) — ນຳເຂົ້າ Google Sheets ໄດ້ທັນທີ`,
         url: 'https://sheets.new',
       });
     } finally {

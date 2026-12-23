@@ -139,6 +139,10 @@ interface AdminBackendSectionProps {
     blocked: boolean
   ) => Promise<void>;
   onDeleteCustomer?: (customerId: string) => Promise<void>;
+  onBulkDeleteCustomers?: (
+    customerIds: string[],
+    password: string
+  ) => Promise<{ affected: number }>;
   // Orders & Bills
   orders: OrderRecord[];
   onOpenReceipt: (order: OrderRecord) => void;
@@ -265,6 +269,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
   onAdminUpdateCustomer,
   onToggleBlockCustomer,
   onDeleteCustomer,
+  onBulkDeleteCustomers,
   orders,
   onOpenReceipt,
   onConfirmBankPaymentReceived,
@@ -1263,6 +1268,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             onAdminUpdateCustomer={onAdminUpdateCustomer}
             onToggleBlockCustomer={onToggleBlockCustomer}
             onDeleteCustomer={onDeleteCustomer}
+            onBulkDeleteCustomers={onBulkDeleteCustomers}
             onCustomersBulkUpdated={onCustomersBulkUpdated}
           />
         )}
@@ -1379,6 +1385,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             stores={stores}
             shopApplications={shopApplications}
             onFullShopOwnerCreated={onAdminFullShopOwnerCreated}
+            onDeleteStore={isEffectiveShopOwner ? undefined : onDeleteStore}
             onImpersonateShopOwner={(owner, targetTab) => {
               setImpersonatingOwner(owner);
               const fallbackTab: AdminTabId =

@@ -2671,7 +2671,7 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
                   <span>ແກ້ໄຂຊື່ຮ້ານ</span>
                 </button>
 
-                {!isShopOwnerView && onDeleteStore && stores.length > 1 && (
+                {!isShopOwnerView && onDeleteStore && (
                   <button
                     type="button"
                     onClick={() => {

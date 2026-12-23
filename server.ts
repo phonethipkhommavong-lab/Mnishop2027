@@ -470,6 +470,7 @@ interface StoredPromoAdRecord {
 
 interface SharedStorefrontDb {
   stores?: unknown[];
+  deletedStoreIds?: string[];
   products?: unknown[];
   bankSettings?: Record<string, unknown>;
   chats?: Record<string, unknown[]>;
@@ -2354,6 +2355,7 @@ function isProtectedAdminAccount(
     return true;
   }
   if (!record) return false;
+  if (record.role === 'shop_owner') return false;
   if (String(record.adminId || '').trim() === DEFAULT_SINGLE_ADMIN_ID) return true;
   return phonesMatch(
     String(record.phoneNormalized || record.phone || ''),
@@ -2792,7 +2794,15 @@ function sanitizeSharedForViewer(
   shared: SharedStorefrontDb,
   viewer: SharedViewerContext
 ): SharedStorefrontDb {
-  const cleanStores = filterOutRemovedSampleGameStores(shared.stores);
+  const deletedStoreIdSet = new Set(
+    Array.isArray(shared.deletedStoreIds)
+      ? shared.deletedStoreIds.map((id) => String(id || '').trim()).filter(Boolean)
+      : []
+  );
+  const cleanStores = filterOutRemovedSampleGameStores(shared.stores).filter((s) => {
+    const sid = s && typeof s === 'object' ? String((s as Record<string, unknown>).id || '').trim() : '';
+    return !sid || !deletedStoreIdSet.has(sid);
+  });
   const cleanGameTopUps = filterOutRemovedSampleGameItems(shared.gameTopUps);
 
   if (viewer.viewerType === 'admin') {
@@ -3086,9 +3096,19 @@ export function createApiApp(): express.Express {
       }
     >();
 
+    const deletedStoreIdSet = new Set(
+      Array.isArray(persistentDb.shared.deletedStoreIds)
+        ? persistentDb.shared.deletedStoreIds
+            .map((id) => String(id || '').trim())
+            .filter(Boolean)
+        : []
+    );
+
     const touch = (rawId: unknown) => {
       const id = typeof rawId === 'string' ? rawId.trim() : '';
-      if (!id || existingIds.has(id) || isServerSampleStoreId(id)) return null;
+      if (!id || existingIds.has(id) || deletedStoreIdSet.has(id) || isServerSampleStoreId(id)) {
+        return null;
+      }
       let meta = metaById.get(id);
       if (!meta) {
         meta = {};
@@ -3262,19 +3282,26 @@ export function createApiApp(): express.Express {
 
     let changed = false;
     if (Array.isArray(body.stores) && body.stores.length > 0) {
+      const deletedStoreIdSet = new Set(
+        Array.isArray(persistentDb.shared.deletedStoreIds)
+          ? persistentDb.shared.deletedStoreIds
+              .map((id) => String(id || '').trim())
+              .filter(Boolean)
+          : []
+      );
       const existingStores = Array.isArray(persistentDb.shared.stores)
         ? (persistentDb.shared.stores as Array<Record<string, unknown>>)
         : [];
       const byId = new Map<string, Record<string, unknown>>();
       existingStores.forEach((s) => {
-        if (s && typeof s.id === 'string' && s.id.trim()) {
+        if (s && typeof s.id === 'string' && s.id.trim() && !deletedStoreIdSet.has(s.id.trim())) {
           byId.set(s.id.trim(), s);
         }
       });
       (body.stores as Array<Record<string, unknown>>).forEach((incoming) => {
         if (!incoming || typeof incoming.id !== 'string' || !incoming.id.trim()) return;
         const id = incoming.id.trim();
-        if (isServerSampleStoreId(id)) return;
+        if (isServerSampleStoreId(id) || deletedStoreIdSet.has(id)) return;
         const prev = byId.get(id);
         byId.set(
           id,
@@ -3958,6 +3985,11 @@ export function createApiApp(): express.Express {
       ? (persistentDb.shared.stores as Array<Record<string, unknown>>)
       : [];
     persistentDb.shared.stores = [newStore, ...existingStores].slice(0, 200);
+    if (Array.isArray(persistentDb.shared.deletedStoreIds)) {
+      persistentDb.shared.deletedStoreIds = persistentDb.shared.deletedStoreIds.filter(
+        (sid) => String(sid || '').trim() !== storeId
+      );
+    }
 
     const appRecord: StoredShopApplicationRecord = {
       id: appId,
@@ -5825,9 +5857,46 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    if (Array.isArray(body.stores)) {
-      persistentDb.shared.stores = body.stores.slice(0, 200);
+    const deletedSet = new Set(
+      Array.isArray(persistentDb.shared.deletedStoreIds)
+        ? persistentDb.shared.deletedStoreIds
+            .map((id) => String(id || '').trim())
+            .filter(Boolean)
+        : []
+    );
+    if (Array.isArray(body.deletedStoreIds)) {
+      for (const rawId of body.deletedStoreIds) {
+        const cleanId = sanitizeShortString(rawId, 120);
+        if (cleanId) deletedSet.add(cleanId);
+      }
     }
+    if (Array.isArray(body.stores)) {
+      for (const s of body.stores) {
+        const sid =
+          s && typeof s === 'object'
+            ? String((s as Record<string, unknown>).id || '').trim()
+            : '';
+        if (sid) deletedSet.delete(sid);
+      }
+      persistentDb.shared.stores = body.stores
+        .filter((s) => {
+          const sid =
+            s && typeof s === 'object'
+              ? String((s as Record<string, unknown>).id || '').trim()
+              : '';
+          return !sid || !deletedSet.has(sid);
+        })
+        .slice(0, 200);
+    } else if (deletedSet.size > 0 && Array.isArray(persistentDb.shared.stores)) {
+      persistentDb.shared.stores = persistentDb.shared.stores.filter((s) => {
+        const sid =
+          s && typeof s === 'object'
+            ? String((s as Record<string, unknown>).id || '').trim()
+            : '';
+        return !sid || !deletedSet.has(sid);
+      });
+    }
+    persistentDb.shared.deletedStoreIds = Array.from(deletedSet).slice(-500);
     if (Array.isArray(body.products)) {
       persistentDb.shared.products = body.products.slice(0, 500);
       if (!Array.isArray(body.stores)) {

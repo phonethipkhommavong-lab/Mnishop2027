@@ -56,6 +56,7 @@ import {
 
 function isPrimaryAdminRow(acc: Partial<ManagedAdminAccount> | null | undefined): boolean {
   if (!acc) return false;
+  if (acc.role === 'shop_owner') return false;
   return Boolean(
     acc.isSuperAdmin ||
       acc.id === 'super_admin' ||
@@ -80,6 +81,7 @@ interface AdminRolesManagerTabProps {
     store: StoreProfile;
     application: ShopApplicationRecord;
   }) => void;
+  onDeleteStore?: (storeId: string) => void;
 }
 
 export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
@@ -88,6 +90,7 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
   shopApplications = [],
   onImpersonateShopOwner,
   onFullShopOwnerCreated,
+  onDeleteStore,
 }) => {
   const isSuperAdmin = currentRole === 'super_admin';
   const [accounts, setAccounts] = useState<ManagedAdminAccount[]>([]);
@@ -483,10 +486,28 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
     }
   };
 
-  const handleDeleteAccount = async (id: string) => {
+  const handleDeleteAccount = async (id: string, linkedStoreId?: string) => {
     setError(null);
     try {
+      const targetAcc = accounts.find((a) => a.id === id);
+      const resolvedStoreId = linkedStoreId || targetAcc?.storeId;
+      if (id.startsWith('store-impersonate-')) {
+        const sid = resolvedStoreId || id.slice('store-impersonate-'.length);
+        if (sid && onDeleteStore) {
+          onDeleteStore(sid);
+        }
+        setConfirmDeleteId(null);
+        setFeedback('ລຶບຮ້ານຄ້າອອກຈາກລະບົບຮຽບຮ້ອຍແລ້ວ');
+        return;
+      }
       await deleteManagedAdminAccount(id);
+      if (
+        (targetAcc?.role === 'shop_owner' || Boolean(linkedStoreId)) &&
+        resolvedStoreId &&
+        onDeleteStore
+      ) {
+        onDeleteStore(resolvedStoreId);
+      }
       setAccounts((prev) => {
         const next = prev.filter((a) => a.id !== id);
         try {
@@ -1542,7 +1563,7 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                       <button
                         type="button"
                         onClick={async () => {
-                          await handleDeleteAccount(inspectedAccount.id);
+                          await handleDeleteAccount(inspectedAccount.id, inspectedAccount.storeId);
                           setInspectedAccount(null);
                         }}
                         className="px-3 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer"

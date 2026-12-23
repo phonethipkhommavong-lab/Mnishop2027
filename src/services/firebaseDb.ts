@@ -1428,6 +1428,58 @@ export async function deleteVoucherFromCloud(voucherId: string): Promise<void> {
   }
 }
 
+export async function deleteCustomerFromCloud(
+  firebaseUid: string | undefined,
+  customerId: string
+): Promise<boolean> {
+  const safeId = String(customerId || '').trim();
+  if (!safeId || safeId === PRIMARY_ADMIN_MEMBER_ID || safeId === 'super_admin') {
+    return false;
+  }
+  try {
+    const uidsToDelete = new Set<string>();
+    const cleanUid = String(firebaseUid || '').trim();
+    if (cleanUid) {
+      uidsToDelete.add(cleanUid);
+    }
+    try {
+      const q = query(collection(db, 'users'), where('customerId', '==', safeId));
+      const snap = await getDocs(q);
+      snap.forEach((docSnap) => {
+        if (docSnap.id) {
+          uidsToDelete.add(docSnap.id);
+        }
+      });
+    } catch {
+      // Fall back to direct firebaseUid deletion if query is unavailable
+    }
+    if (uidsToDelete.size === 0) {
+      return false;
+    }
+    for (const uid of uidsToDelete) {
+      await Promise.allSettled([
+        deleteDoc(doc(db, 'users', uid, 'private', 'profile')),
+        deleteDoc(doc(db, 'users', uid, 'state', 'workspace')),
+        deleteDoc(doc(db, 'users', uid)),
+      ]);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteStoreFromCloud(storeId: string): Promise<boolean> {
+  const safeId = sanitizeId(String(storeId || '').trim(), 'store');
+  if (!safeId) return false;
+  try {
+    await deleteDoc(doc(db, 'stores', safeId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function redeemVoucherInCloud(
   voucherId: string
 ): Promise<{ ok: boolean; reason?: string }> {

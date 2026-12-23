@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
+import { downloadStyledFinanceExcel } from '../../utils/styledFinanceExcelExport';
 import {
   ArrowLeft,
   Ban,
@@ -902,20 +902,23 @@ export const FinanceReportFullscreenModal: React.FC<
     }
   };
 
-  // Export 2: Excel (.xlsx)
-  const handleExportExcel = () => {
+  // Export 2: Styled Excel (.xlsx) ready for Google Sheets & Excel
+  const handleExportExcel = async () => {
     setIsExportingExcel(true);
     setExportFeedback(null);
     try {
-      const { headers, rows, summaryRows } = buildTableMatrix();
-      const sheetData: Array<Array<string | number>> = [
-        [reportTitle],
-        [`ຊ່ວງເວລາ: ${dateRangeLabel}`, `ໝວດໝູ່: ${activeCategoryLabel}`],
-        [],
+      const { headers, rows, summaryRows, rowStatuses } = buildTableMatrix();
+
+      await downloadStyledFinanceExcel({
+        fileName: `MiniShop_Finance_Report_${toDateInputString(new Date())}.xlsx`,
+        sheetTabName: 'ລາຍງານການເງິນ',
+        reportTitle,
+        subtitleLeft: `ຊ່ວງເວລາ: ${dateRangeLabel}`,
+        subtitleRight: `ໝວດໝູ່: ${activeCategoryLabel}`,
         headers,
-        ...rows,
-        [],
-        [
+        rows,
+        rowStatuses,
+        grandTotalsRow: [
           'ສະຫຼຸບຍອດລວມ',
           '',
           '',
@@ -929,61 +932,29 @@ export const FinanceReportFullscreenModal: React.FC<
           totals.totalCancelled,
           totals.netProfit,
         ],
-        [],
-        ...summaryRows,
-      ];
-
-      const ws = XLSX.utils.aoa_to_sheet(sheetData);
-      ws['!cols'] = [
-        { wch: 22 },
-        { wch: 18 },
-        { wch: 14 },
-        { wch: 18 },
-        { wch: 28 },
-        { wch: 36 },
-        { wch: 32 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 18 },
-      ];
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'ລາຍງານການເງິນ');
-
-      if (productSalesSummary.length > 0) {
-        const prodSheetData: Array<Array<string | number>> = [
-          ['ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ (Product Sales Summary)'],
-          [`ຊ່ວງເວລາ: ${dateRangeLabel}`, `ລາຍການ: ${productSalesSummary.length}`],
-          [],
-          ['ຊື່ສິນຄ້າ', 'ຈຳນວນຂາຍໄດ້ (ຊິ້ນ)', 'ຈຳນວນຍົກເລີກ (ຊິ້ນ)', 'ຍອດຂາຍລວມ (ກີບ)', 'ລິ້ງຮູບສິນຄ້າ'],
-          ...productSalesSummary.map((p) => [
-            p.name,
-            p.qtySold,
-            p.cancelledQty,
-            p.totalRevenue,
-            resolvePublicImageUrlForSheets(p.image) || '-',
-          ]),
-        ];
-        const wsProd = XLSX.utils.aoa_to_sheet(prodSheetData);
-        wsProd['!cols'] = [
-          { wch: 36 },
-          { wch: 20 },
-          { wch: 20 },
-          { wch: 20 },
-          { wch: 46 },
-        ];
-        XLSX.utils.book_append_sheet(wb, wsProd, 'ສະຫຼຸບຍອດຂາຍສິນຄ້າ');
-      }
-
-      XLSX.writeFile(
-        wb,
-        `MiniShop_Finance_Report_${toDateInputString(new Date())}.xlsx`
-      );
+        summaryTitle: 'ສະຫຼຸບພາບລວມການເງິນ (Summary)',
+        summaryRows,
+        bankColIndex: 4,
+        costColIndex: 7,
+        incomeColIndex: 8,
+        expenseColIndex: 9,
+        cancelledColIndex: 10,
+        profitColIndex: 11,
+        productSalesRows: productSalesSummary.map((p) => ({
+          name: p.name,
+          qtySold: p.qtySold,
+          cancelledQty: p.cancelledQty,
+          revenue: p.totalRevenue,
+          imageUrl:
+            p.image && /^data:image\//i.test(p.image)
+              ? p.image
+              : resolvePublicImageUrlForSheets(p.image) || p.image || '',
+        })),
+      });
 
       setExportFeedback({
         type: 'success',
-        message: 'ດາວໂຫຼດໄຟລ໌ Excel (.xlsx) ສຳເລັດແລ້ວ',
+        message: 'ດາວໂຫຼດໄຟລ໌ Excel (.xlsx) ທີ່ຈັດຮູບແບບສຳເລັດຮູບແລ້ວ',
       });
     } catch (err) {
       setExportFeedback({

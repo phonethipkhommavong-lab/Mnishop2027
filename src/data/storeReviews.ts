@@ -245,12 +245,14 @@ export function applyRemoteStores(remoteStores: StoreProfile[]): StoreProfile[] 
     return getAllStores();
   }
   const overrides = readStoreOverridesMap();
+  const deletedIds = readDeletedStoreIds();
   remoteStores.forEach((store) => {
     if (
       store &&
       typeof store.id === 'string' &&
       store.id &&
-      !REMOVED_SAMPLE_STORE_IDS.has(store.id)
+      !REMOVED_SAMPLE_STORE_IDS.has(store.id) &&
+      !deletedIds.has(store.id)
     ) {
       const prev = overrides[store.id];
       // Non-destructive merge so minimal Firestore docs never erase bannerUrl/shopType/shopCode/isCustom

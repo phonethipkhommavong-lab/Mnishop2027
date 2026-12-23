@@ -1135,12 +1135,7 @@ export async function exportFinanceReportToSheet(
     const summaryStartRow = dataEndRow + 1;
     const summaryEndRow = summaryStartRow + payload.summaryRows.length;
 
-    // Reset old merges and freeze top 4 rows
-    styleRequests.push({
-      unmergeCells: {
-        range: { sheetId: mainSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 15 },
-      },
-    });
+    // Freeze top 4 rows
     styleRequests.push({
       updateSheetProperties: {
         properties: {
@@ -1240,6 +1235,27 @@ export async function exportFinanceReportToSheet(
         },
       });
 
+      if (colCount >= 12) {
+        styleRequests.push({
+          repeatCell: {
+            range: {
+              sheetId: mainSheetId,
+              startRowIndex: dataStartRow,
+              endRowIndex: dataEndRow,
+              startColumnIndex: 7,
+              endColumnIndex: 12,
+            },
+            cell: {
+              userEnteredFormat: {
+                horizontalAlignment: 'RIGHT',
+                numberFormat: { type: 'NUMBER', pattern: '#,##0' },
+              },
+            },
+            fields: 'userEnteredFormat(horizontalAlignment,numberFormat)',
+          },
+        });
+      }
+
       payload.rows.forEach((_row, idx) => {
         const status = payload.rowStatuses?.[idx];
         const rowIdx = dataStartRow + idx;
@@ -1310,6 +1326,24 @@ export async function exportFinanceReportToSheet(
           fields: 'userEnteredFormat(backgroundColor,verticalAlignment,textFormat)',
         },
       });
+      styleRequests.push({
+        repeatCell: {
+          range: {
+            sheetId: mainSheetId,
+            startRowIndex: summaryStartRow,
+            endRowIndex: summaryEndRow,
+            startColumnIndex: 1,
+            endColumnIndex: 2,
+          },
+          cell: {
+            userEnteredFormat: {
+              horizontalAlignment: 'RIGHT',
+              numberFormat: { type: 'NUMBER', pattern: '#,##0' },
+            },
+          },
+          fields: 'userEnteredFormat(horizontalAlignment,numberFormat)',
+        },
+      });
       addGridBorders(mainSheetId, summaryStartRow, summaryEndRow, 0, Math.min(colCount, 4));
     }
 
@@ -1362,11 +1396,6 @@ export async function exportFinanceReportToSheet(
   if (hasProducts && typeof productSheetId === 'number') {
     const pCount = payload.productSalesRows!.length;
     const pCols = 5;
-    styleRequests.push({
-      unmergeCells: {
-        range: { sheetId: productSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: pCols },
-      },
-    });
     styleRequests.push({
       updateSheetProperties: {
         properties: { sheetId: productSheetId, gridProperties: { frozenRowCount: 4 } },
@@ -1520,6 +1549,47 @@ export async function exportFinanceReportToSheet(
         fields: 'pixelSize',
       },
     });
+  }
+
+  const unmergeRequests: Array<Record<string, unknown>> = [];
+  if (typeof mainSheetId === 'number') {
+    unmergeRequests.push({
+      unmergeCells: {
+        range: {
+          sheetId: mainSheetId,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: Math.max(colCount, 15),
+        },
+      },
+    });
+  }
+  if (hasProducts && typeof productSheetId === 'number') {
+    unmergeRequests.push({
+      unmergeCells: {
+        range: {
+          sheetId: productSheetId,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: 5,
+        },
+      },
+    });
+  }
+  if (unmergeRequests.length > 0) {
+    await fetch(
+      `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: unmergeRequests }),
+      }
+    ).catch(() => {});
   }
 
   if (styleRequests.length > 0) {

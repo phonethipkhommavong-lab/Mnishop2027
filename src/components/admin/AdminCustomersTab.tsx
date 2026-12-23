@@ -124,6 +124,10 @@ interface AdminCustomersTabProps {
   ) => Promise<void>;
   onToggleBlockCustomer?: (customerId: string, blocked: boolean) => Promise<void>;
   onDeleteCustomer?: (customerId: string) => Promise<void>;
+  onBulkDeleteCustomers?: (
+    customerIds: string[],
+    password: string
+  ) => Promise<{ affected: number }>;
   onCustomersBulkUpdated?: () => void;
 }
 
@@ -141,6 +145,7 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
   onAdminUpdateCustomer,
   onToggleBlockCustomer,
   onDeleteCustomer,
+  onBulkDeleteCustomers,
   onCustomersBulkUpdated,
 }) => {
   const t = ADMIN_I18N[language] || ADMIN_I18N.lo;
@@ -2508,11 +2513,13 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
         description={`ທ່ານກຳລັງຈະລຶບບັນຊີລູກຄ້າທີ່ເລືອກທັງໝົດ ${selectedCustomerIds.length} ລາຍການ. ກະລຸນາປ້ອນລະຫັດຜ່ານແອັດມິນເພື່ອຢືນຢັນຄວາມປອດໄພ.`}
         confirmLabel={`ຢືນຢັນລຶບ ${selectedCustomerIds.length} ລາຍການ`}
         customSubmitWithPassword={async (password) => {
-          const res = await adminBulkCustomersActionOnServer({
-            action: 'delete',
-            customerIds: selectedCustomerIds,
-            password,
-          });
+          const res = onBulkDeleteCustomers
+            ? await onBulkDeleteCustomers(selectedCustomerIds, password)
+            : await adminBulkCustomersActionOnServer({
+                action: 'delete',
+                customerIds: selectedCustomerIds,
+                password,
+              });
           setCustomerActionBanner(`ລຶບບັນຊີລູກຄ້າ ${res.affected} ລາຍການສຳເລັດແລ້ວ`);
           setSelectedCustomerIds([]);
           onCustomersBulkUpdated?.();
