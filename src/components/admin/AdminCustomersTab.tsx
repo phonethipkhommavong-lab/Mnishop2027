@@ -7,8 +7,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   Eye,
+  EyeOff,
   KeyRound,
   Lock,
   MapPin,
@@ -52,7 +54,10 @@ import {
 } from '../../services/firebaseAuth';
 import { ImageLightboxModal } from '../ImageLightboxModal';
 import { AdminPasswordConfirmModal } from './AdminPasswordConfirmModal';
-import { adminBulkCustomersActionOnServer } from '../../services/accountSyncService';
+import {
+  adminBulkCustomersActionOnServer,
+  adminRevealCustomerPasswordOnServer,
+} from '../../services/accountSyncService';
 import { adminSetCustomerBlockedInCloud } from '../../services/firebaseDb';
 
 function formatOfflineDurationLao(lastActiveAt: number | undefined, nowTs: number): string {
@@ -165,6 +170,19 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
   const [rejectReasonError, setRejectReasonError] = useState('');
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [inspectedCustomerId, setInspectedCustomerId] = useState<string | null>(null);
+  const [revealedPasswords, setRevealedPasswords] = useState<
+    Record<
+      string,
+      {
+        visible: boolean;
+        loading?: boolean;
+        password?: string | null;
+        reason?: string;
+        error?: string;
+      }
+    >
+  >({});
+  const [copiedPassId, setCopiedPassId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTs(Date.now()), 15_000);
@@ -436,6 +454,16 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
         bankAccounts: nextBanks,
         newPassword: cleanPass || undefined,
       });
+      if (cleanPass) {
+        setRevealedPasswords((prev) => ({
+          ...prev,
+          [editingCustomer.customerId]: {
+            visible: true,
+            loading: false,
+            password: cleanPass,
+          },
+        }));
+      }
       setEditingCustomer(null);
       setCustomerActionBanner(`ບັນທຶກການແກ້ໄຂຂໍ້ມູນລູກຄ້າ "${cleanName}" ສຳເລັດແລ້ວ`);
       window.setTimeout(() => setCustomerActionBanner(null), 4000);
@@ -687,10 +715,66 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
     return stats;
   }, [orders]);
 
+  const handleToggleRevealPassword = async (customerId: string) => {
+    const existing = revealedPasswords[customerId];
+    if (existing?.visible && !existing.loading) {
+      setRevealedPasswords((prev) => ({
+        ...prev,
+        [customerId]: { ...existing, visible: false },
+      }));
+      return;
+    }
+    if (existing?.password) {
+      setRevealedPasswords((prev) => ({
+        ...prev,
+        [customerId]: { ...existing, visible: true, error: undefined },
+      }));
+      return;
+    }
+    setRevealedPasswords((prev) => ({
+      ...prev,
+      [customerId]: { visible: true, loading: true },
+    }));
+    try {
+      const res = await adminRevealCustomerPasswordOnServer(customerId);
+      setRevealedPasswords((prev) => ({
+        ...prev,
+        [customerId]: {
+          visible: true,
+          loading: false,
+          password: res.password,
+          reason: res.reason,
+        },
+      }));
+    } catch (err) {
+      setRevealedPasswords((prev) => ({
+        ...prev,
+        [customerId]: {
+          visible: true,
+          loading: false,
+          error:
+            err instanceof Error ? err.message : 'ບໍ່ສາມາດດຶງລະຫັດຜ່ານໄດ້',
+        },
+      }));
+    }
+  };
+
+  const handleCopyPassword = (id: string, value: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(value).catch(() => {});
+    }
+    setCopiedPassId(id);
+    window.setTimeout(() => setCopiedPassId((prev) => (prev === id ? null : prev)), 2000);
+  };
+
   const handleConfirmResetPassword = (customerId: string) => {
     const trimmed = newPassDraft.trim();
     if (trimmed.length < 4) return;
     onResetCustomerPassword(customerId, trimmed);
+    setRevealedPasswords((prev) => ({
+      ...prev,
+      [customerId]: { visible: true, loading: false, password: trimmed },
+    }));
     setResetTargetId(null);
     setNewPassDraft('');
     setResetSuccessId(customerId);
@@ -1336,9 +1420,25 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                         {formatPrice(customer.storeCreditBalance || 0)}
                       </p>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#F8FCFF] border border-sky-100 space-y-1">
+                    <div className="p-3 rounded-xl bg-[#F8FCFF] border border-sky-100 space-y-1.5">
                       <p className="text-slate-500">ລະຫັດຜ່ານບັນຊີ</p>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleRevealPassword(customer.customerId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold cursor-pointer"
+                        >
+                          {revealedPasswords[customer.customerId]?.visible ? (
+                            <EyeOff className="w-3 h-3" />
+                          ) : (
+                            <Eye className="w-3 h-3" />
+                          )}
+                          <span>
+                            {revealedPasswords[customer.customerId]?.visible
+                              ? 'ຊ່ອນລະຫັດຜ່ານ'
+                              : 'ເບິ່ງລະຫັດຜ່ານ'}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -1357,6 +1457,53 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                           </span>
                         )}
                       </div>
+                      {revealedPasswords[customer.customerId]?.visible && (() => {
+                        const rp = revealedPasswords[customer.customerId];
+                        if (rp.loading) {
+                          return (
+                            <p className="text-[11px] text-slate-500 font-semibold">
+                              ກຳລັງດຶງລະຫັດຜ່ານ...
+                            </p>
+                          );
+                        }
+                        if (rp.error) {
+                          return (
+                            <p className="text-[11px] text-rose-600 font-semibold">
+                              {rp.error}
+                            </p>
+                          );
+                        }
+                        if (rp.password) {
+                          return (
+                            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200">
+                              <span className="font-mono-tabular text-xs font-extrabold text-slate-900 select-all break-all">
+                                {rp.password}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyPassword(customer.customerId, rp.password!)
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0 cursor-pointer"
+                              >
+                                {copiedPassId === customer.customerId ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {copiedPassId === customer.customerId ? 'ຄັດລອກແລ້ວ' : 'ຄັດລອກ'}
+                                </span>
+                              </button>
+                            </div>
+                          );
+                        }
+                        return (
+                          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug">
+                            ບັນຊີເກົ່າຖືກເຂົ້າລະຫັດແບບທາງດຽວ — ກົດ &quot;ຕັ້ງລະຫັດຜ່ານໃໝ່&quot; 1 ຄັ້ງ ຫຼື ລໍຖ້າລູກຄ້າເຂົ້າສູ່ລະບົບໃໝ່ ເພື່ອໃຫ້ເບິ່ງລະຫັດຜ່ານໄດ້
+                          </p>
+                        );
+                      })()}
                       {isResetting && (
                         <div className="flex items-center gap-1.5 pt-1">
                           <input

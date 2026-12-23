@@ -4,12 +4,15 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Copy,
   Edit3,
   Eye,
+  EyeOff,
   Film,
   Gamepad2,
   Gem,
   ImagePlus,
+  KeyRound,
   Layers,
   Lock,
   Minus,
@@ -73,6 +76,10 @@ import {
   uploadProductVideoOnServer,
   uploadVideoDirectToR2IfEnabled,
 } from '../../services/accountSyncService';
+import {
+  revealManagedAdminPassword,
+  type RevealedManagedAdminPasswordResult,
+} from '../../services/adminAuthService';
 import { firebaseApp } from '../../services/firebaseAuth';
 import {
   getStorage,
@@ -1218,6 +1225,41 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
     confirmLabel: string;
     onConfirmed: () => void;
   } | null>(null);
+  const [storePassState, setStorePassState] = useState<{
+    storeId: string;
+    visible: boolean;
+    loading?: boolean;
+    data?: RevealedManagedAdminPasswordResult;
+    error?: string;
+  } | null>(null);
+  const [copiedStorePass, setCopiedStorePass] = useState(false);
+
+  const handleToggleRevealStorePassword = async (storeId: string) => {
+    if (
+      storePassState?.storeId === storeId &&
+      storePassState.visible &&
+      !storePassState.loading
+    ) {
+      setStorePassState({ ...storePassState, visible: false });
+      return;
+    }
+    if (storePassState?.storeId === storeId && storePassState.data?.password) {
+      setStorePassState({ ...storePassState, visible: true, error: undefined });
+      return;
+    }
+    setStorePassState({ storeId, visible: true, loading: true });
+    try {
+      const data = await revealManagedAdminPassword({ storeId });
+      setStorePassState({ storeId, visible: true, loading: false, data });
+    } catch (err) {
+      setStorePassState({
+        storeId,
+        visible: true,
+        loading: false,
+        error: err instanceof Error ? err.message : 'ບໍ່ສາມາດດຶງລະຫັດຜ່ານໄດ້',
+      });
+    }
+  };
 
   // Add Game Top-Up Shop Builder inside Store Manager (Admin Only)
   const [showCreateGameShopModal, setShowCreateGameShopModal] = useState(false);
@@ -2671,6 +2713,27 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
                   <span>ແກ້ໄຂຊື່ຮ້ານ</span>
                 </button>
 
+                {!isShopOwnerView && selectedStore && (
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleRevealStorePassword(selectedStore.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {storePassState?.storeId === selectedStore.id &&
+                    storePassState.visible ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <KeyRound className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {storePassState?.storeId === selectedStore.id &&
+                      storePassState.visible
+                        ? 'ຊ່ອນລະຫັດຮ້ານ'
+                        : 'ລະຫັດຜ່ານບັນຊີຮ້ານ'}
+                    </span>
+                  </button>
+                )}
+
                 {!isShopOwnerView && onDeleteStore && (
                   <button
                     type="button"
@@ -2701,6 +2764,73 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Revealed Store Owner Login Credentials & Password Strip (Admin Only) */}
+            {!isShopOwnerView &&
+              selectedStore &&
+              storePassState?.storeId === selectedStore.id &&
+              storePassState.visible && (
+                <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  {storePassState.loading ? (
+                    <span className="text-emerald-800 font-semibold">
+                      ກຳລັງດຶງຂໍ້ມູນລະຫັດຜ່ານບັນຊີຮ້ານ...
+                    </span>
+                  ) : storePassState.error ? (
+                    <span className="text-rose-700 font-semibold">
+                      {storePassState.error}
+                    </span>
+                  ) : storePassState.data?.password ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-3 text-emerald-950">
+                        <span>
+                          Shop Code:{' '}
+                          <strong className="font-mono-tabular">
+                            {storePassState.data.adminId || selectedStore.shopCode || '-'}
+                          </strong>
+                        </span>
+                        <span>
+                          ເບີໂທ:{' '}
+                          <strong className="font-mono-tabular">
+                            {storePassState.data.phone || '-'}
+                          </strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white border border-emerald-300">
+                          ລະຫັດຜ່ານ:{' '}
+                          <strong className="font-mono-tabular text-slate-900 select-all">
+                            {storePassState.data.password}
+                          </strong>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard
+                              .writeText(storePassState.data!.password!)
+                              .catch(() => {});
+                          }
+                          setCopiedStorePass(true);
+                          window.setTimeout(() => setCopiedStorePass(false), 2000);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                      >
+                        {copiedStorePass ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedStorePass ? 'ຄັດລອກແລ້ວ' : 'ຄັດລອກລະຫັດ'}</span>
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-amber-900 font-semibold">
+                      {storePassState.data?.reason === 'not_found'
+                        ? 'ຮ້ານນີ້ຍັງບໍ່ໄດ້ຜູກບັນຊີເຂົ້າລະບົບເຈົ້າຂອງຮ້ານ — ໄປທີ່ເມນູ "ຈັດການແອັດມິນ" ເພື່ອສ້າງບັນຊີ'
+                        : 'ບັນຊີເກົ່າຖືກເຂົ້າລະຫັດແບບທາງດຽວ — ກົດຕັ້ງລະຫັດຜ່ານໃໝ່ໃນເມນູ "ຈັດການແອັດມິນ" 1 ຄັ້ງ ຫຼື ລໍຖ້າເຈົ້າຂອງຮ້ານເຂົ້າສູ່ລະບົບໃໝ່'}
+                    </span>
+                  )}
+                </div>
+              )}
 
             {/* Quick Inline Store Rename Bar */}
             {isQuickRenamingStore && (

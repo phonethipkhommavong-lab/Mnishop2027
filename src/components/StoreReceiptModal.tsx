@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Printer,
   CheckCircle2,
@@ -122,9 +123,9 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#083344]/55 backdrop-blur-xs p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
+      className="fixed inset-0 z-[9990] flex items-center justify-center bg-[#083344]/60 backdrop-blur-xs p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label={copy.modalTitle}
@@ -764,4 +765,8 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 };

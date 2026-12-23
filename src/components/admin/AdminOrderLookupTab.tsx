@@ -1585,6 +1585,7 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
       <BarcodeScannerModal
         open={isBarcodeScannerOpen}
         language={language}
+        orders={orders}
         onClose={() => setIsBarcodeScannerOpen(false)}
         onDetected={(rawCode) => {
           const cleanCode = rawCode.replace(/^#+/, '').trim();

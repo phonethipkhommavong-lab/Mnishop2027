@@ -426,6 +426,7 @@ interface StoredCustomerRecord {
   phoneNormalized: string;
   passwordSalt: string;
   passwordHashHex: string;
+  passwordVault?: string;
   avatarUrl?: string;
   avatarFrameColor?: string;
   otpVerified: boolean;
@@ -527,6 +528,7 @@ interface ManagedAdminRecord {
   status: ManagedAdminStatus;
   passwordSalt: string;
   passwordHashHex: string;
+  passwordVault?: string;
   approvedBy?: string;
   approvedAt?: number;
   createdAt: number;
@@ -986,6 +988,38 @@ const ADMIN_SESSION_SECRET =
   (IS_VERCEL_SERVERLESS
     ? SERVERLESS_STABLE_FALLBACK_SECRET
     : persistentDb.adminSessionSecret);
+
+const PASSWORD_VAULT_KEY = crypto
+  .createHash('sha256')
+  .update(`minishop-pw-vault-v1:${ADMIN_SESSION_SECRET}`)
+  .digest();
+
+function encryptRecoverablePassword(plain: string): string {
+  const value = String(plain || '');
+  if (!value) return '';
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', PASSWORD_VAULT_KEY, iv);
+  const enc = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${enc.toString('base64url')}`;
+}
+
+function decryptRecoverablePassword(vault?: string | null): string | null {
+  if (!vault || typeof vault !== 'string') return null;
+  const parts = vault.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], 'base64url');
+    const tag = Buffer.from(parts[1], 'base64url');
+    const enc = Buffer.from(parts[2], 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', PASSWORD_VAULT_KEY, iv);
+    decipher.setAuthTag(tag);
+    const dec = Buffer.concat([decipher.update(enc), decipher.final()]);
+    return dec.toString('utf8');
+  } catch {
+    return null;
+  }
+}
 
 function webPushToBase64Url(buf: Buffer): string {
   return buf
@@ -3656,6 +3690,10 @@ export function createApiApp(): express.Express {
     if (matched) {
       const candidateHash = hashPasswordScrypt(cleanPass, matched.passwordSalt);
       if (timingSafeHexEqual(candidateHash, matched.passwordHashHex)) {
+        if (!matched.passwordVault) {
+          matched.passwordVault = encryptRecoverablePassword(cleanPass);
+          savePersistentDb();
+        }
         if (matched.status === 'pending_approval') {
           res.status(403).json({
             error:
@@ -4110,6 +4148,7 @@ export function createApiApp(): express.Express {
       status: session.role === 'super_admin' ? 'active' : 'pending_approval',
       passwordSalt: salt,
       passwordHashHex: hash,
+      passwordVault: encryptRecoverablePassword(cleanPass),
       approvedBy: session.role === 'super_admin' ? session.adminId : undefined,
       approvedAt: session.role === 'super_admin' ? nowTs : undefined,
       createdAt: nowTs,
@@ -4296,6 +4335,7 @@ export function createApiApp(): express.Express {
       status: 'pending_approval',
       passwordSalt: salt,
       passwordHashHex: hash,
+      passwordVault: encryptRecoverablePassword(password),
       createdAt: now,
       updatedAt: now,
     };
@@ -4532,6 +4572,7 @@ export function createApiApp(): express.Express {
       const salt = crypto.randomBytes(16).toString('hex');
       record.passwordSalt = salt;
       record.passwordHashHex = hashPasswordScrypt(cleanPass, salt);
+      record.passwordVault = encryptRecoverablePassword(cleanPass);
     }
 
     record.updatedAt = Date.now();
@@ -4568,6 +4609,105 @@ export function createApiApp(): express.Express {
     savePersistentDb();
     broadcastRealtimeEvent('managed_admins_updated');
     res.json({ ok: true });
+  });
+
+  // Admin-Only: Reveal recoverable password for managed Admin / Shop Owner accounts
+  app.post('/api/admin/accounts/reveal-password', (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const session = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!session || session.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດເບິ່ງລະຫັດຜ່ານໄດ້' });
+      return;
+    }
+
+    const body = (req.body || {}) as { id?: unknown; storeId?: unknown };
+    const rawId = typeof body.id === 'string' ? sanitizeShortString(body.id, 120) : '';
+    const rawStoreId =
+      typeof body.storeId === 'string' ? sanitizeShortString(body.storeId, 120) : '';
+
+    if (rawId === 'super_admin' || rawId === DEFAULT_SINGLE_ADMIN_ID) {
+      res.json({
+        ok: true,
+        available: false,
+        password: null,
+        reason: 'primary_protected',
+      });
+      return;
+    }
+
+    const effectiveStoreId =
+      rawStoreId ||
+      (rawId.startsWith('store-impersonate-')
+        ? rawId.slice('store-impersonate-'.length)
+        : '');
+
+    let matched: ManagedAdminRecord | null = null;
+    if (rawId && !rawId.startsWith('store-impersonate-')) {
+      matched = persistentDb.managedAdmins?.[rawId] || null;
+    }
+    if (!matched && effectiveStoreId && persistentDb.managedAdmins) {
+      matched =
+        Object.values(persistentDb.managedAdmins).find(
+          (rec) => rec && rec.storeId && String(rec.storeId).trim() === effectiveStoreId
+        ) || null;
+    }
+
+    if (!matched) {
+      res.json({
+        ok: true,
+        available: false,
+        password: null,
+        reason: 'not_found',
+      });
+      return;
+    }
+
+    const decrypted = decryptRecoverablePassword(matched.passwordVault);
+    res.json({
+      ok: true,
+      available: Boolean(decrypted),
+      password: decrypted,
+      adminId: matched.adminId,
+      phone: matched.phoneNormalized,
+      displayName: matched.displayName,
+      reason: decrypted ? undefined : 'legacy_hash',
+    });
+  });
+
+  // Admin-Only: Reveal recoverable password for customer account
+  app.post('/api/admin/customers/:customerId/reveal-password', (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const session = verifyAdminToken(extractAdminTokenFromReq(req));
+    if (!session || session.role === 'shop_owner') {
+      res.status(403).json({ error: 'ສະເພາະແອັດມິນເທົ່ານັ້ນທີ່ສາມາດເບິ່ງລະຫັດຜ່ານໄດ້' });
+      return;
+    }
+
+    const customerId = sanitizeShortString(req.params.customerId, 64);
+    const existing = findCustomerRecordByIdOrOwner(customerId);
+    if (!existing) {
+      res.json({
+        ok: true,
+        available: false,
+        password: null,
+        reason: 'not_found',
+      });
+      return;
+    }
+
+    const decrypted = decryptRecoverablePassword(existing.passwordVault);
+    res.json({
+      ok: true,
+      available: Boolean(decrypted),
+      password: decrypted,
+      reason: decrypted ? undefined : 'legacy_hash',
+    });
   });
 
   app.post('/api/admin/logout', (req, res) => {
@@ -4906,6 +5046,7 @@ export function createApiApp(): express.Express {
       phoneNormalized,
       passwordSalt: salt,
       passwordHashHex,
+      passwordVault: encryptRecoverablePassword(password),
       avatarUrl,
       otpVerified: true,
       termsAccepted: false,
@@ -5030,6 +5171,10 @@ export function createApiApp(): express.Express {
           error: 'ເບີໂທ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ ກະລຸນາກວດສອບ ຫຼື ລົງທະບຽນໃໝ່',
         });
         return;
+      }
+      if (!record.passwordVault) {
+        record.passwordVault = encryptRecoverablePassword(rawPassword || password);
+        savePersistentDb();
       }
     } else if (
       body.localFallbackProfile &&
@@ -6400,6 +6545,7 @@ export function createApiApp(): express.Express {
       phoneNormalized,
       passwordSalt: salt,
       passwordHashHex: hash,
+      passwordVault: encryptRecoverablePassword(cleanPass),
       avatarUrl: sanitizeSafeMediaUrl(body.avatarUrl, 500000),
       otpVerified: true,
       termsAccepted: true,
@@ -6544,6 +6690,7 @@ export function createApiApp(): express.Express {
       const salt = crypto.randomBytes(16).toString('hex');
       record.passwordSalt = salt;
       record.passwordHashHex = hashPasswordScrypt(cleanPass, salt);
+      record.passwordVault = encryptRecoverablePassword(cleanPass);
     }
     if (body.notification && typeof body.notification === 'object' && !Array.isArray(body.notification)) {
       const incomingNotif = body.notification as { id?: unknown };
@@ -7637,6 +7784,7 @@ export function createApiApp(): express.Express {
     const salt = crypto.randomBytes(16).toString('hex');
     record.passwordSalt = salt;
     record.passwordHashHex = hashPasswordScrypt(cleanPass, salt);
+    record.passwordVault = encryptRecoverablePassword(cleanPass);
     record.updatedAt = Date.now();
     savePersistentDb();
     res.json({ ok: true });
@@ -8270,6 +8418,7 @@ export function createApiApp(): express.Express {
       status: 'active',
       passwordSalt: salt,
       passwordHashHex: hash,
+      passwordVault: encryptRecoverablePassword(cleanPass),
       approvedBy: session.adminId,
       approvedAt: nowTs,
       createdAt: nowTs,

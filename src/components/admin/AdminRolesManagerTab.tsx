@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Camera,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   Eye,
   EyeOff,
@@ -47,6 +49,7 @@ import {
   deleteManagedAdminAccount,
   fetchGeneratedShopCode,
   fetchManagedAdminAccounts,
+  revealManagedAdminPassword,
   updateManagedAdminAccount,
 } from '../../services/adminAuthService';
 import { adminCreateFullShopOwnerOnServer } from '../../services/accountSyncService';
@@ -179,6 +182,58 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
     isStore?: boolean;
     closeInspectedAfter?: boolean;
   } | null>(null);
+
+  // Admin password reveal state for Detail & Edit modals
+  const [revealedPassState, setRevealedPassState] = useState<{
+    key: string;
+    visible: boolean;
+    loading?: boolean;
+    password?: string | null;
+    reason?: string;
+    error?: string;
+  } | null>(null);
+  const [copiedAccountPass, setCopiedAccountPass] = useState(false);
+
+  const handleToggleRevealAccountPassword = async (acc: ManagedAdminAccount) => {
+    const key = acc.id;
+    if (revealedPassState?.key === key && revealedPassState.visible && !revealedPassState.loading) {
+      setRevealedPassState({ ...revealedPassState, visible: false });
+      return;
+    }
+    if (revealedPassState?.key === key && revealedPassState.password) {
+      setRevealedPassState({ ...revealedPassState, visible: true, error: undefined });
+      return;
+    }
+    setRevealedPassState({ key, visible: true, loading: true });
+    try {
+      const res = await revealManagedAdminPassword({
+        id: acc.id,
+        storeId: acc.storeId,
+      });
+      setRevealedPassState({
+        key,
+        visible: true,
+        loading: false,
+        password: res.password,
+        reason: res.reason,
+      });
+    } catch (err) {
+      setRevealedPassState({
+        key,
+        visible: true,
+        loading: false,
+        error: err instanceof Error ? err.message : 'ບໍ່ສາມາດດຶງລະຫັດຜ່ານໄດ້',
+      });
+    }
+  };
+
+  const handleCopyAccountPassword = (value: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(value).catch(() => {});
+    }
+    setCopiedAccountPass(true);
+    window.setTimeout(() => setCopiedAccountPass(false), 2000);
+  };
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -484,6 +539,14 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
         }
         return next;
       });
+      if (editNewPassword.trim()) {
+        setRevealedPassState({
+          key: updated.id,
+          visible: true,
+          loading: false,
+          password: editNewPassword.trim(),
+        });
+      }
       setEditingAccount(null);
       setFeedback(`ອັບເດດຂໍ້ມູນບັນຊີ "${updated.displayName}" ຮຽບຮ້ອຍແລ້ວ`);
     } catch (err) {
@@ -1633,6 +1696,78 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                     {inspectedAccount.bankAccountNumber || '-'})
                   </strong>
                 </p>
+                <div className="sm:col-span-2 pt-2 border-t border-sky-100 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-600 font-bold inline-flex items-center gap-1">
+                      <KeyRound className="w-3.5 h-3.5 text-sky-600" />
+                      <span>ລະຫັດຜ່ານເຂົ້າລະບົບ:</span>
+                    </span>
+                    {isPrimaryAdminRow(inspectedAccount) ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[11px]">
+                        <Lock className="w-3 h-3" />
+                        <span>ຖືກປ້ອງກັນ (ບັນຊີຫຼັກ Admin-2005)</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleRevealAccountPassword(inspectedAccount)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-[11px] cursor-pointer"
+                      >
+                        {revealedPassState?.key === inspectedAccount.id &&
+                        revealedPassState.visible ? (
+                          <EyeOff className="w-3 h-3" />
+                        ) : (
+                          <Eye className="w-3 h-3" />
+                        )}
+                        <span>
+                          {revealedPassState?.key === inspectedAccount.id &&
+                          revealedPassState.visible
+                            ? 'ຊ່ອນລະຫັດຜ່ານ'
+                            : 'ເບິ່ງລະຫັດຜ່ານ'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  {!isPrimaryAdminRow(inspectedAccount) &&
+                    revealedPassState?.key === inspectedAccount.id &&
+                    revealedPassState.visible && (
+                      revealedPassState.loading ? (
+                        <p className="text-[11px] text-slate-500 font-semibold">
+                          ກຳລັງດຶງລະຫັດຜ່ານ...
+                        </p>
+                      ) : revealedPassState.error ? (
+                        <p className="text-[11px] text-rose-600 font-semibold">
+                          {revealedPassState.error}
+                        </p>
+                      ) : revealedPassState.password ? (
+                        <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white border border-emerald-200">
+                          <span className="font-mono-tabular text-xs font-extrabold text-slate-900 select-all break-all">
+                            {revealedPassState.password}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyAccountPassword(revealedPassState.password!)
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0 cursor-pointer"
+                          >
+                            {copiedAccountPass ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedAccountPass ? 'ຄັດລອກແລ້ວ' : 'ຄັດລອກ'}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                          {revealedPassState.reason === 'not_found'
+                            ? 'ຮ້ານນີ້ຍັງບໍ່ໄດ້ຜູກບັນຊີເຂົ້າລະບົບເຈົ້າຂອງຮ້ານ'
+                            : 'ບັນຊີເກົ່າຖືກເຂົ້າລະຫັດແບບທາງດຽວ — ກົດ "ແກ້ໄຂຂໍ້ມູນ / ລະຫັດຜ່ານ" 1 ຄັ້ງ ຫຼື ລໍຖ້າບັນຊີນີ້ເຂົ້າສູ່ລະບົບໃໝ່ ເພື່ອໃຫ້ເບິ່ງລະຫັດຜ່ານໄດ້'}
+                        </p>
+                      )
+                    )}
+                </div>
               </div>
 
               {(inspectedAccount.logoUrl ||
@@ -1962,7 +2097,64 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                 </div>
               )}
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
+                {editingAccount && !isPrimaryAdminRow(editingAccount) && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-emerald-900 inline-flex items-center gap-1">
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>ລະຫັດຜ່ານເກົ່າ (ປັດຈຸບັນ)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleRevealAccountPassword(editingAccount)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                      >
+                        {revealedPassState?.key === editingAccount.id &&
+                        revealedPassState.visible ? (
+                          <EyeOff className="w-3 h-3" />
+                        ) : (
+                          <Eye className="w-3 h-3" />
+                        )}
+                        <span>
+                          {revealedPassState?.key === editingAccount.id &&
+                          revealedPassState.visible
+                            ? 'ຊ່ອນ'
+                            : 'ເບິ່ງລະຫັດ'}
+                        </span>
+                      </button>
+                    </div>
+                    {revealedPassState?.key === editingAccount.id &&
+                      revealedPassState.visible &&
+                      (revealedPassState.loading ? (
+                        <p className="text-[11px] text-slate-500">ກຳລັງດຶງລະຫັດຜ່ານ...</p>
+                      ) : revealedPassState.password ? (
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-white border border-emerald-200">
+                          <span className="font-mono-tabular text-xs font-extrabold text-slate-900 select-all">
+                            {revealedPassState.password}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyAccountPassword(revealedPassState.password!)
+                            }
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 cursor-pointer"
+                          >
+                            {copiedAccountPass ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedAccountPass ? 'ຄັດລອກແລ້ວ' : 'ຄັດລອກ'}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-amber-800">
+                          ບັນຊີເກົ່າຖືກເຂົ້າລະຫັດແບບທາງດຽວ — ຕັ້ງລະຫັດໃໝ່ດ້ານລຸ່ມ 1 ຄັ້ງ ເພື່ອເບິ່ງໄດ້
+                        </p>
+                      ))}
+                  </div>
+                )}
                 <label className="text-xs font-semibold text-slate-700">
                   ຕັ້ງລະຫັດຜ່ານໃໝ່ (ປະວ່າງໄວ້ຫາກບໍ່ປ່ຽນ)
                 </label>

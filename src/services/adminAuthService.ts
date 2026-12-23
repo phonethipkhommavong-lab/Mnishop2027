@@ -473,6 +473,35 @@ export async function deleteManagedAdminAccount(id: string): Promise<void> {
   }
 }
 
+export interface RevealedManagedAdminPasswordResult {
+  ok: boolean;
+  available: boolean;
+  password: string | null;
+  adminId?: string;
+  phone?: string;
+  displayName?: string;
+  reason?: 'legacy_hash' | 'primary_protected' | 'not_found';
+}
+
+export async function revealManagedAdminPassword(params: {
+  id?: string;
+  storeId?: string;
+}): Promise<RevealedManagedAdminPasswordResult> {
+  const res = await fetch('/api/admin/accounts/reveal-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: getAdminAuthHeaders(true),
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json().catch(() => ({}))) as RevealedManagedAdminPasswordResult & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'ບໍ່ສາມາດດຶງລະຫັດຜ່ານໄດ້');
+  }
+  return data;
+}
+
 export async function fetchGeneratedShopCode(
   shopType: import('../types/shop').ShopType = 'general'
 ): Promise<string> {

@@ -423,6 +423,28 @@ export async function adminDeleteCustomerOnServer(
   await parseResponse<{ ok: boolean }>(res);
 }
 
+export interface RevealedPasswordResult {
+  ok: boolean;
+  available: boolean;
+  password: string | null;
+  reason?: 'legacy_hash' | 'primary_protected' | 'not_found';
+}
+
+export async function adminRevealCustomerPasswordOnServer(
+  customerId: string
+): Promise<RevealedPasswordResult> {
+  const res = await fetch(
+    `/api/admin/customers/${encodeURIComponent(customerId)}/reveal-password`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAdminAuthHeaders(true),
+      body: JSON.stringify({}),
+    }
+  );
+  return parseResponse<RevealedPasswordResult>(res);
+}
+
 export async function syncCustomerVoucherEventOnServer(payload: {
   action: 'claim' | 'use';
   code: string;
