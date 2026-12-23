@@ -272,12 +272,17 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
     });
   };
 
+  const isRejectedPaymentOrder = (order: OrderRecord): boolean =>
+    order.paymentApprovalState === 'rejected' &&
+    order.paymentStatus === 'ລໍຖ້າຊຳລະ';
+
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const normalizedQ = q.replace(/^#+/, '');
     return [...orders]
       .sort((a, b) => (b.orderTimestamp || 0) - (a.orderTimestamp || 0))
       .filter((order) => {
+        if (isRejectedPaymentOrder(order)) return false;
         const stage: OrderFulfillmentStage = resolveOrderStage(order);
         if (statusFilter === 'pending' && stage !== 'pending_payment') return false;
         if (
@@ -312,18 +317,21 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
   }, [orders, searchQuery, statusFilter, products, stores, language]);
 
   const counts = useMemo(() => {
+    let all = 0;
     let pending = 0;
     let active = 0;
     let completed = 0;
     let cancelled = 0;
     orders.forEach((o) => {
+      if (isRejectedPaymentOrder(o)) return;
+      all += 1;
       const st = resolveOrderStage(o);
       if (st === 'pending_payment') pending += 1;
       else if (st === 'delivered') completed += 1;
       else if (st === 'cancelled') cancelled += 1;
       else active += 1;
     });
-    return { all: orders.length, pending, active, completed, cancelled };
+    return { all, pending, active, completed, cancelled };
   }, [orders]);
 
   const handleSendAdminChatReply = (e: React.FormEvent) => {
@@ -926,7 +934,10 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
                         {onRejectBankPayment && (
                           <button
                             type="button"
-                            onClick={() => onRejectBankPayment(order.orderId)}
+                            onClick={() => {
+                              onRejectBankPayment(order.orderId);
+                              setSelectedOrderId(null);
+                            }}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white border border-rose-200 rounded-xl cursor-pointer transition-colors"
                           >
                             <XCircle className="w-3.5 h-3.5" />

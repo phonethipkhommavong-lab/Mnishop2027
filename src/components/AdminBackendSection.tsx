@@ -542,7 +542,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
     {
       id: 'payments',
       label: isEffectiveShopOwner ? 'ລາຍຮັບ-ລາຍຈ່າຍຮ້ານ' : t.tabPayments,
-      count: pendingOrders.length,
+      count: awaitingApprovalOrders.length,
       urgent: awaitingApprovalOrders.length > 0,
       icon: <Landmark className="w-3.5 h-3.5 shrink-0" />,
       shopOwnerAllowed: true,

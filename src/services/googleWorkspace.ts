@@ -1345,8 +1345,8 @@ export async function exportFinanceReportToSheet(
       });
     }
 
-    // Column widths tailored to headers
-    const widths = [155, 130, 105, 145, 250, 230, 125, 125, 125, 125, 135];
+    // Column widths tailored to headers (incl. Payment Bank Channel)
+    const widths = [150, 125, 95, 135, 185, 240, 215, 120, 120, 120, 120, 130];
     for (let c = 0; c < colCount; c += 1) {
       styleRequests.push({
         updateDimensionProperties: {

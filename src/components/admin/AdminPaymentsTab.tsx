@@ -72,6 +72,7 @@ import {
   FinanceReportFullscreenModal,
   FinanceReportPreset,
   getOrderCancelReason,
+  getOrderPaymentBankInfo,
   getPresetDateRange,
   GoogleSheetsExportPayload,
   isCancelledOrder,
@@ -256,6 +257,30 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     () => buildProductSalesSummary(paidOrders, cancelledOrders, products),
     [paidOrders, cancelledOrders, products]
   );
+
+  const bankChannelTotals = useMemo(() => {
+    const map = new Map<
+      string,
+      { bankId?: CustomerBankId; bankName: string; count: number; total: number }
+    >();
+    paidOrders.forEach((order) => {
+      const bank = getOrderPaymentBankInfo(order);
+      const key = bank.shortName || '-';
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        existing.total += Math.round(Number(order.total || 0));
+      } else {
+        map.set(key, {
+          bankId: bank.bankId,
+          bankName: key,
+          count: 1,
+          total: Math.round(Number(order.total || 0)),
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [paidOrders]);
 
   // Automatic Real-Time Financial Summary (Income from Approved Orders vs Cost, Expenses & Cancelled)
   const financialTotals = useMemo(() => {
@@ -649,11 +674,11 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           </div>
 
           <span className="font-mono-tabular text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 self-start sm:self-center shrink-0">
-            {pendingOrders.length} {t.billsUnit}
+            {awaitingApprovalOrders.length} {t.billsUnit}
           </span>
         </div>
 
-        {pendingOrders.length === 0 ? (
+        {awaitingApprovalOrders.length === 0 ? (
           <div className="py-6 text-center rounded-xl bg-sky-50/50 border border-dashed border-sky-200">
             <p className="text-sm font-semibold text-slate-600">
               {t.noPendingPayments}
@@ -661,8 +686,8 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            {pendingOrders.map((order) => {
-              const isRejected = order.paymentApprovalState === 'rejected';
+            {awaitingApprovalOrders.map((order) => {
+              const isRejected = false;
               return (
                 <div
                   key={order.orderId}
@@ -1035,6 +1060,48 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           </div>
         </div>
 
+        {/* Payment Bank Channel Breakdown Strip */}
+        {bankChannelTotals.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-[#F8FCFF] border border-sky-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
+                <Landmark className="w-4 h-4 text-sky-600 shrink-0" />
+                <span>ຍອດຮັບແຍກຕາມທະນາຄານ / ຊ່ອງທາງຊຳລະ</span>
+              </h4>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {bankChannelTotals.length} ຊ່ອງທາງ
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {bankChannelTotals.map((item) => (
+                <div
+                  key={item.bankName}
+                  className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-sky-200"
+                >
+                  {item.bankId ? (
+                    <BankLogo bankId={item.bankId} className="w-8 h-8" />
+                  ) : (
+                    <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                      <Landmark className="w-4 h-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-extrabold text-slate-900 truncate">
+                      {item.bankName}
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-semibold">
+                      {item.count} {t.billsUnit}
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
+                    +₭{item.total.toLocaleString('en-US')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Per-Product Sales Summary with Small Product Thumbnails */}
         <div className="rounded-2xl border border-sky-200 bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-gradient-to-r from-[#083344] to-[#0284C7] text-white flex flex-wrap items-center justify-between gap-2">
@@ -1213,6 +1280,9 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
               {ledgerRows.map((row) =>
                 row.kind === 'income' ? (
+                  (() => {
+                    const bank = getOrderPaymentBankInfo(row.order);
+                    return (
                   <div
                     key={row.id}
                     className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1232,12 +1302,23 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                           <span className="text-xs font-bold text-slate-900">
                             · {row.order.customerName}
                           </span>
+                          <span
+                            title={bank.fullLabel}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold"
+                          >
+                            {bank.bankId ? (
+                              <BankLogo bankId={bank.bankId} className="w-3.5 h-3.5 rounded-xs" />
+                            ) : (
+                              <Landmark className="w-3 h-3 text-sky-600 shrink-0" />
+                            )}
+                            <span>{bank.shortName}</span>
+                          </span>
                         </div>
                         <p className="text-xs text-slate-600 line-clamp-1">
                           {row.order.itemsSummary}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {row.dateLabel} · {t.incomeProductSalesLabel} ₭
+                          {row.dateLabel} · {bank.fullLabel} · {t.incomeProductSalesLabel} ₭
                           {row.order.subtotal.toLocaleString('en-US')} +{' '}
                           {t.incomeSystemFeeLabel} ₭
                           {(row.order.systemFee || 0).toLocaleString('en-US')} +{' '}
@@ -1261,7 +1342,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                       </button>
                     </div>
                   </div>
+                    );
+                  })()
                 ) : row.kind === 'cancelled' ? (
+                  (() => {
+                    const bank = getOrderPaymentBankInfo(row.order);
+                    return (
                   <div
                     key={row.id}
                     className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1280,6 +1366,17 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                           </span>
                           <span className="text-xs font-bold text-slate-900">
                             · {row.order.customerName}
+                          </span>
+                          <span
+                            title={bank.fullLabel}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-900 text-[10px] font-bold"
+                          >
+                            {bank.bankId ? (
+                              <BankLogo bankId={bank.bankId} className="w-3.5 h-3.5 rounded-xs" />
+                            ) : (
+                              <Landmark className="w-3 h-3 text-rose-600 shrink-0" />
+                            )}
+                            <span>{bank.shortName}</span>
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 line-clamp-1">
@@ -1305,6 +1402,8 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                       </button>
                     </div>
                   </div>
+                    );
+                  })()
                 ) : (
                   <div
                     key={row.id}

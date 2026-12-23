@@ -17,6 +17,7 @@ import {
   buildProductSalesSummary,
   computeOrderCost,
   getOrderCancelReason,
+  getOrderPaymentBankInfo,
   GoogleSheetsExportPayload,
   isCancelledOrder,
   resolvePublicImageUrlForSheets,
@@ -269,6 +270,7 @@ export const MonthlyFinanceStackedChart: React.FC<
       'ປະເພດ',
       'ສະຖານະ',
       'ລະຫັດອ້າງອີງ',
+      'ທະນາຄານ / ຊ່ອງທາງຊຳລະ',
       'ລາຍລະອຽດ',
       'ເຫດຜົນ / ໝາຍເຫດ',
       'ຍອດຂາຍ/ລາຍຮັບ (ກີບ)',
@@ -278,16 +280,27 @@ export const MonthlyFinanceStackedChart: React.FC<
       'ກຳໄລສຸດທິ (ກີບ)',
     ];
 
+    const monthBankMap = new Map<string, { count: number; total: number }>();
+
     const orderRows: (string | number)[][] = activeMonth.orders.map((order) => {
       const cost = computeOrderCost(order, productById);
       const income = Math.round(Number(order.total || 0));
       const shipping = Math.round(Number(order.shippingFee || 0));
       const profit = income - cost - shipping;
+      const bank = getOrderPaymentBankInfo(order);
+      const existing = monthBankMap.get(bank.shortName);
+      if (existing) {
+        existing.count += 1;
+        existing.total += income;
+      } else {
+        monthBankMap.set(bank.shortName, { count: 1, total: income });
+      }
       return [
         order.paidAt || order.orderDate || dateRangeLabel,
         'ລາຍຮັບ (ອໍເດີ້)',
         'ສຳເລັດ',
         `#${order.orderId}`,
+        bank.fullLabel || bank.shortName || '-',
         `${order.customerName} (${(order.items || []).length} ລາຍການ)`,
         order.adminStatusNote || order.note || '-',
         income,
@@ -298,25 +311,30 @@ export const MonthlyFinanceStackedChart: React.FC<
       ];
     });
 
-    const cancelledRows: (string | number)[][] = activeMonth.cancelledOrders.map((order) => [
-      order.cancelledAt || order.orderDate || dateRangeLabel,
-      'ອໍເດີ້ຍົກເລີກ',
-      'ຍົກເລີກ',
-      `#${order.orderId}`,
-      `${order.customerName} (${(order.items || []).length} ລາຍການ)`,
-      getOrderCancelReason(order),
-      0,
-      0,
-      0,
-      Math.round(Number(order.total || 0)),
-      0,
-    ]);
+    const cancelledRows: (string | number)[][] = activeMonth.cancelledOrders.map((order) => {
+      const bank = getOrderPaymentBankInfo(order);
+      return [
+        order.cancelledAt || order.orderDate || dateRangeLabel,
+        'ອໍເດີ້ຍົກເລີກ',
+        'ຍົກເລີກ',
+        `#${order.orderId}`,
+        bank.fullLabel || bank.shortName || '-',
+        `${order.customerName} (${(order.items || []).length} ລາຍການ)`,
+        getOrderCancelReason(order),
+        0,
+        0,
+        0,
+        Math.round(Number(order.total || 0)),
+        0,
+      ];
+    });
 
     const expenseRows: (string | number)[][] = activeMonth.expenseItems.map((exp) => [
       exp.createdAt || dateRangeLabel,
       'ລາຍຈ່າຍ',
       'ລາຍຈ່າຍ',
       exp.id,
+      '-',
       exp.title,
       exp.note || '-',
       0,
@@ -359,6 +377,12 @@ export const MonthlyFinanceStackedChart: React.FC<
         'ອັດຕາກຳໄລ / ຂາດທຶນ (%)',
         `${activeMonth.profitPct >= 0 ? '+' : ''}${activeMonth.profitPct}%`,
       ],
+      ...Array.from(monthBankMap.entries())
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([bankName, info]) => [
+          `ຍອດໂອນຜ່ານ ${bankName} (${info.count} ບິນ)`,
+          info.total,
+        ]),
     ];
 
     const payload: GoogleSheetsExportPayload = {
@@ -369,7 +393,7 @@ export const MonthlyFinanceStackedChart: React.FC<
       rows:
         rows.length > 0
           ? rows
-          : [[dateRangeLabel, '-', '-', '-', 'ບໍ່ມີລາຍການໃນເດືອນນີ້', '-', 0, 0, 0, 0, 0]],
+          : [[dateRangeLabel, '-', '-', '-', '-', 'ບໍ່ມີລາຍການໃນເດືອນນີ້', '-', 0, 0, 0, 0, 0]],
       summaryRows,
       spreadsheetTitle: `ລະບົບໄຟແນນ - ລາຍງານການເງິນ ${titlePrefix} (${selectedYear}-${monthNum})`,
       sheetTabName: `ລາຍງານການເງິນ_${selectedYear}-${monthNum}`,
@@ -419,6 +443,7 @@ export const MonthlyFinanceStackedChart: React.FC<
         { wch: 18 },
         { wch: 14 },
         { wch: 18 },
+        { wch: 28 },
         { wch: 36 },
         { wch: 32 },
         { wch: 18 },

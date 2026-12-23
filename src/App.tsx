@@ -4280,9 +4280,12 @@ export default function App() {
             rejectNotif
           ).catch(() => {});
         }
+        showToast(
+          `ປະຕິເສດ / ຍັງບໍ່ໄດ້ຮັບຍອດ #${orderId} ແລະ ລຶບອອກຈາກໜ້າລໍຖ້າແລ້ວ`
+        );
       }
     },
-    [broadcastLiveUpdate, language]
+    [broadcastLiveUpdate, language, showToast]
   );
 
   const handleReRequestPaymentApproval = useCallback(

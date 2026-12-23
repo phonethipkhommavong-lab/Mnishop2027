@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Image as ImageIcon,
+  Landmark,
   Loader2,
   Package,
   Sheet,
@@ -20,9 +21,11 @@ import {
 import {
   AdminExpenseCategory,
   AdminExpenseRecord,
+  CustomerBankId,
   OrderRecord,
   Product,
 } from '../../types/shop';
+import { BankLogo, CUSTOMER_BANK_OPTIONS } from '../BankLogos';
 
 export type FinanceReportCategory =
   | 'all'
@@ -254,6 +257,46 @@ export function buildProductSalesSummary(
   );
 }
 
+export interface OrderPaymentBankInfo {
+  bankId?: CustomerBankId;
+  shortName: string;
+  fullLabel: string;
+}
+
+export function getOrderPaymentBankInfo(
+  order: OrderRecord
+): OrderPaymentBankInfo {
+  const accountUsed = String(order.paymentAccountUsed || '').trim();
+  const methodLabel = String(order.paymentMethodLabel || '').trim();
+  const isCreditOrCoupon =
+    /store credit|ຄູປອງ|คูปอง|voucher/i.test(accountUsed) &&
+    /100%|store credit/i.test(accountUsed);
+  if (isCreditOrCoupon) {
+    return {
+      shortName: 'Store Credit / ຄູປອງ',
+      fullLabel: accountUsed || 'Store Credit / ຄູປອງ',
+    };
+  }
+  const matched = CUSTOMER_BANK_OPTIONS.find(
+    (b) => b.id === order.paymentMethod
+  );
+  if (matched) {
+    return {
+      bankId: matched.id,
+      shortName: matched.shortName,
+      fullLabel: accountUsed || methodLabel || matched.shortName,
+    };
+  }
+  const fallbackShort =
+    methodLabel ||
+    (accountUsed ? accountUsed.split('·')[0].trim() : '') ||
+    '-';
+  return {
+    shortName: fallbackShort,
+    fullLabel: accountUsed || fallbackShort,
+  };
+}
+
 interface UnifiedReportRow {
   id: string;
   timestamp: number;
@@ -262,6 +305,9 @@ interface UnifiedReportRow {
   statusLabel: string;
   statusKey: 'completed' | 'cancelled' | 'expense';
   reasonNote: string;
+  paymentBank: string;
+  paymentBankFull: string;
+  paymentBankId?: CustomerBankId;
   kind: 'order' | 'cancelled' | 'expense';
   refCode: string;
   description: string;
@@ -384,6 +430,7 @@ export const FinanceReportFullscreenModal: React.FC<
       const income = Math.round(Number(order.total || 0));
       const shipping = Math.round(Number(order.shippingFee || 0));
       const profit = income - cost - shipping;
+      const bank = getOrderPaymentBankInfo(order);
       return {
         id: `ord-${order.orderId}`,
         timestamp: parseTimestamp(order.orderTimestamp, order.paidAt || order.orderDate) || 0,
@@ -392,6 +439,9 @@ export const FinanceReportFullscreenModal: React.FC<
         statusLabel: 'ສຳເລັດ',
         statusKey: 'completed',
         reasonNote: order.adminStatusNote || order.note || '-',
+        paymentBank: bank.shortName,
+        paymentBankFull: bank.fullLabel,
+        paymentBankId: bank.bankId,
         kind: 'order',
         refCode: `#${order.orderId}`,
         description: `${order.customerName} · ${order.itemsSummary}`,
@@ -406,6 +456,7 @@ export const FinanceReportFullscreenModal: React.FC<
 
     const cancelledRows: UnifiedReportRow[] = cancelledOrdersInRange.map((order) => {
       const cancelledAmount = Math.round(Number(order.total || 0));
+      const bank = getOrderPaymentBankInfo(order);
       return {
         id: `cnl-${order.orderId}`,
         timestamp:
@@ -418,6 +469,9 @@ export const FinanceReportFullscreenModal: React.FC<
         statusLabel: 'ຍົກເລີກ',
         statusKey: 'cancelled',
         reasonNote: getOrderCancelReason(order),
+        paymentBank: bank.shortName,
+        paymentBankFull: bank.fullLabel,
+        paymentBankId: bank.bankId,
         kind: 'cancelled',
         refCode: `#${order.orderId}`,
         description: `${order.customerName} · ${order.itemsSummary}`,
@@ -441,6 +495,8 @@ export const FinanceReportFullscreenModal: React.FC<
         statusLabel: 'ລາຍຈ່າຍ',
         statusKey: 'expense',
         reasonNote: exp.note || '-',
+        paymentBank: '-',
+        paymentBankFull: '-',
         kind: 'expense',
         refCode: exp.id,
         description: exp.note ? `${exp.title} — ${exp.note}` : exp.title,
@@ -457,6 +513,30 @@ export const FinanceReportFullscreenModal: React.FC<
       (a, b) => b.timestamp - a.timestamp
     );
   }, [paidOrdersInRange, cancelledOrdersInRange, expensesInRange, productById]);
+
+  const bankChannelBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      { bankId?: CustomerBankId; bankName: string; orderCount: number; totalAmount: number }
+    >();
+    paidOrdersInRange.forEach((order) => {
+      const bank = getOrderPaymentBankInfo(order);
+      const key = bank.shortName || '-';
+      const existing = map.get(key);
+      if (existing) {
+        existing.orderCount += 1;
+        existing.totalAmount += Math.round(Number(order.total || 0));
+      } else {
+        map.set(key, {
+          bankId: bank.bankId,
+          bankName: key,
+          orderCount: 1,
+          totalAmount: Math.round(Number(order.total || 0)),
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+  }, [paidOrdersInRange]);
 
   const visibleRows = useMemo(() => {
     if (category === 'all') return allRows;
@@ -544,6 +624,7 @@ export const FinanceReportFullscreenModal: React.FC<
       'ປະເພດ',
       'ສະຖານະ',
       'ເລກບິນ / ອ້າງອີງ',
+      'ທະນາຄານ / ຊ່ອງທາງຊຳລະ',
       'ລາຍລະອຽດ',
       'ເຫດຜົນ / ໝາຍເຫດ',
       'ຕົ້ນທຶນສິນຄ້າ (ກີບ)',
@@ -558,6 +639,7 @@ export const FinanceReportFullscreenModal: React.FC<
       r.typeLabel,
       r.statusLabel,
       r.refCode,
+      r.paymentBankFull || r.paymentBank || '-',
       r.description,
       r.reasonNote,
       r.cost,
@@ -567,13 +649,17 @@ export const FinanceReportFullscreenModal: React.FC<
       r.profit,
     ]);
 
-    const summaryRows = [
+    const summaryRows: Array<Array<string | number>> = [
       ['ລວມລາຍຮັບທັງໝົດ', formatKip(totals.totalIncome)],
       ['ລວມຕົ້ນທຶນສິນຄ້າ', formatKip(totals.totalProductCost)],
       ['ລວມລາຍຈ່າຍດຳເນີນງານ', formatKip(totals.totalOperatingExpense)],
       ['ລວມຄ່າຈັດສົ່ງ', formatKip(totals.totalShipping)],
       [`ລວມຍອດຍົກເລີກ (${totals.cancelledCount} ບິນ)`, formatKip(totals.totalCancelled)],
       ['ກຳໄລສຸດທິລວມ', formatKip(totals.netProfit)],
+      ...bankChannelBreakdown.map((b) => [
+        `ຍອດໂອນຜ່ານ ${b.bankName} (${b.orderCount} ບິນ)`,
+        formatKip(b.totalAmount),
+      ]),
     ];
 
     const rowStatuses = visibleRows.map((r) => r.statusKey);
@@ -668,13 +754,14 @@ export const FinanceReportFullscreenModal: React.FC<
         ctx.fillText(kpi.value, x + 16, y + 74);
       });
 
-      // Spreadsheet Table Header
-      const colWidths = [138, 118, 86, 118, 240, 210, 108, 108, 102, 108, 108];
+      // Spreadsheet Table Header (12 columns incl. Payment Bank)
+      const colWidths = [126, 108, 76, 108, 128, 200, 178, 98, 98, 96, 98, 102];
       const colLabels = [
         'ວັນ-ເວລາ',
         'ປະເພດ',
         'ສະຖານະ',
         'ເລກບິນ',
+        'ທະນາຄານ',
         'ລາຍລະອຽດ',
         'ເຫດຜົນ/ໝາຍເຫດ',
         'ຕົ້ນທຶນ',
@@ -690,9 +777,9 @@ export const FinanceReportFullscreenModal: React.FC<
 
       let curX = 32;
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 12px "Noto Sans Lao", "Phetsarath OT", sans-serif';
+      ctx.font = 'bold 11px "Noto Sans Lao", "Phetsarath OT", sans-serif';
       colLabels.forEach((label, idx) => {
-        ctx.fillText(label, curX + 8, curY + 27);
+        ctx.fillText(label, curX + 6, curY + 27);
         curX += colWidths[idx];
       });
 
@@ -723,12 +810,13 @@ export const FinanceReportFullscreenModal: React.FC<
           ctx.strokeRect(32, curY, canvasWidth - 64, rowHeight);
 
           const cells = [
-            truncateText(row.dateLabel, 17),
-            truncateText(row.typeLabel, 14),
+            truncateText(row.dateLabel, 15),
+            truncateText(row.typeLabel, 12),
             row.statusLabel,
-            truncateText(row.refCode, 13),
-            truncateText(row.description, 30),
-            truncateText(row.reasonNote || '-', 26),
+            truncateText(row.refCode, 12),
+            truncateText(row.paymentBank || '-', 16),
+            truncateText(row.description, 25),
+            truncateText(row.reasonNote || '-', 22),
             row.cost > 0 ? formatKip(row.cost) : '-',
             row.income > 0 ? `+${formatKip(row.income)}` : '-',
             row.expense > 0 ? `-${formatKip(row.expense)}` : '-',
@@ -739,18 +827,19 @@ export const FinanceReportFullscreenModal: React.FC<
           let cx = 32;
           cells.forEach((val, ci) => {
             if (row.kind === 'cancelled') ctx.fillStyle = '#9F1239';
-            else if (ci === 7 && row.income > 0) ctx.fillStyle = '#047857';
-            else if (ci === 8 && row.expense > 0) ctx.fillStyle = '#BE123C';
-            else if (ci === 9 && row.cancelledAmount > 0) ctx.fillStyle = '#9F1239';
-            else if (ci === 10)
+            else if (ci === 4 && row.kind === 'order') ctx.fillStyle = '#0369A1';
+            else if (ci === 8 && row.income > 0) ctx.fillStyle = '#047857';
+            else if (ci === 9 && row.expense > 0) ctx.fillStyle = '#BE123C';
+            else if (ci === 10 && row.cancelledAmount > 0) ctx.fillStyle = '#9F1239';
+            else if (ci === 11)
               ctx.fillStyle = row.profit >= 0 ? '#1D4ED8' : '#BE123C';
             else ctx.fillStyle = '#1E293B';
 
             ctx.font =
-              ci >= 6
-                ? 'bold 11px "Noto Sans Lao", sans-serif'
-                : '11px "Noto Sans Lao", "Phetsarath OT", sans-serif';
-            ctx.fillText(val, cx + 6, curY + 22);
+              ci >= 7 || (ci === 4 && row.kind === 'order')
+                ? 'bold 10.5px "Noto Sans Lao", sans-serif'
+                : '10.5px "Noto Sans Lao", "Phetsarath OT", sans-serif';
+            ctx.fillText(val, cx + 5, curY + 22);
             cx += colWidths[ci];
           });
 
@@ -833,6 +922,7 @@ export const FinanceReportFullscreenModal: React.FC<
           '',
           '',
           '',
+          '',
           totals.totalProductCost,
           totals.totalIncome,
           totals.totalOperatingExpense,
@@ -849,6 +939,7 @@ export const FinanceReportFullscreenModal: React.FC<
         { wch: 18 },
         { wch: 14 },
         { wch: 18 },
+        { wch: 28 },
         { wch: 36 },
         { wch: 32 },
         { wch: 18 },
@@ -1240,6 +1331,48 @@ export const FinanceReportFullscreenModal: React.FC<
           </div>
         </div>
 
+        {/* Payment Bank Channel Breakdown Strip */}
+        {bankChannelBreakdown.length > 0 && (
+          <div className="bg-white border border-sky-200 rounded-2xl p-4 space-y-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-extrabold text-sky-950 flex items-center gap-2">
+                <Landmark className="w-4 h-4 text-sky-600 shrink-0" />
+                <span>ຍອດຮັບແຍກຕາມທະນາຄານ / ຊ່ອງທາງຊຳລະ</span>
+              </h4>
+              <span className="text-[11px] font-semibold text-slate-500">
+                {bankChannelBreakdown.length} ຊ່ອງທາງ
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {bankChannelBreakdown.map((item) => (
+                <div
+                  key={item.bankName}
+                  className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#F8FCFF] border border-sky-200"
+                >
+                  {item.bankId ? (
+                    <BankLogo bankId={item.bankId} className="w-9 h-9" />
+                  ) : (
+                    <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                      <Landmark className="w-4 h-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-slate-900 truncate">
+                      {item.bankName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 font-semibold">
+                      {item.orderCount} ບິນ
+                    </p>
+                  </div>
+                  <p className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
+                    +{formatKip(item.totalAmount)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Per-Product Sales Summary with Small Product Thumbnails */}
         <div className="bg-white border border-sky-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="px-4 py-3 bg-gradient-to-r from-[#083344] to-[#0284C7] text-white flex flex-wrap items-center justify-between gap-2">
@@ -1312,7 +1445,7 @@ export const FinanceReportFullscreenModal: React.FC<
               </span>
             </div>
             <span className="text-[11px] text-slate-300">
-              ລວມອໍເດີ້ສຳເລັດ + ຍົກເລີກ (ສະແດງເຫດຜົນຊັດເຈນ)
+              ລວມອໍເດີ້ສຳເລັດ + ຍົກເລີກ + ຊ່ອງທາງທະນາຄານ
             </span>
           </div>
 
@@ -1328,6 +1461,9 @@ export const FinanceReportFullscreenModal: React.FC<
                   </th>
                   <th className="px-3 py-2.5 text-left border-r border-slate-200 whitespace-nowrap">
                     ເລກບິນ
+                  </th>
+                  <th className="px-3 py-2.5 text-left border-r border-slate-200 whitespace-nowrap">
+                    ທະນາຄານທີ່ຊຳລະ
                   </th>
                   <th className="px-3 py-2.5 text-left border-r border-slate-200">
                     ລາຍລະອຽດ
@@ -1371,7 +1507,7 @@ export const FinanceReportFullscreenModal: React.FC<
                 {visibleRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={12}
                       className="px-4 py-10 text-center text-slate-500 font-semibold"
                     >
                       ບໍ່ມີຂໍ້ມູນລາຍການໃນຊ່ວງເວລາ ແລະ ໝວດໝູ່ທີ່ເລືອກ
@@ -1411,6 +1547,23 @@ export const FinanceReportFullscreenModal: React.FC<
                       </td>
                       <td className="px-3 py-2 font-mono-tabular font-bold text-sky-950 border-r border-slate-200 whitespace-nowrap">
                         {row.refCode}
+                      </td>
+                      <td
+                        className="px-3 py-2 border-r border-slate-200 whitespace-nowrap"
+                        title={row.paymentBankFull}
+                      >
+                        {row.kind === 'expense' ? (
+                          <span className="text-slate-400">-</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 font-bold text-[11px]">
+                            {row.paymentBankId ? (
+                              <BankLogo bankId={row.paymentBankId} className="w-4 h-4 rounded-sm" />
+                            ) : (
+                              <Landmark className="w-3 h-3 text-sky-600 shrink-0" />
+                            )}
+                            <span>{row.paymentBank}</span>
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-slate-700 border-r border-slate-200 max-w-[260px] truncate">
                         {row.description}
@@ -1471,7 +1624,7 @@ export const FinanceReportFullscreenModal: React.FC<
               </tbody>
               <tfoot>
                 <tr className="bg-sky-950 text-white font-extrabold border-t-2 border-sky-800">
-                  <td colSpan={5} className="px-3 py-3 text-right uppercase tracking-wide">
+                  <td colSpan={6} className="px-3 py-3 text-right uppercase tracking-wide">
                     ສະຫຼຸບຍອດລວມ ({activeCategoryLabel})
                   </td>
                   {(category === 'all' || category === 'expense' || category === 'profit') && (
