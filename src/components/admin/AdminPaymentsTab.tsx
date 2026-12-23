@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -71,11 +71,14 @@ import {
   FinanceReportCategory,
   FinanceReportFullscreenModal,
   FinanceReportPreset,
+  formatDateInputToDisplay,
+  getCurrentCalendarMonthRange,
   getOrderCancelReason,
   getOrderPaymentBankInfo,
   getPresetDateRange,
   GoogleSheetsExportPayload,
   isCancelledOrder,
+  parseFinanceTimestamp,
 } from './FinanceReportFullscreenModal';
 import { MonthlyFinanceStackedChart } from './MonthlyFinanceStackedChart';
 
@@ -157,12 +160,104 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     mode: AdminCancelModalMode;
   } | null>(null);
 
-  // Financial Report Fullscreen Modal & Filter Launcher state
+  // Financial Report Fullscreen Modal & Outer-Page Real-Time Date Filter state
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [reportStartDate, setReportStartDate] = useState('');
-  const [reportEndDate, setReportEndDate] = useState('');
-  const [reportPreset, setReportPreset] = useState<FinanceReportPreset | null>('all');
+  const initialMonthRange = useMemo(() => getCurrentCalendarMonthRange(), []);
+  const [draftStartDate, setDraftStartDate] = useState(initialMonthRange.startDate);
+  const [draftEndDate, setDraftEndDate] = useState(initialMonthRange.endDate);
+  const [appliedStartDate, setAppliedStartDate] = useState(initialMonthRange.startDate);
+  const [appliedEndDate, setAppliedEndDate] = useState(initialMonthRange.endDate);
+  const [reportPreset, setReportPreset] = useState<FinanceReportPreset | null>('this_month');
+  const [isAutoCurrentMonth, setIsAutoCurrentMonth] = useState(true);
+  const [currentMonthKey, setCurrentMonthKey] = useState(initialMonthRange.monthKey);
+  const [filterAppliedMsg, setFilterAppliedMsg] = useState('');
   const [reportCategory, setReportCategory] = useState<FinanceReportCategory>('all');
+
+  const hasPendingDateChanges =
+    draftStartDate !== appliedStartDate || draftEndDate !== appliedEndDate;
+
+  // Automatically roll over to Day 1 -> Last Day of the new calendar month when in auto mode
+  useEffect(() => {
+    if (!isAutoCurrentMonth) return;
+    const checkMonthRollover = () => {
+      const fresh = getCurrentCalendarMonthRange();
+      if (fresh.monthKey !== currentMonthKey) {
+        setCurrentMonthKey(fresh.monthKey);
+        setDraftStartDate(fresh.startDate);
+        setDraftEndDate(fresh.endDate);
+        setAppliedStartDate(fresh.startDate);
+        setAppliedEndDate(fresh.endDate);
+        setReportPreset('this_month');
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkMonthRollover();
+      }
+    };
+    checkMonthRollover();
+    window.addEventListener('focus', checkMonthRollover);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const intervalId = window.setInterval(checkMonthRollover, 60_000);
+    return () => {
+      window.removeEventListener('focus', checkMonthRollover);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [isAutoCurrentMonth, currentMonthKey]);
+
+  // Clear filter applied confirmation badge after 3 seconds
+  useEffect(() => {
+    if (!filterAppliedMsg) return;
+    const timer = window.setTimeout(() => setFilterAppliedMsg(''), 3000);
+    return () => window.clearTimeout(timer);
+  }, [filterAppliedMsg]);
+
+  const handleApplyReportDateFilter = (override?: {
+    startDate: string;
+    endDate: string;
+    preset?: FinanceReportPreset | null;
+    autoCurrentMonth?: boolean;
+  }) => {
+    let nextStart = override ? override.startDate : draftStartDate;
+    let nextEnd = override ? override.endDate : draftEndDate;
+    if (nextStart && nextEnd && nextStart > nextEnd) {
+      [nextStart, nextEnd] = [nextEnd, nextStart];
+    }
+    const freshMonth = getCurrentCalendarMonthRange();
+    const resolvedPreset =
+      override?.preset !== undefined
+        ? override.preset
+        : !nextStart && !nextEnd
+        ? 'all'
+        : nextStart === freshMonth.startDate && nextEnd === freshMonth.endDate
+        ? 'this_month'
+        : null;
+    const nextAuto =
+      override?.autoCurrentMonth !== undefined
+        ? override.autoCurrentMonth
+        : resolvedPreset === 'this_month';
+
+    setDraftStartDate(nextStart);
+    setDraftEndDate(nextEnd);
+    setAppliedStartDate(nextStart);
+    setAppliedEndDate(nextEnd);
+    setReportPreset(resolvedPreset);
+    setIsAutoCurrentMonth(nextAuto);
+    if (nextAuto) {
+      setCurrentMonthKey(freshMonth.monthKey);
+    }
+
+    const label =
+      nextStart && nextEnd
+        ? `${formatDateInputToDisplay(nextStart)} – ${formatDateInputToDisplay(nextEnd)}`
+        : nextStart
+        ? `ຕັ້ງແຕ່ ${formatDateInputToDisplay(nextStart)}`
+        : nextEnd
+        ? `ເຖິງ ${formatDateInputToDisplay(nextEnd)}`
+        : 'ທັງໝົດ';
+    setFilterAppliedMsg(`ບັນທຶກຕົວກອງແລ້ວ: ${label}`);
+  };
 
   // Multi-bank Admin receiving accounts (max 4, 1 per bank)
   const boundBanks = useMemo(
@@ -227,6 +322,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     CUSTOMER_BANK_OPTIONS[0];
   const editingSavedAccount = boundBankById.get(selectedBankId) || null;
 
+  // Pending payment queue stays UNFILTERED so admins never miss a live payment slip
   const pendingOrders = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'ລໍຖ້າຊຳລະ'),
     [orders]
@@ -235,17 +331,56 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     () => pendingOrders.filter((o) => o.paymentApprovalState !== 'rejected'),
     [pendingOrders]
   );
+
+  // Applied date window bounds (inclusive local calendar days)
+  const appliedStartMs = useMemo(() => {
+    if (!appliedStartDate) return null;
+    const d = new Date(`${appliedStartDate}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d.getTime();
+  }, [appliedStartDate]);
+
+  const appliedEndMs = useMemo(() => {
+    if (!appliedEndDate) return null;
+    const d = new Date(`${appliedEndDate}T23:59:59.999`);
+    return Number.isNaN(d.getTime()) ? null : d.getTime();
+  }, [appliedEndDate]);
+
   const paidOrders = useMemo(
     () =>
-      orders.filter(
-        (o) => !isCancelledOrder(o) && o.paymentStatus === 'ຈ່າຍແລ້ວ'
-      ),
-    [orders]
+      orders.filter((o) => {
+        if (isCancelledOrder(o) || o.paymentStatus !== 'ຈ່າຍແລ້ວ') return false;
+        const ts = parseFinanceTimestamp(o.orderTimestamp, o.paidAt || o.orderDate);
+        if (appliedStartMs !== null && ts !== null && ts < appliedStartMs) return false;
+        if (appliedEndMs !== null && ts !== null && ts > appliedEndMs) return false;
+        return true;
+      }),
+    [orders, appliedStartMs, appliedEndMs]
   );
 
   const cancelledOrders = useMemo(
-    () => orders.filter(isCancelledOrder),
-    [orders]
+    () =>
+      orders.filter((o) => {
+        if (!isCancelledOrder(o)) return false;
+        const ts = parseFinanceTimestamp(
+          o.orderTimestamp,
+          o.cancelledAt || o.paidAt || o.orderDate
+        );
+        if (appliedStartMs !== null && ts !== null && ts < appliedStartMs) return false;
+        if (appliedEndMs !== null && ts !== null && ts > appliedEndMs) return false;
+        return true;
+      }),
+    [orders, appliedStartMs, appliedEndMs]
+  );
+
+  const filteredAdminExpenses = useMemo(
+    () =>
+      adminExpenses.filter((exp) => {
+        const ts = parseFinanceTimestamp(exp.timestamp, exp.createdAt);
+        if (appliedStartMs !== null && ts !== null && ts < appliedStartMs) return false;
+        if (appliedEndMs !== null && ts !== null && ts > appliedEndMs) return false;
+        return true;
+      }),
+    [adminExpenses, appliedStartMs, appliedEndMs]
   );
 
   const productById = useMemo(
@@ -303,7 +438,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       0
     );
 
-    const totalExpenses = adminExpenses.reduce(
+    const totalExpenses = filteredAdminExpenses.reduce(
       (sum, item) => sum + Number(item.amount || 0),
       0
     );
@@ -323,7 +458,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       netBalance,
       netProfit,
     };
-  }, [paidOrders, cancelledOrders, adminExpenses, productById]);
+  }, [paidOrders, cancelledOrders, filteredAdminExpenses, productById]);
 
   const categoryLabels: Record<AdminExpenseCategory, string> = {
     shipping: t.expenseCatShipping,
@@ -363,7 +498,8 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     const incomeRows: LedgerRow[] = paidOrders.map((order) => ({
       kind: 'income',
       id: `inc-${order.orderId}`,
-      timestamp: order.orderTimestamp || 0,
+      timestamp:
+        parseFinanceTimestamp(order.orderTimestamp, order.paidAt || order.orderDate) || 0,
       dateLabel: order.paidAt || order.orderDate,
       amount: Number(order.total || 0),
       order,
@@ -372,16 +508,20 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     const cancelledRows: LedgerRow[] = cancelledOrders.map((order) => ({
       kind: 'cancelled',
       id: `cnl-${order.orderId}`,
-      timestamp: order.orderTimestamp || 0,
+      timestamp:
+        parseFinanceTimestamp(
+          order.orderTimestamp,
+          order.cancelledAt || order.paidAt || order.orderDate
+        ) || 0,
       dateLabel: order.cancelledAt || order.orderDate,
       amount: Number(order.total || 0),
       order,
     }));
 
-    const expenseRows: LedgerRow[] = adminExpenses.map((expense) => ({
+    const expenseRows: LedgerRow[] = filteredAdminExpenses.map((expense) => ({
       kind: 'expense',
       id: `exp-${expense.id}`,
-      timestamp: expense.timestamp || 0,
+      timestamp: parseFinanceTimestamp(expense.timestamp, expense.createdAt) || 0,
       dateLabel: expense.createdAt,
       amount: Number(expense.amount || 0),
       expense,
@@ -397,7 +537,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         : [...incomeRows, ...cancelledRows, ...expenseRows];
 
     return combined.sort((a, b) => b.timestamp - a.timestamp);
-  }, [paidOrders, cancelledOrders, adminExpenses, ledgerFilter]);
+  }, [paidOrders, cancelledOrders, filteredAdminExpenses, ledgerFilter]);
 
   const handleAddExpenseSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -838,7 +978,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             )}
             <button
               type="button"
-              onClick={() => setReportModalOpen(true)}
+              onClick={() => {
+                if (hasPendingDateChanges) {
+                  handleApplyReportDateFilter();
+                }
+                setReportModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-white bg-gradient-to-r from-[#0284C7] to-[#2563EB] hover:opacity-95 rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5 shrink-0" />
@@ -857,6 +1002,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
+                  { id: 'this_month', label: 'ເດືອນນີ້' },
                   { id: '1m', label: '1 ເດືອນ' },
                   { id: '3m', label: '3 ເດືອນ' },
                   { id: '6m', label: '6 ເດືອນ' },
@@ -869,9 +1015,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                   type="button"
                   onClick={() => {
                     const range = getPresetDateRange(preset.id);
-                    setReportPreset(preset.id);
-                    setReportStartDate(range.startDate);
-                    setReportEndDate(range.endDate);
+                    handleApplyReportDateFilter({
+                      startDate: range.startDate,
+                      endDate: range.endDate,
+                      preset: preset.id,
+                      autoCurrentMonth: preset.id === 'this_month',
+                    });
                   }}
                   className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer ${
                     reportPreset === preset.id
@@ -893,9 +1042,9 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               </label>
               <input
                 type="date"
-                value={reportStartDate}
+                value={draftStartDate}
                 onChange={(e) => {
-                  setReportStartDate(e.target.value);
+                  setDraftStartDate(e.target.value);
                   setReportPreset(null);
                 }}
                 className="w-full px-3 py-1.5 text-xs font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
@@ -909,16 +1058,31 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               </label>
               <input
                 type="date"
-                value={reportEndDate}
+                value={draftEndDate}
                 onChange={(e) => {
-                  setReportEndDate(e.target.value);
+                  setDraftEndDate(e.target.value);
                   setReportPreset(null);
                 }}
                 className="w-full px-3 py-1.5 text-xs font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
               />
             </div>
 
-            <div className="lg:col-span-3 space-y-1">
+            <div className="lg:col-span-2">
+              <button
+                type="button"
+                onClick={() => handleApplyReportDateFilter()}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-xs ${
+                  hasPendingDateChanges
+                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-white ring-2 ring-emerald-300/80 hover:brightness-105'
+                    : 'bg-sky-600 hover:bg-sky-700 text-white'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>ຕົກລົງ / ບັນທຶກ</span>
+              </button>
+            </div>
+
+            <div className="lg:col-span-2 space-y-1">
               <label className="text-[11px] font-bold text-slate-600 block">
                 ເລືອກໝວດໝູ່ລາຍງານ
               </label>
@@ -938,16 +1102,51 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               </select>
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <button
                 type="button"
-                onClick={() => setReportModalOpen(true)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  if (hasPendingDateChanges) {
+                    handleApplyReportDateFilter();
+                  }
+                  setReportModalOpen(true);
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Maximize2 className="w-3.5 h-3.5 shrink-0" />
                 <span>ເບິ່ງຕາຕະລາງ & ສົ່ງອອກ</span>
               </button>
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-sky-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-sky-900 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-sky-200">
+                <Calendar className="w-3 h-3 text-sky-600 shrink-0" />
+                <span>
+                  ກຳລັງສະແດງຂໍ້ມູນ:{' '}
+                  {appliedStartDate && appliedEndDate
+                    ? `${formatDateInputToDisplay(appliedStartDate)} – ${formatDateInputToDisplay(appliedEndDate)}`
+                    : appliedStartDate
+                    ? `ຕັ້ງແຕ່ ${formatDateInputToDisplay(appliedStartDate)}`
+                    : appliedEndDate
+                    ? `ເຖິງ ${formatDateInputToDisplay(appliedEndDate)}`
+                    : 'ທັງໝົດ'}
+                  {isAutoCurrentMonth ? ' (ເດືອນປັດຈຸບັນອັດຕະໂນມັດ)' : ''}
+                </span>
+              </span>
+              {hasPendingDateChanges && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                  ມີການປ່ຽນວັນທີ — ກົດ &quot;ຕົກລົງ / ບັນທຶກ&quot; ເພື່ອກອງຂໍ້ມູນ
+                </span>
+              )}
+            </div>
+            {filterAppliedMsg && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>{filterAppliedMsg}</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -2487,8 +2686,9 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         adminExpenses={adminExpenses}
         products={products}
         storeTitle={isShopOwnerView && scopedStoreName ? scopedStoreName : undefined}
-        initialStartDate={reportStartDate}
-        initialEndDate={reportEndDate}
+        initialStartDate={appliedStartDate}
+        initialEndDate={appliedEndDate}
+        initialPreset={reportPreset}
         initialCategory={reportCategory}
         onExportToGoogleSheets={onExportFinanceReportToGoogleSheets}
       />

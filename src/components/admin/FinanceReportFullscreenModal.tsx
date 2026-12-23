@@ -35,7 +35,13 @@ export type FinanceReportCategory =
   | 'profit'
   | 'cancelled';
 
-export type FinanceReportPreset = '1m' | '3m' | '6m' | '1y' | 'all';
+export type FinanceReportPreset =
+  | 'this_month'
+  | '1m'
+  | '3m'
+  | '6m'
+  | '1y'
+  | 'all';
 
 export interface ProductSalesSummaryRow {
   productId: string;
@@ -75,6 +81,7 @@ interface FinanceReportFullscreenModalProps {
   storeTitle?: string;
   initialStartDate?: string;
   initialEndDate?: string;
+  initialPreset?: FinanceReportPreset | null;
   initialCategory?: FinanceReportCategory;
   onExportToGoogleSheets?: (
     payload: GoogleSheetsExportPayload
@@ -91,6 +98,7 @@ const CATEGORY_OPTIONS: Array<{ id: FinanceReportCategory; label: string }> = [
 ];
 
 const PRESET_OPTIONS: Array<{ id: FinanceReportPreset; label: string }> = [
+  { id: 'this_month', label: 'ເດືອນນີ້' },
   { id: '1m', label: '1 ເດືອນ' },
   { id: '3m', label: '3 ເດືອນ' },
   { id: '6m', label: '6 ເດືອນ' },
@@ -113,10 +121,34 @@ function toDateInputString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function formatDateInputToDisplay(isoDate: string): string {
+  const match = String(isoDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate || '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function getCurrentCalendarMonthRange(
+  referenceDate: Date = new Date()
+): { startDate: string; endDate: string; monthKey: string } {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  return {
+    startDate: toDateInputString(firstDay),
+    endDate: toDateInputString(lastDay),
+    monthKey: `${year}-${String(month + 1).padStart(2, '0')}`,
+  };
+}
+
 export function getPresetDateRange(preset: FinanceReportPreset): {
   startDate: string;
   endDate: string;
 } {
+  if (preset === 'this_month') {
+    const { startDate, endDate } = getCurrentCalendarMonthRange();
+    return { startDate, endDate };
+  }
   if (preset === 'all') {
     return { startDate: '', endDate: '' };
   }
@@ -132,13 +164,32 @@ export function getPresetDateRange(preset: FinanceReportPreset): {
   };
 }
 
-function parseTimestamp(
+export function parseFinanceTimestamp(
   ts?: number,
   fallbackDateStr?: string
 ): number | null {
   if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) return ts;
   if (fallbackDateStr) {
-    const parsed = Date.parse(fallbackDateStr);
+    const clean = String(fallbackDateStr).trim();
+    const dmyMatch = clean.match(
+      /(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[^\d]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/
+    );
+    if (dmyMatch) {
+      const day = Number(dmyMatch[1]);
+      const month = Number(dmyMatch[2]);
+      let year = Number(dmyMatch[3]);
+      if (year > 2400) year -= 543;
+      const hour = dmyMatch[4] ? Number(dmyMatch[4]) : 0;
+      const minute = dmyMatch[5] ? Number(dmyMatch[5]) : 0;
+      const second = dmyMatch[6] ? Number(dmyMatch[6]) : 0;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        const localDate = new Date(year, month - 1, day, hour, minute, second);
+        if (Number.isFinite(localDate.getTime())) {
+          return localDate.getTime();
+        }
+      }
+    }
+    const parsed = Date.parse(clean);
     if (Number.isFinite(parsed)) return parsed;
   }
   return null;
@@ -330,13 +381,28 @@ export const FinanceReportFullscreenModal: React.FC<
   storeTitle,
   initialStartDate = '',
   initialEndDate = '',
+  initialPreset,
   initialCategory = 'all',
   onExportToGoogleSheets,
 }) => {
+  const resolveInitialPreset = (
+    s: string,
+    e: string,
+    p?: FinanceReportPreset | null
+  ): FinanceReportPreset | null => {
+    if (p !== undefined) return p;
+    if (!s && !e) return 'all';
+    const cur = getCurrentCalendarMonthRange();
+    if (s === cur.startDate && e === cur.endDate) return 'this_month';
+    return null;
+  };
+
+  const [draftStartDate, setDraftStartDate] = useState(initialStartDate);
+  const [draftEndDate, setDraftEndDate] = useState(initialEndDate);
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
   const [activePreset, setActivePreset] = useState<FinanceReportPreset | null>(
-    !initialStartDate && !initialEndDate ? 'all' : null
+    () => resolveInitialPreset(initialStartDate, initialEndDate, initialPreset)
   );
   const [category, setCategory] =
     useState<FinanceReportCategory>(initialCategory);
@@ -352,13 +418,17 @@ export const FinanceReportFullscreenModal: React.FC<
 
   useEffect(() => {
     if (isOpen) {
+      setDraftStartDate(initialStartDate);
+      setDraftEndDate(initialEndDate);
       setStartDate(initialStartDate);
       setEndDate(initialEndDate);
       setCategory(initialCategory);
-      setActivePreset(!initialStartDate && !initialEndDate ? 'all' : null);
+      setActivePreset(
+        resolveInitialPreset(initialStartDate, initialEndDate, initialPreset)
+      );
       setExportFeedback(null);
     }
-  }, [isOpen, initialStartDate, initialEndDate, initialCategory]);
+  }, [isOpen, initialStartDate, initialEndDate, initialPreset, initialCategory]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -390,7 +460,7 @@ export const FinanceReportFullscreenModal: React.FC<
     return orders.filter((order) => {
       if (isCancelledOrder(order)) return false;
       if (order.paymentStatus !== 'ຈ່າຍແລ້ວ') return false;
-      const ts = parseTimestamp(order.orderTimestamp, order.paidAt || order.orderDate);
+      const ts = parseFinanceTimestamp(order.orderTimestamp, order.paidAt || order.orderDate);
       if (startMs !== null && ts !== null && ts < startMs) return false;
       if (endMs !== null && ts !== null && ts > endMs) return false;
       return true;
@@ -400,7 +470,7 @@ export const FinanceReportFullscreenModal: React.FC<
   const cancelledOrdersInRange = useMemo(() => {
     return orders.filter((order) => {
       if (!isCancelledOrder(order)) return false;
-      const ts = parseTimestamp(
+      const ts = parseFinanceTimestamp(
         order.orderTimestamp,
         order.cancelledAt || order.paidAt || order.orderDate
       );
@@ -417,7 +487,7 @@ export const FinanceReportFullscreenModal: React.FC<
 
   const expensesInRange = useMemo(() => {
     return adminExpenses.filter((exp) => {
-      const ts = parseTimestamp(exp.timestamp, exp.createdAt);
+      const ts = parseFinanceTimestamp(exp.timestamp, exp.createdAt);
       if (startMs !== null && ts !== null && ts < startMs) return false;
       if (endMs !== null && ts !== null && ts > endMs) return false;
       return true;
@@ -433,7 +503,7 @@ export const FinanceReportFullscreenModal: React.FC<
       const bank = getOrderPaymentBankInfo(order);
       return {
         id: `ord-${order.orderId}`,
-        timestamp: parseTimestamp(order.orderTimestamp, order.paidAt || order.orderDate) || 0,
+        timestamp: parseFinanceTimestamp(order.orderTimestamp, order.paidAt || order.orderDate) || 0,
         dateLabel: order.paidAt || order.orderDate || '-',
         typeLabel: 'ລາຍຮັບອໍເດີ້',
         statusLabel: 'ສຳເລັດ',
@@ -460,7 +530,7 @@ export const FinanceReportFullscreenModal: React.FC<
       return {
         id: `cnl-${order.orderId}`,
         timestamp:
-          parseTimestamp(
+          parseFinanceTimestamp(
             order.orderTimestamp,
             order.cancelledAt || order.paidAt || order.orderDate
           ) || 0,
@@ -489,7 +559,7 @@ export const FinanceReportFullscreenModal: React.FC<
       const catLabel = EXPENSE_CATEGORY_LAO[exp.category] || 'ລາຍຈ່າຍອື່ນໆ';
       return {
         id: `exp-${exp.id}`,
-        timestamp: parseTimestamp(exp.timestamp, exp.createdAt) || 0,
+        timestamp: parseFinanceTimestamp(exp.timestamp, exp.createdAt) || 0,
         dateLabel: exp.createdAt || '-',
         typeLabel: `ລາຍຈ່າຍ (${catLabel})`,
         statusLabel: 'ລາຍຈ່າຍ',
@@ -598,13 +668,16 @@ export const FinanceReportFullscreenModal: React.FC<
 
   const activeCategoryLabel =
     CATEGORY_OPTIONS.find((c) => c.id === category)?.label || 'ຍອດທັງໝົດ';
+  const hasPendingDateChanges =
+    draftStartDate !== startDate || draftEndDate !== endDate;
+
   const dateRangeLabel =
     startDate && endDate
-      ? `${startDate} ຫາ ${endDate}`
+      ? `${formatDateInputToDisplay(startDate)} ຫາ ${formatDateInputToDisplay(endDate)}`
       : startDate
-      ? `ຕັ້ງແຕ່ ${startDate} ເຖິງປະຈຸບັນ`
+      ? `ຕັ້ງແຕ່ ${formatDateInputToDisplay(startDate)} ເຖິງປະຈຸບັນ`
       : endDate
-      ? `ທັງໝົດເຖິງ ${endDate}`
+      ? `ທັງໝົດເຖິງ ${formatDateInputToDisplay(endDate)}`
       : 'ທັງໝົດຕັ້ງແຕ່ເລີ່ມຕົ້ນ';
 
   const reportTitle = storeTitle
@@ -614,8 +687,30 @@ export const FinanceReportFullscreenModal: React.FC<
   const handleSelectPreset = (preset: FinanceReportPreset) => {
     const range = getPresetDateRange(preset);
     setActivePreset(preset);
+    setDraftStartDate(range.startDate);
+    setDraftEndDate(range.endDate);
     setStartDate(range.startDate);
     setEndDate(range.endDate);
+  };
+
+  const handleApplyDateFilter = () => {
+    let nextStart = draftStartDate;
+    let nextEnd = draftEndDate;
+    if (nextStart && nextEnd && nextStart > nextEnd) {
+      [nextStart, nextEnd] = [nextEnd, nextStart];
+    }
+    const cur = getCurrentCalendarMonthRange();
+    const resolvedPreset: FinanceReportPreset | null =
+      !nextStart && !nextEnd
+        ? 'all'
+        : nextStart === cur.startDate && nextEnd === cur.endDate
+        ? 'this_month'
+        : null;
+    setDraftStartDate(nextStart);
+    setDraftEndDate(nextEnd);
+    setStartDate(nextStart);
+    setEndDate(nextEnd);
+    setActivePreset(resolvedPreset);
   };
 
   const buildTableMatrix = () => {
@@ -1155,17 +1250,17 @@ export const FinanceReportFullscreenModal: React.FC<
               </div>
             </div>
 
-            {/* Custom Date Range Pickers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Custom Date Range Pickers + Confirm/Apply Button */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-600 block">
                   ວັນທີເລີ່ມຕົ້ນ (Start Date)
                 </label>
                 <input
                   type="date"
-                  value={startDate}
+                  value={draftStartDate}
                   onChange={(e) => {
-                    setStartDate(e.target.value);
+                    setDraftStartDate(e.target.value);
                     setActivePreset(null);
                   }}
                   className="w-full px-3 py-1.5 text-xs font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
@@ -1177,14 +1272,26 @@ export const FinanceReportFullscreenModal: React.FC<
                 </label>
                 <input
                   type="date"
-                  value={endDate}
+                  value={draftEndDate}
                   onChange={(e) => {
-                    setEndDate(e.target.value);
+                    setDraftEndDate(e.target.value);
                     setActivePreset(null);
                   }}
                   className="w-full px-3 py-1.5 text-xs font-mono-tabular bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
                 />
               </div>
+              <button
+                type="button"
+                onClick={handleApplyDateFilter}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-xs ${
+                  hasPendingDateChanges
+                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-white ring-2 ring-emerald-300/80 hover:brightness-105'
+                    : 'bg-sky-600 hover:bg-sky-700 text-white'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>ຕົກລົງ / ບັນທຶກ</span>
+              </button>
             </div>
           </div>
 
