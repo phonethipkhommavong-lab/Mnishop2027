@@ -126,7 +126,9 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[9990] flex items-center justify-center bg-[#083344]/60 backdrop-blur-xs p-2.5 sm:p-5 overflow-y-auto overscroll-contain"
+      className="fixed inset-0 z-[9990] flex items-center justify-center bg-[#083344]/60 backdrop-blur-xs p-2.5 sm:p-5 overflow-y-auto overscroll-contain light"
+      style={{ colorScheme: 'light' }}
+      data-force-light="true"
       role="dialog"
       aria-modal="true"
       aria-label={copy.modalTitle}
@@ -134,7 +136,8 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-cyan-200 max-h-[calc(100dvh-1.25rem)] sm:max-h-[94dvh] flex flex-col overflow-hidden my-auto"
+        style={{ colorScheme: 'light' }}
+        className="w-full max-w-2xl bg-white text-slate-900 rounded-3xl shadow-2xl border border-cyan-200 max-h-[calc(100dvh-1.25rem)] sm:max-h-[94dvh] flex flex-col overflow-hidden my-auto"
       >
         {/* Top Action Bar */}
         <div className="px-4 sm:px-5 py-3 border-b border-cyan-100 bg-[#F1FAFC] flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden">

@@ -23,6 +23,7 @@ import {
   ChevronUp,
   Copy,
   Pencil,
+  Download,
 } from 'lucide-react';
 import { CreditCardCheckIcon } from './ChatAndPayIcons';
 import {
@@ -73,6 +74,7 @@ import {
 } from '../utils/safeImage';
 import { LOGO_STORE_CREDIT_URL, LOGO_VOUCHER_URL } from '../data/brandLogos';
 import { notifyQrPaymentOpenedWebhook } from '../services/gmailWebhookService';
+import { downloadQrPaymentCardPng } from '../utils/qrPaymentDownload';
 import {
   findAdminBankAccountById,
   getBoundAdminBankAccounts,
@@ -771,6 +773,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
   const isCheckoutView =
     activeTab === 'cart' && step === 'checkout' && cart.length > 0;
+  const isPaymentQrView = step === 'payment-qr' && Boolean(pendingOrder);
   const hasMoreThanFiveItems = cart.length > 5;
 
   const handleCopyBankAccount = () => {
@@ -917,25 +920,27 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           </div>
         </header>
 
-        {/* 5-Menu Order Tracking Hub Bar — Unified Sky Card on Mobile & non-checkout tabs (moved into Left Column on Desktop/iPad Checkout) */}
-        <div
-          className={`w-full shrink-0 px-2.5 pt-2 pb-1 sm:px-4 md:px-6 lg:px-8 xl:px-12 ${
-            isCheckoutView ? 'md:hidden' : ''
-          }`}
-        >
+        {/* 5-Menu Order Tracking Hub Bar — Hidden on QR Payment screen so only QR & proof remain */}
+        {!isPaymentQrView && (
           <div
-            data-checkout-block="true"
-            className="w-full bg-[#F0F7FF] border border-sky-200 rounded-2xl p-1 sm:p-1.5 shadow-xs"
+            className={`w-full shrink-0 px-2.5 pt-2 pb-1 sm:px-4 md:px-6 lg:px-8 xl:px-12 ${
+              isCheckoutView ? 'md:hidden' : ''
+            }`}
           >
-            <CartHubTabsBar
-              activeTab={activeTab}
-              onChangeTab={handleTabChange}
-              language={language}
-              counts={tabCounts}
-              orders={orders}
-            />
+            <div
+              data-checkout-block="true"
+              className="w-full bg-[#F0F7FF] border border-sky-200 rounded-2xl p-1 sm:p-1.5 shadow-xs"
+            >
+              <CartHubTabsBar
+                activeTab={activeTab}
+                onChangeTab={handleTabChange}
+                language={language}
+                counts={tabCounts}
+                orders={orders}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Full-Screen Main Content (Fit-to-Screen on Desktop/iPad Checkout) */}
         <div
@@ -1184,10 +1189,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                         </div>
                       )}
 
-                      {/* 2-Tab Bar: QR Code | Attach Payment Proof */}
+                      {/* 2-Tab Bar: QR Code | Attach Payment Proof (Mobile only; side-by-side on iPad/Desktop) */}
                       <div
                         data-checkout-block="true"
-                        className="grid grid-cols-2 gap-1.5 p-1 bg-[#F0F7FF] border border-sky-200 rounded-xl"
+                        className="grid grid-cols-2 gap-1.5 p-1 bg-[#F0F7FF] border border-sky-200 rounded-xl md:hidden"
                         role="tablist"
                       >
                         <button
@@ -1224,10 +1229,12 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                         </button>
                       </div>
 
-                      {paymentTab === 'qr' ? (
+                      <div className="md:grid md:grid-cols-2 md:gap-5 lg:gap-6 md:items-start space-y-4 md:space-y-0">
                         <div
                           data-checkout-block="true"
-                          className="rounded-2xl p-4 sm:p-5 border border-sky-200 bg-[#F0F7FF] text-center space-y-3.5"
+                          className={`rounded-2xl p-4 sm:p-5 border border-sky-200 bg-[#F0F7FF] text-center space-y-3.5 ${
+                            paymentTab === 'qr' ? 'block' : 'hidden md:block'
+                          }`}
                         >
                           {/* Store's Official Linked Bank Header */}
                           <div className="flex flex-col items-center gap-1.5">
@@ -1255,6 +1262,37 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                               <QrCode className="w-16 h-16 text-sky-400" />
                             )}
                           </div>
+
+                          {/* Download QR Code with Amount & Order Details */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              downloadQrPaymentCardPng({
+                                order: pendingOrder,
+                                bankFullName: adminReceivingBank.bankFullName,
+                                bankShortName: adminReceivingBank.bankShortName,
+                                accountName: adminReceivingBank.accountName,
+                                accountNumber: adminReceivingBank.accountNumber,
+                                qrImageUrl: adminReceivingBank.qrImageUrl,
+                                formattedTotal: formatPrice(pendingOrder.total),
+                                formattedSubtotal: formatPrice(pendingOrder.subtotal),
+                                formattedSystemFee: formatPrice(pendingSystemFee),
+                                formattedShippingFee: formatPrice(pendingOrder.shippingFee),
+                              }).catch(() => {});
+                            }}
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-sky-800 bg-white hover:bg-sky-50 border border-sky-300 shadow-xs transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {language === 'th'
+                                ? 'ดาวน์โหลด QR Code (พร้อมยอดเงินและรายละเอียด)'
+                                : language === 'en'
+                                ? 'Download QR Code (with Amount & Details)'
+                                : language === 'zh'
+                                ? '下载收款二维码（含金额与订单详情）'
+                                : 'ດາວໂຫຼດ QR Code (ພ້ອມຍອດເງິນ ແລະ ລາຍລະອຽດ)'}
+                            </span>
+                          </button>
 
                           {/* Exact Amount & Admin Linked Receiving Account Details */}
                           <div className="space-y-2.5 bg-white rounded-2xl p-4 border border-sky-100 text-left">
@@ -1476,21 +1514,39 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             <span>{t.submitSlipBtn}</span>
                           </button>
                         </form>
-                      )}
+                      </div>
 
-                      {/* Cancel Payment Button (Available anytime while scanning QR or attaching proof) */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onCancelExpiredOrder(pendingOrder.orderId);
-                          onChangeTab('cart');
-                          setStep('checkout');
-                        }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors"
-                      >
-                        <X className="w-4 h-4 shrink-0" />
-                        <span>{t.cancelPaymentBtn}</span>
-                      </button>
+                      {/* Bottom Navigation Controls: Back & Cancel Payment */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleBackNavigation}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors"
+                        >
+                          <RotateCcw className="w-4 h-4 shrink-0" />
+                          <span>
+                            {language === 'th'
+                              ? 'ย้อนกลับ'
+                              : language === 'en'
+                              ? 'Back'
+                              : language === 'zh'
+                              ? '返回'
+                              : 'ຍ້ອນກັບ'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCancelExpiredOrder(pendingOrder.orderId);
+                            onChangeTab('cart');
+                            setStep('checkout');
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors"
+                        >
+                          <X className="w-4 h-4 shrink-0" />
+                          <span>{t.cancelPaymentBtn}</span>
+                        </button>
+                      </div>
                     </>
                   )}
                 </div>
@@ -1776,8 +1832,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                   item.selectedBrand
                                 )
                               }
-                              title={t.deleteItemBtn}
-                              aria-label={t.deleteItemBtn}
+                         aria-label={t.deleteItemBtn}
                               className="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-7 text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                             >
                               <Trash2 className="w-3 h-3 shrink-0" />
@@ -1894,7 +1949,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     </div>
                   </div>
 
-                  {/* Compact Select All Row (Mobile only; Desktop/iPad uses inline header toggle above) */}
+                  {/* Compact Select All Row (Mobile only; Desktop/iPad uses inline header toggle above) Mobile only; Desktop/iPad uses inline header toggle above) */}
                   <div className="flex md:hidden items-center justify-between px-2.5 py-2 rounded-xl bg-white/90 border border-sky-200">
                     <button
                       type="button"
@@ -2710,8 +2765,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                               : `ທັງໝົດ (${formatPrice(maxUsableCredit)})`}
                           </button>
                           <button
-                            type="button"
-                            onClick={() => {
+           onClick={() => {
                               setCreditMode('custom');
                               if (!customCreditInput) {
                                 setCustomCreditInput(String(maxUsableCredit));
@@ -3291,8 +3345,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   </div>
                 </div>
 
-                {/* Grand Total Summary Box */}
-                <div className="p-3 sm:p-4 md:p-3 rounded-xl bg-white/90 border border-sky-200 space-y-2.5">
+                {/* Grand Total Summary */}
+                <div className="p-3.5 rounded-xl bg-white/90 border border-sky-200 space-y-2.5">
                   {renderFeeSummary()}
 
                   {formError && (

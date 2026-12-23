@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { downloadStyledFinanceExcel } from '../../utils/styledFinanceExcelExport';
+import { openFinancePdfPrintReport } from '../../utils/financePdfExport';
 import {
   ArrowLeft,
   Ban,
@@ -1064,6 +1065,27 @@ export const FinanceReportFullscreenModal: React.FC<
     }
   };
 
+  // Export PDF: Light Mode printable report with logo, store name, timestamp & owner signature (no stamp)
+  const handleExportPdf = () => {
+    setExportFeedback(null);
+    try {
+      const { headers, rows, summaryRows } = buildTableMatrix();
+      openFinancePdfPrintReport({
+        storeTitle: storeTitle || 'MINISHOP 2027',
+        dateRangeLabel,
+        categoryLabel: activeCategoryLabel,
+        headers,
+        rows,
+        summaryRows,
+      });
+    } catch (err) {
+      setExportFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'PDF export failed',
+      });
+    }
+  };
+
   // Export 3: Google Sheets
   const handleExportGoogleSheets = async () => {
     if (!onExportToGoogleSheets) {
@@ -1172,6 +1194,15 @@ export const FinanceReportFullscreenModal: React.FC<
                 <FileSpreadsheet className="w-4 h-4" />
               )}
               <span>ໄຟລ໌ Excel (.xlsx)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>ດາວໂຫຼດ PDF</span>
             </button>
 
             <button
