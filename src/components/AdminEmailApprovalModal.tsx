@@ -282,13 +282,15 @@ export const AdminEmailApprovalModal: React.FC<AdminEmailApprovalModalProps> = (
 
   return (
     <div
+      data-admin-portal="true"
+      data-admin-dashboard="true"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-sky-950/75 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label="Admin Email Approval"
     >
       <div className="w-full max-w-lg bg-white border border-sky-200 rounded-3xl shadow-2xl overflow-hidden max-h-[calc(100dvh-1.75rem)] sm:max-h-[90dvh] flex flex-col my-auto">
-        <div className="px-5 sm:px-6 py-4 sm:py-5 bg-sky-950 text-white flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7] admin-hero-shimmer text-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
               <MailCheck className="w-5 h-5" />

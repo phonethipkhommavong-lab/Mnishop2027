@@ -511,7 +511,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
         {/* Top 4px Aqua-Cyan Brand Accent Strip */}
         <div
           aria-hidden="true"
-          className="w-full h-1 bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] shrink-0 relative z-40"
+          className="w-full h-1 bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] admin-accent-bar-shimmer shrink-0 relative z-40"
         />
 
         {/* Isolated 60fps GPU-Only Radial Ambient Layer */}
@@ -535,6 +535,22 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
                 ? 'radial-gradient(circle, rgba(56,189,248,0.15) 0%, rgba(14,116,144,0.05) 46%, rgba(14,116,144,0) 74%)'
                 : 'radial-gradient(circle, rgba(72,199,219,0.24) 0%, rgba(158,231,237,0.12) 46%, rgba(158,231,237,0) 74%)',
             }}
+          />
+          <span
+            className="admin-sparkle-star absolute top-[12%] left-[9%]"
+            style={{ width: '13px', height: '13px', animationDelay: '0s', animationDuration: '3.6s' }}
+          />
+          <span
+            className="admin-sparkle-star absolute top-[18%] right-[11%]"
+            style={{ width: '11px', height: '11px', animationDelay: '1.1s', animationDuration: '4.2s' }}
+          />
+          <span
+            className="admin-sparkle-star absolute bottom-[22%] left-[7%]"
+            style={{ width: '10px', height: '10px', animationDelay: '0.6s', animationDuration: '3.4s' }}
+          />
+          <span
+            className="admin-sparkle-star absolute bottom-[14%] right-[14%]"
+            style={{ width: '14px', height: '14px', animationDelay: '1.9s', animationDuration: '4.6s' }}
           />
         </div>
 
@@ -1100,19 +1116,43 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
     <div
       data-admin-portal="true"
       style={ambientStyle}
-      className={`min-h-[100dvh] flex flex-col overflow-x-clip ${
+      className={`relative min-h-[100dvh] flex flex-col overflow-x-clip ${
         isDark ? 'text-slate-100' : 'text-[#0F172A]'
       }`}
     >
+      {/* Subtle GPU-only peripheral crystal sparkle layer (keeps Stitch card clean) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+        style={{ contain: 'strict', transform: 'translate3d(0,0,0)' }}
+      >
+        <span
+          className="admin-sparkle-star absolute top-[14%] left-[8%]"
+          style={{ width: '13px', height: '13px', animationDelay: '0.1s', animationDuration: '3.7s' }}
+        />
+        <span
+          className="admin-sparkle-star absolute top-[20%] right-[10%]"
+          style={{ width: '11px', height: '11px', animationDelay: '1.2s', animationDuration: '4.3s' }}
+        />
+        <span
+          className="admin-sparkle-star absolute bottom-[20%] left-[11%]"
+          style={{ width: '10px', height: '10px', animationDelay: '0.7s', animationDuration: '3.5s' }}
+        />
+        <span
+          className="admin-sparkle-star absolute bottom-[12%] right-[12%]"
+          style={{ width: '14px', height: '14px', animationDelay: '1.8s', animationDuration: '4.6s' }}
+        />
+      </div>
+
       {/* Top 4px Brand Accent Bar */}
       <div
         aria-hidden="true"
-        className="h-1 w-full bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] shrink-0"
+        className="relative z-10 h-1 w-full bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] admin-accent-bar-shimmer shrink-0"
       />
 
       {/* Shared Crisp White Header (matches Stitch design & Admin Landing Gate) */}
       <header
-        className={`w-full border-b shrink-0 ${
+        className={`relative z-20 w-full border-b shrink-0 ${
           isDark
             ? 'bg-[#07192D]/95 border-cyan-400/20'
             : 'bg-white/95 border-cyan-200/60'
@@ -1203,7 +1243,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
       </header>
 
       {/* Main 2-Column Split Content (Mobile shows Login Card first for instant sign-in) */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 md:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 lg:gap-12 items-center">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 md:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 lg:gap-12 items-center">
         {/* Left Column: Open on Ambient Background (No Heavy Box) */}
         <section className="md:col-span-6 order-2 md:order-1 flex flex-col items-start gap-4 sm:gap-5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1534,7 +1574,7 @@ export const AdminPortalLoginScreen: React.FC<AdminPortalLoginScreenProps> = ({
 
       {/* Shared Footer */}
       <footer
-        className={`w-full border-t shrink-0 ${
+        className={`relative z-10 w-full border-t shrink-0 ${
           isDark
             ? 'bg-[#07192D]/85 border-cyan-400/15 text-slate-400'
             : 'bg-white/75 border-cyan-200/50 text-[#64748B]'

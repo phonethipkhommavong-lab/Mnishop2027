@@ -92,6 +92,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
   return (
     <div
+      data-admin-portal={!isShopOwnerMode ? 'true' : undefined}
+      data-admin-dashboard={!isShopOwnerMode ? 'true' : undefined}
       className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3.5 sm:p-5 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
@@ -107,7 +109,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           className={`px-5 sm:px-6 py-4 sm:py-5 text-white flex items-center justify-between gap-3 transition-colors shrink-0 ${
             isShopOwnerMode
               ? 'bg-gradient-to-r from-[#92400E] via-[#B45309] to-[#D97706]'
-              : 'bg-gradient-to-r from-[#0C4A6E] via-[#0369A1] to-[#0284C7]'
+              : 'bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7] admin-hero-shimmer'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">

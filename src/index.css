@@ -1896,8 +1896,22 @@ html.ms-tab-hidden .admin-reg-icon-float,
 html.ms-tab-hidden .admin-reg-text-alive,
 html.ms-tab-hidden .admin-reg-subtext-alive,
 html.ms-tab-hidden .admin-reg-badge-bob,
+html.ms-tab-hidden .admin-sparkle-star,
+html.ms-tab-hidden .admin-accent-bar-shimmer::after,
+html.ms-tab-hidden .admin-hero-shimmer::after,
+html.ms-tab-hidden .admin-badge-shimmer::after,
 html.ms-tab-hidden [data-admin-portal="true"] .btn-3d-blue::after,
-html.ms-tab-hidden [data-admin-portal="true"] .btn-3d-emerald::after {
+html.ms-tab-hidden [data-admin-portal="true"] .btn-3d-emerald::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button.bg-sky-600::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button.bg-indigo-600::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button.bg-cyan-600::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button.bg-emerald-600::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button[class*="from-[#0284C7]"]::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] button.glass-capsule::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] header[class*="bg-gradient-to-"]::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] div[class*="from-[#0F2942]"]::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] div[class*="from-[#0C4A6E]"]::after,
+html.ms-tab-hidden [data-admin-dashboard="true"] div[class*="from-[#1E1B4B]"]::after {
   animation-play-state: paused !important;
 }
 
@@ -3156,11 +3170,667 @@ html[data-theme="dark"] .admin-shimmer-item::after {
   animation: adminFloatMicro 3.4s ease-in-out 0.3s infinite;
 }
 
+/* =========================================================================
+   ADMIN PORTAL UNIFIED AQUA-CYAN THEME & CRYSTAL SPARKLE / SHIMMER SUITE
+   Matches Stitch Aqua-Cyan Login screen across ALL 12 Admin tabs & modals.
+   Strictly scoped to [data-admin-dashboard="true"] / [data-ambient-variant="admin"]
+   so Customer, Merchant/Shop, Rider, and Game Top-Up registration stay intact.
+   ========================================================================= */
+
+@keyframes adminSparkleTwinkle {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: translate3d(0, 0, 0) scale3d(0.55, 0.55, 1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(0, -3px, 0) scale3d(1.18, 1.18, 1) rotate(45deg);
+  }
+}
+
+@keyframes adminAccentSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(420%, 0, 0);
+  }
+}
+
+@keyframes adminHeroSheen {
+  0%,
+  58% {
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  }
+  100% {
+    transform: translate3d(360%, 0, 0) skewX(-22deg);
+  }
+}
+
+/* 4-point Crystal Sparkle Star (pure GPU transform + opacity, zero filter) */
+.admin-sparkle-star {
+  pointer-events: none;
+  clip-path: polygon(
+    50% 0%,
+    62% 38%,
+    100% 50%,
+    62% 62%,
+    50% 100%,
+    38% 62%,
+    0% 50%,
+    38% 38%
+  );
+  background: linear-gradient(135deg, #ffffff 0%, #9ee7ed 55%, #2eb3c9 100%);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: adminSparkleTwinkle 3.8s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .admin-sparkle-star {
+  background: linear-gradient(135deg, #ffffff 0%, #67e8f9 60%, #22b8cf 100%);
+}
+
+/* Top 4px Aqua-Cyan Brand Strip Animated White Light Ribbon */
+.admin-accent-bar-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-accent-bar-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-120%, 0, 0);
+  animation: adminAccentSweep 3.4s ease-in-out infinite;
+}
+
+/* Periodic White-Aqua Crystal Sheen for Hero Cards & Banners */
+.admin-hero-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-hero-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: adminHeroSheen 5.2s ease-in-out infinite;
+}
+
+/* Subtle Glint for Role Badges & Status Pills */
+.admin-badge-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-badge-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 3.8s ease-in-out infinite;
+}
+
+/* Dark Mode Ambient Canvas & Header Harmony (matches Login screen exactly) */
+html[data-theme="dark"] [data-ambient-bg="true"][data-ambient-variant="admin"] {
+  background:
+    radial-gradient(58% 62% at 18% 36%, rgba(34, 184, 207, 0.20) 0%, rgba(14, 116, 144, 0.06) 54%, rgba(6, 19, 34, 0) 100%),
+    radial-gradient(46% 52% at 82% 72%, rgba(56, 189, 248, 0.16) 0%, rgba(6, 19, 34, 0) 100%),
+    linear-gradient(180deg, #07192d 0%, #051222 100%) !important;
+}
+
+html[data-theme="dark"] [data-ambient-bg="true"][data-ambient-variant="admin"] svg {
+  opacity: 0.22 !important;
+}
+
+html[data-theme="dark"] [data-admin-portal="true"] header {
+  background: linear-gradient(90deg, rgba(7, 25, 45, 0.96) 0%, rgba(10, 35, 56, 0.96) 100%) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.24) !important;
+}
+
+/* Unified Aqua-Cyan Tailwind v4 Color Tokens across ALL Admin Dashboard Tabs & Modals */
+[data-admin-dashboard="true"] {
+  --color-sky-50: #ecfafc;
+  --color-sky-100: #dff5f9;
+  --color-sky-200: #b6eaf2;
+  --color-sky-300: #75d5e3;
+  --color-sky-400: #38bdd2;
+  --color-sky-500: #22b8cf;
+  --color-sky-600: #0e8aa6;
+  --color-sky-700: #0e7c94;
+  --color-sky-800: #0a5f78;
+  --color-sky-900: #083344;
+  --color-sky-950: #062b38;
+
+  --color-blue-50: #ecfafc;
+  --color-blue-100: #dff5f9;
+  --color-blue-200: #b6eaf2;
+  --color-blue-300: #75d5e3;
+  --color-blue-400: #38bdd2;
+  --color-blue-500: #22b8cf;
+  --color-blue-600: #0e8aa6;
+  --color-blue-700: #0e7c94;
+  --color-blue-800: #0a5f78;
+  --color-blue-900: #083344;
+  --color-blue-950: #062b38;
+
+  --color-indigo-50: #e8f8fa;
+  --color-indigo-100: #d1f0f5;
+  --color-indigo-200: #9ce0ec;
+  --color-indigo-300: #5cc9dc;
+  --color-indigo-400: #28aec4;
+  --color-indigo-500: #1493aa;
+  --color-indigo-600: #0c748c;
+  --color-indigo-700: #0a5d73;
+  --color-indigo-800: #094a5e;
+  --color-indigo-900: #08384a;
+  --color-indigo-950: #052533;
+
+  --color-violet-50: #e8f8fa;
+  --color-violet-100: #d1f0f5;
+  --color-violet-200: #9ce0ec;
+  --color-violet-300: #5cc9dc;
+  --color-violet-400: #28aec4;
+  --color-violet-500: #1493aa;
+  --color-violet-600: #0c748c;
+  --color-violet-700: #0a5d73;
+  --color-violet-800: #094a5e;
+  --color-violet-900: #08384a;
+  --color-violet-950: #052533;
+
+  --color-purple-50: #e8f8fa;
+  --color-purple-100: #d1f0f5;
+  --color-purple-200: #9ce0ec;
+  --color-purple-300: #5cc9dc;
+  --color-purple-400: #28aec4;
+  --color-purple-500: #1493aa;
+  --color-purple-600: #0c748c;
+  --color-purple-700: #0a5d73;
+  --color-purple-800: #094a5e;
+  --color-purple-900: #08384a;
+  --color-purple-950: #052533;
+}
+
+/* Override hardcoded blue/navy/indigo hex surfaces & gradients inside Admin Dashboard */
+[data-admin-dashboard="true"] .bg-\[\#F8FCFF\],
+[data-admin-dashboard="true"] .bg-\[\#F6FBFE\],
+[data-admin-dashboard="true"] .bg-\[\#F4FAFF\],
+[data-admin-dashboard="true"] .bg-\[\#F0F9FF\],
+[data-admin-dashboard="true"] .bg-\[\#EFF7FF\],
+[data-admin-dashboard="true"] .bg-\[\#EEF7FF\] {
+  background-color: #f1fafc;
+}
+
+[data-admin-dashboard="true"] .from-\[\#0C4A6E\],
+[data-admin-dashboard="true"] .from-\[\#0F2942\],
+[data-admin-dashboard="true"] .from-\[\#1E1B4B\],
+[data-admin-dashboard="true"] .from-\[\#0F172A\] {
+  --tw-gradient-from: #083344;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+}
+
+[data-admin-dashboard="true"] .via-\[\#124570\],
+[data-admin-dashboard="true"] .via-\[\#312E81\],
+[data-admin-dashboard="true"] .via-\[\#1E3A8A\] {
+  --tw-gradient-via: #0e7490;
+  --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-via-stops);
+}
+
+[data-admin-dashboard="true"] .to-\[\#0284C7\],
+[data-admin-dashboard="true"] .to-\[\#2563EB\],
+[data-admin-dashboard="true"] .to-\[\#1D4ED8\] {
+  --tw-gradient-to: #29b1c7;
+}
+
+[data-admin-dashboard="true"] .from-\[\#0284C7\] {
+  --tw-gradient-from: #0e8aa6;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+}
+
+[data-admin-dashboard="true"] .via-\[\#0EA5E9\] {
+  --tw-gradient-via: #2eb3c9;
+  --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-via-stops);
+}
+
+[data-admin-dashboard="true"] .hover\:from-\[\#0369A1\]:hover {
+  --tw-gradient-from: #0b738c;
+}
+
+[data-admin-dashboard="true"] .hover\:to-\[\#1D4ED8\]:hover {
+  --tw-gradient-to: #0e8aa6;
+}
+
+[data-admin-dashboard="true"] .from-\[\#F8FCFF\],
+[data-admin-dashboard="true"] .from-\[\#F0F9FF\],
+[data-admin-dashboard="true"] .from-\[\#F4FAFF\],
+[data-admin-dashboard="true"] .from-\[\#EFF7FF\] {
+  --tw-gradient-from: #eaf8fa;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+}
+
+[data-admin-dashboard="true"] .to-\[\#F0F7FF\],
+[data-admin-dashboard="true"] .to-\[\#EEF2FF\] {
+  --tw-gradient-to: #dff5f9;
+}
+
+[data-admin-dashboard="true"] .text-\[\#0369A1\] {
+  color: #0e7c94;
+}
+
+[data-admin-dashboard="true"] .text-\[\#0B3B68\] {
+  color: #0a4d5e;
+}
+
+[data-admin-dashboard="true"] .text-\[\#0A2540\] {
+  color: #0b2533;
+}
+
+[data-admin-dashboard="true"] .text-\[\#3C5675\] {
+  color: #3f6275;
+}
+
+/* Unified Aqua-Cyan Glass Surfaces & 3D Buttons across Admin Portal */
+[data-admin-portal="true"] .btn-3d-blue {
+  background: linear-gradient(135deg, #2eb3c9 0%, #0e8aa6 55%, #0e7490 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 10px 22px -6px rgba(14, 138, 166, 0.48),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -2px 4px rgba(8, 51, 68, 0.24);
+}
+
+[data-admin-portal="true"] .btn-3d-blue:hover:not(:disabled) {
+  background: linear-gradient(135deg, #43c2d6 0%, #0e7c94 55%, #0a5f78 100%);
+  box-shadow:
+    0 12px 26px -6px rgba(14, 138, 166, 0.58),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65);
+}
+
+[data-admin-portal="true"] .glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(234, 248, 250, 0.84) 55%,
+    rgba(223, 245, 249, 0.80) 100%
+  );
+  border-color: rgba(182, 234, 242, 0.88);
+  box-shadow:
+    0 14px 34px -12px rgba(14, 124, 148, 0.14),
+    0 2px 8px -2px rgba(46, 179, 201, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+}
+
+[data-admin-portal="true"] .glass-card {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.93) 0%,
+    rgba(241, 250, 252, 0.88) 100%
+  );
+  border-color: rgba(182, 234, 242, 0.86);
+  box-shadow:
+    0 10px 24px -10px rgba(14, 124, 148, 0.13),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+[data-admin-portal="true"] .glass-card:hover {
+  border-color: rgba(117, 213, 227, 0.95);
+  box-shadow:
+    0 14px 30px -10px rgba(14, 138, 166, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+
+[data-admin-portal="true"] .glass-capsule {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(236, 250, 252, 0.92) 58%,
+    rgba(223, 245, 249, 0.90) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 6px 16px -4px rgba(14, 124, 148, 0.22),
+    0 0 0 1px rgba(117, 213, 227, 0.58),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+
+[data-admin-portal="true"] .glass-capsule:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(223, 245, 249, 0.96) 100%
+  );
+  box-shadow:
+    0 8px 20px -4px rgba(14, 138, 166, 0.30),
+    0 0 0 1px rgba(56, 189, 210, 0.72),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+
+[data-admin-portal="true"] .glass-surface-scope > div > div.bg-white,
+[data-admin-portal="true"] .glass-surface-scope .bg-white.rounded-2xl,
+[data-admin-portal="true"] .glass-surface-scope .bg-white.rounded-3xl {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(182, 234, 242, 0.82);
+  box-shadow:
+    0 12px 30px -12px rgba(14, 124, 148, 0.14),
+    0 0 0 1px rgba(182, 234, 242, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+}
+
+@media (max-width: 768px), (hover: none) {
+  [data-admin-portal="true"] .glass-panel {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(234, 248, 250, 0.94) 55%,
+      rgba(223, 245, 249, 0.92) 100%
+    );
+  }
+
+  [data-admin-portal="true"] .glass-card {
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.97) 0%,
+      rgba(241, 250, 252, 0.95) 100%
+    );
+  }
+}
+
+/* Dark Mode Unified Aqua-Cyan Surfaces & Text Readability (beats legacy purple/navy rules) */
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-panel,
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-card,
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-surface-scope > div > div.bg-white,
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-surface-scope .bg-white.rounded-2xl,
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-surface-scope .bg-white.rounded-3xl {
+  background: linear-gradient(155deg, #092033 0%, #0d2a42 100%) !important;
+  border-color: rgba(56, 189, 248, 0.24) !important;
+  color: #e6f8fc !important;
+  box-shadow:
+    0 14px 32px -12px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(34, 184, 207, 0.18) !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-capsule {
+  background: linear-gradient(180deg, #0e2e47 0%, #081e30 100%) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  color: #e6f8fc !important;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#F8FCFF\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#F6FBFE\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#F4FAFF\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#F0F9FF\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#EFF7FF\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-\[\#EEF7FF\] {
+  background-color: #0a2136 !important;
+  border-color: rgba(34, 184, 207, 0.30) !important;
+  color: #e6f8fc !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-sky-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-sky-50/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-sky-100,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-sky-100/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-blue-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-blue-50/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-blue-100,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-blue-100/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-indigo-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-indigo-50/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-indigo-100,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-indigo-100/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-purple-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-purple-50/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .bg-violet-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="bg-violet-50/"] {
+  background-color: #0a2438 !important;
+  border-color: rgba(34, 184, 207, 0.36) !important;
+  color: #e6f8fc !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-\[\#0369A1\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-\[\#0B3B68\],
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-indigo-600,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-indigo-700,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-indigo-800,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-indigo-900,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-sky-600,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-sky-700,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-sky-800,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-sky-900,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-blue-600,
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-blue-700 {
+  color: #67e8f9 !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-\[\#0A2540\] {
+  color: #f0fdff !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .text-\[\#3C5675\] {
+  color: #a5f3fc !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .border-sky-100,
+html[data-theme="dark"] [data-admin-dashboard="true"] .border-sky-200,
+html[data-theme="dark"] [data-admin-dashboard="true"] .border-sky-200\/80,
+html[data-theme="dark"] [data-admin-dashboard="true"] .border-indigo-200,
+html[data-theme="dark"] [data-admin-dashboard="true"] .border-indigo-300 {
+  border-color: rgba(34, 184, 207, 0.30) !important;
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-[#F8FCFF]"],
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-[#F4FAFF]"]:not([data-ambient-bg="true"]),
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-[#F0F9FF]"],
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-[#EFF7FF]"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .from-sky-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-sky-50/"],
+html[data-theme="dark"] [data-admin-dashboard="true"] .from-indigo-50,
+html[data-theme="dark"] [data-admin-dashboard="true"] [class*="from-indigo-50/"] {
+  background: linear-gradient(155deg, #0a2033 0%, #0f2c44 100%) !important;
+  border-color: rgba(34, 184, 207, 0.32) !important;
+  color: #e6f8fc !important;
+}
+
+/* Universal 60fps Crystal Sheen on Primary Action Buttons & Modal/Hero Banners in ALL Admin Tabs */
+[data-admin-dashboard="true"] button.bg-sky-600:not(:disabled):not([data-allow-overflow="true"]),
+[data-admin-dashboard="true"] button.bg-indigo-600:not(:disabled):not([data-allow-overflow="true"]),
+[data-admin-dashboard="true"] button.bg-cyan-600:not(:disabled):not([data-allow-overflow="true"]),
+[data-admin-dashboard="true"] button.bg-emerald-600:not(:disabled):not([data-allow-overflow="true"]),
+[data-admin-dashboard="true"] button[class*="from-[#0284C7]"]:not(:disabled):not([data-allow-overflow="true"]) {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-dashboard="true"] button.bg-sky-600:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-admin-dashboard="true"] button.bg-indigo-600:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-admin-dashboard="true"] button.bg-cyan-600:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-admin-dashboard="true"] button.bg-emerald-600:not(:disabled):not([data-allow-overflow="true"])::after,
+[data-admin-dashboard="true"] button[class*="from-[#0284C7]"]:not(:disabled):not([data-allow-overflow="true"])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-145%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 3.3s ease-in-out infinite;
+}
+
+/* Hover/tap white-aqua shimmer glide on capsule buttons & glass cards */
+[data-admin-dashboard="true"] button.glass-capsule:not(:disabled):not([data-allow-overflow="true"]) {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-dashboard="true"] button.glass-capsule:not(:disabled):not([data-allow-overflow="true"])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(158, 231, 237, 0.30) 45%,
+    rgba(255, 255, 255, 0.72) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-145%, 0, 0) skewX(-20deg);
+  animation: adminSheenSlow 4.6s ease-in-out infinite;
+}
+
+[data-admin-dashboard="true"] .glass-card {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-dashboard="true"] .glass-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.52) 48%,
+    rgba(158, 231, 237, 0.24) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+}
+
+@media (hover: hover) {
+  [data-admin-dashboard="true"] .glass-card:hover::before {
+    opacity: 1;
+    transform: translate3d(340%, 0, 0) skewX(-20deg);
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+}
+
+html[data-theme="dark"] [data-admin-dashboard="true"] .glass-card::before {
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(103, 232, 249, 0.18) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Subtle Aqua-Cyan Crystal Sheen on Gradient Hero Banners & Modal Headers */
+[data-admin-dashboard="true"] header[class*="bg-gradient-to-"],
+[data-admin-dashboard="true"] div[class*="from-[#0F2942]"],
+[data-admin-dashboard="true"] div[class*="from-[#0C4A6E]"],
+[data-admin-dashboard="true"] div[class*="from-[#1E1B4B]"] {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-admin-dashboard="true"] header[class*="bg-gradient-to-"]::after,
+[data-admin-dashboard="true"] div[class*="from-[#0F2942]"]::after,
+[data-admin-dashboard="true"] div[class*="from-[#0C4A6E]"]::after,
+[data-admin-dashboard="true"] div[class*="from-[#1E1B4B]"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-150%, 0, 0) skewX(-22deg);
+  animation: adminHeroSheen 5.2s ease-in-out infinite;
+}
+
+/* Aqua-Cyan Focus Glow on Admin Inputs, Selects & Textareas */
+[data-admin-dashboard="true"] input:focus,
+[data-admin-dashboard="true"] select:focus,
+[data-admin-dashboard="true"] textarea:focus {
+  border-color: #22b8cf;
+  outline-color: #22b8cf;
+  box-shadow: 0 0 0 3px rgba(34, 184, 207, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .admin-aqua-cta::after,
   .admin-shimmer-item::after,
+  .admin-sparkle-star,
+  .admin-accent-bar-shimmer::after,
+  .admin-hero-shimmer::after,
+  .admin-badge-shimmer::after,
   [data-admin-portal="true"] .btn-3d-blue::after,
   [data-admin-portal="true"] .btn-3d-emerald::after,
+  [data-admin-dashboard="true"] button.bg-sky-600::after,
+  [data-admin-dashboard="true"] button.bg-indigo-600::after,
+  [data-admin-dashboard="true"] button.bg-cyan-600::after,
+  [data-admin-dashboard="true"] button.bg-emerald-600::after,
+  [data-admin-dashboard="true"] button[class*="from-[#0284C7]"]::after,
+  [data-admin-dashboard="true"] button.glass-capsule::after,
+  [data-admin-dashboard="true"] .glass-card::before,
+  [data-admin-dashboard="true"] header[class*="bg-gradient-to-"]::after,
+  [data-admin-dashboard="true"] div[class*="from-[#0F2942]"]::after,
+  [data-admin-dashboard="true"] div[class*="from-[#0C4A6E]"]::after,
+  [data-admin-dashboard="true"] div[class*="from-[#1E1B4B]"]::after,
   .admin-gate-ambient-a,
   .admin-gate-ambient-b,
   .admin-gate-float-a,
@@ -3179,5 +3849,6 @@ html[data-theme="dark"] .admin-shimmer-item::after {
     animation: none !important;
   }
 }
+
 
 

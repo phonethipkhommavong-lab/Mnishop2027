@@ -9867,12 +9867,13 @@ export default function App() {
     if (isCheckingAdminPortalSession) {
       return (
         <div
+          data-admin-portal="true"
           role="status"
           aria-live="polite"
           aria-label="Loading Mini Shop Admin Portal"
           className="w-full min-h-screen relative bg-transparent"
         >
-          <AmbientGlassBackground />
+          <AmbientGlassBackground variant="admin" />
           {pageLoaderOverlay}
         </div>
       );
@@ -9923,7 +9924,7 @@ export default function App() {
           {toastMessage && (
             <SwipeableToast
               onDismiss={() => setToastMessage(null)}
-              className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-sky-950 text-white text-sm font-medium shadow-lg border border-sky-800 max-w-sm"
+              className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#063242] text-white text-sm font-medium shadow-lg border border-cyan-400/40 max-w-sm"
             >
               {toastMessage}
             </SwipeableToast>
@@ -9958,13 +9959,14 @@ export default function App() {
     return (
       <div
         data-admin-portal="true"
+        data-admin-dashboard="true"
         className={`w-full min-h-screen flex flex-col relative ${
           isDarkPortal
-            ? 'bg-[#071526] text-slate-100'
-            : 'bg-transparent text-[#0B2239]'
+            ? 'bg-[#051222] text-slate-100'
+            : 'bg-transparent text-[#0B2533]'
         }`}
       >
-        <AmbientGlassBackground />
+        <AmbientGlassBackground variant="admin" />
         <AdminTopHeader
           language={language}
           onChangeLanguage={setLanguage}
@@ -10159,7 +10161,7 @@ export default function App() {
         {toastMessage && (
           <SwipeableToast
             onDismiss={() => setToastMessage(null)}
-            className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-sky-950 text-white text-sm font-medium shadow-lg border border-sky-800 max-w-sm"
+            className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#063242] text-white text-sm font-medium shadow-lg border border-cyan-400/40 max-w-sm"
           >
             {toastMessage}
           </SwipeableToast>
@@ -10861,13 +10863,15 @@ export default function App() {
         : 'ແອັດມິນ (Admin)';
     return (
       <div
+        data-admin-portal={isStandaloneAdmin ? 'true' : undefined}
+        data-admin-dashboard={isStandaloneAdmin ? 'true' : undefined}
         className={`w-full min-h-screen flex flex-col relative ${
           isStandaloneAdmin && themeMode === 'dark'
-            ? 'bg-[#071526] text-slate-100'
-            : 'bg-transparent text-[#0B2239]'
+            ? 'bg-[#051222] text-slate-100'
+            : 'bg-transparent text-[#0B2533]'
         }`}
       >
-        <AmbientGlassBackground />
+        <AmbientGlassBackground variant={isStandaloneAdmin ? 'admin' : 'default'} />
         {isStandaloneAdmin ? (
           <AdminTopHeader
             language={language}

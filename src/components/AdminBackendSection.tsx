@@ -619,15 +619,35 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
     >
       <div className="w-full max-w-none min-h-screen flex flex-col lg:flex-row">
         {/* Desktop Sticky Left Sidebar Navigation (w-64 / xl:w-72) — 3D Frosted Glass */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 bg-gradient-to-b from-white/84 via-[#EAF5FF]/78 to-[#D8EBFF]/74 backdrop-blur-2xl border-r border-white/90 shadow-[12px_0_36px_-14px_rgba(7,37,79,0.22)] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] overflow-y-auto">
+        <aside
+          className={`hidden lg:flex lg:flex-col lg:w-64 xl:w-72 shrink-0 backdrop-blur-2xl border-r lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] overflow-y-auto ${
+            isEffectiveShopOwner
+              ? 'bg-gradient-to-b from-white/84 via-[#EAF5FF]/78 to-[#D8EBFF]/74 border-white/90 shadow-[12px_0_36px_-14px_rgba(7,37,79,0.22)]'
+              : 'bg-gradient-to-b from-white/92 via-[#EDF9FB]/88 to-[#DFF5F9]/84 border-cyan-200/70 shadow-[12px_0_36px_-14px_rgba(14,124,148,0.16)]'
+          }`}
+        >
           <div
             className={`p-5 border-b border-white/40 text-white space-y-2.5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.2)] ${
               isEffectiveShopOwner
                 ? 'bg-gradient-to-br from-[#0A2540] via-[#0369A1] to-[#0284C7]'
-                : 'bg-gradient-to-br from-[#083344] via-[#0E7490] to-[#29B1C7]'
+                : 'relative overflow-hidden admin-hero-shimmer bg-gradient-to-br from-[#083344] via-[#0E7490] to-[#29B1C7]'
             }`}
           >
-            <div className="flex items-center gap-3">
+            {!isEffectiveShopOwner && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="admin-sparkle-star absolute top-3.5 right-4"
+                  style={{ width: '11px', height: '11px', animationDelay: '0.2s', animationDuration: '3.6s' }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="admin-sparkle-star absolute top-11 right-9"
+                  style={{ width: '8px', height: '8px', animationDelay: '1.4s', animationDuration: '4.1s' }}
+                />
+              </>
+            )}
+            <div className="relative z-10 flex items-center gap-3">
               {isEffectiveShopOwner ? (
                 <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-white/60 shadow-sm flex items-center justify-center p-1.5">
                   <img
@@ -637,12 +657,22 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                   />
                 </div>
               ) : (
-                <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
-                  <img
-                    src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
-                    alt="AD Mshop Admin"
-                    className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]"
+                <div className="relative w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-2 rounded-full"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(158, 231, 237, 0.42) 0%, rgba(158, 231, 237, 0) 70%)',
+                    }}
                   />
+                  <div className="admin-gate-logo-float relative z-10 w-12 h-12 flex items-center justify-center">
+                    <img
+                      src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
+                      alt="AD Mshop Admin"
+                      className="w-12 h-12 object-contain"
+                    />
+                  </div>
                 </div>
               )}
               <div className="min-w-0">
@@ -659,7 +689,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     : t.controlCenterTitle}
                 </h2>
                 {(impersonatingOwner?.displayName || adminDisplayName) && (
-                  <p className="text-xs text-sky-100/90 mt-1 truncate">
+                  <p className="text-xs text-cyan-100/90 mt-1 truncate">
                     {impersonatingOwner
                       ? `ຄວບຄຸມໂດຍແອັດມິນ · ${impersonatingOwner.displayName}`
                       : adminDisplayName}
@@ -667,22 +697,22 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] font-mono-tabular">
-              <div className="px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                <span className="text-sky-100 block text-[10px]">{t.statOrders}</span>
+            <div className="relative z-10 grid grid-cols-2 gap-2 pt-1 text-[11px] font-mono-tabular">
+              <div className={`px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
+                <span className="text-cyan-100 block text-[10px]">{t.statOrders}</span>
                 <strong className="text-sm font-extrabold">{visibleOrders.length}</strong>
               </div>
-              <div className="px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                <span className="text-sky-100 block text-[10px]">{t.statStores}</span>
+              <div className={`px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
+                <span className="text-cyan-100 block text-[10px]">{t.statStores}</span>
                 <strong className="text-sm font-extrabold">{visibleStores.length}</strong>
               </div>
-              <div className="px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                <span className="text-sky-100 block text-[10px]">{t.statProducts}</span>
+              <div className={`px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
+                <span className="text-cyan-100 block text-[10px]">{t.statProducts}</span>
                 <strong className="text-sm font-extrabold">{visibleProducts.length}</strong>
               </div>
               {!isEffectiveShopOwner && (
-                <div className="px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                  <span className="text-sky-100 block text-[10px]">{t.statMembers}</span>
+                <div className="admin-shimmer-item px-2.5 py-1.5 rounded-2xl bg-white/16 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+                  <span className="text-cyan-100 block text-[10px]">{t.statMembers}</span>
                   <strong className="text-sm font-extrabold">
                     {registeredCustomers.length}
                   </strong>
@@ -705,7 +735,9 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       ? 'btn-3d-blue text-white'
                       : isUrgent
                       ? 'bg-amber-50/90 backdrop-blur-sm text-amber-950 border border-amber-300/90 hover:bg-amber-100/90 shadow-xs'
-                      : 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80 border border-transparent hover:border-white/90'
+                      : isEffectiveShopOwner
+                      ? 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80 border border-transparent hover:border-white/90'
+                      : 'text-[#0A4D5E] hover:text-[#0E7C94] hover:bg-[#ECFAFC]/90 border border-transparent hover:border-cyan-200/80'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -720,7 +752,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     typeof tab.count === 'number' && (
                       <span
                         className={`font-mono-tabular text-[11px] shrink-0 ${
-                          isActive ? 'text-sky-100' : 'text-[#527092]'
+                          isActive ? 'text-cyan-100' : 'text-[#527092]'
                         }`}
                       >
                         {tab.count}
@@ -741,10 +773,24 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
               className={`rounded-3xl border border-white/50 p-5 text-white shadow-[0_18px_40px_-14px_rgba(7,37,79,0.4)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                 isEffectiveShopOwner
                   ? 'bg-gradient-to-r from-[#0A2540] via-[#0369A1] to-[#0284C7]'
-                  : 'bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7]'
+                  : 'relative overflow-hidden admin-hero-shimmer bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7]'
               }`}
             >
-              <div className="flex items-center gap-3.5 min-w-0">
+              {!isEffectiveShopOwner && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="admin-sparkle-star absolute top-3.5 right-4"
+                    style={{ width: '11px', height: '11px', animationDelay: '0.2s', animationDuration: '3.6s' }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="admin-sparkle-star absolute top-11 right-10"
+                    style={{ width: '8px', height: '8px', animationDelay: '1.4s', animationDuration: '4.1s' }}
+                  />
+                </>
+              )}
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
                 {isEffectiveShopOwner ? (
                   <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-white via-[#F0FAFF] to-[#DFF5FF] border border-white/60 shadow-sm flex items-center justify-center p-1.5">
                     <img
@@ -754,16 +800,26 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     />
                   </div>
                 ) : (
-                  <div className="w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
-                    <img
-                      src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
-                      alt="AD Mshop Admin"
-                      className="w-12 h-12 object-contain drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]"
+                  <div className="relative w-12 h-12 shrink-0 flex items-center justify-center overflow-visible">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2 rounded-full"
+                      style={{
+                        background:
+                          'radial-gradient(circle, rgba(158, 231, 237, 0.42) 0%, rgba(158, 231, 237, 0) 70%)',
+                      }}
                     />
+                    <div className="admin-gate-logo-float relative z-10 w-12 h-12 flex items-center justify-center">
+                      <img
+                        src="/assets/clean/logo_admin_mshop.png?v=2027admin6"
+                        alt="AD Mshop Admin"
+                        className="w-12 h-12 object-contain"
+                      />
+                    </div>
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-sky-200 uppercase tracking-wider mb-1 truncate">
+                  <p className="text-xs font-bold text-cyan-100 uppercase tracking-wider mb-1 truncate">
                     {t.controlCenterLabel} {adminDisplayName ? `· ${adminDisplayName}` : ''}
                   </p>
                   <h2 className="font-display text-2xl font-extrabold tracking-tight truncate">
@@ -772,18 +828,18 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
-                <span className="px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold">
+              <div className="relative z-10 flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
+                <span className={`px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
                   {t.statOrders}: {visibleOrders.length}
                 </span>
-                <span className="px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold">
+                <span className={`px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
                   {t.statStores}: {visibleStores.length}
                 </span>
-                <span className="px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold">
+                <span className={`px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold ${!isEffectiveShopOwner ? 'admin-shimmer-item' : ''}`}>
                   {t.statProducts}: {visibleProducts.length}
                 </span>
                 {!isEffectiveShopOwner && (
-                  <span className="px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold">
+                  <span className="admin-shimmer-item px-3 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/30 font-bold">
                     {t.statMembers}: {registeredCustomers.length}
                   </span>
                 )}
@@ -804,7 +860,9 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                         ? 'btn-3d-blue text-white'
                         : isUrgent
                         ? 'bg-amber-50/90 text-amber-950 border border-amber-300 hover:bg-amber-100'
-                        : 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80'
+                        : isEffectiveShopOwner
+                        ? 'text-[#0B3B68] hover:text-[#0E7C94] hover:bg-white/80'
+                        : 'text-[#0A4D5E] hover:text-[#0E7C94] hover:bg-[#ECFAFC]/90'
                     }`}
                   >
                     {tab.icon}
@@ -817,7 +875,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       typeof tab.count === 'number' && (
                         <span
                           className={`font-mono-tabular text-[11px] ${
-                            isActive ? 'text-sky-100' : 'text-[#527092]'
+                            isActive ? 'text-cyan-100' : 'text-[#527092]'
                           }`}
                         >
                           ({tab.count})
@@ -832,13 +890,13 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
 
         {/* SUPER ADMIN IMPERSONATION CONTROL BANNER */}
         {impersonatingOwner && (
-          <div className="rounded-2xl border-2 border-indigo-400 bg-gradient-to-r from-indigo-600 via-sky-600 to-indigo-700 text-white p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border-2 border-cyan-300/75 bg-gradient-to-r from-[#083344] via-[#0E7490] to-[#29B1C7] admin-hero-shimmer text-white p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
                 <UserCog className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-sky-100">
+                <p className="text-xs font-bold text-cyan-100">
                   ໂໝດເຂົ້າຈັດການຫຼັງບ້ານຮ້ານຄ້າ (ໂດຍສິດແອັດມິນຫຼັກ — ບໍ່ຕ້ອງໃສ່ລະຫັດຜ່ານ)
                 </p>
                 <p className="text-sm sm:text-base font-extrabold truncate">
@@ -857,7 +915,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                 setImpersonatingOwner(null);
                 setActiveTab('admins');
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-indigo-900 hover:bg-sky-50 text-xs font-extrabold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="admin-shimmer-item inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#083344] hover:bg-[#ECFAFC] text-xs font-extrabold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>ກັບຄືນສູ່ໂໝດແອັດມິນຫຼັກ</span>
@@ -991,7 +1049,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('customers')}
-              className="px-4 py-2.5 text-xs font-bold text-white btn-3d-blue rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+              className="admin-shimmer-item px-4 py-2.5 text-xs font-bold text-white btn-3d-blue rounded-full whitespace-nowrap shrink-0 cursor-pointer"
             >
               {language === 'th'
                 ? 'เปิดตรวจสอบ KYC →'
@@ -1029,7 +1087,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('shop_apps')}
-              className="px-4 py-2.5 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+              className="admin-shimmer-item px-4 py-2.5 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap shrink-0 cursor-pointer"
             >
               ເປີດກວດສອບຄຳຂໍຮ້ານຄ້າ →
             </button>
@@ -1072,7 +1130,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('admins')}
-                className="px-4 py-2 text-xs font-bold text-[#0B3B68] glass-capsule rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+                className="admin-shimmer-item px-4 py-2 text-xs font-bold text-[#0B3B68] glass-capsule rounded-full whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {language === 'th' ? 'จัดการสิทธิ์ทั้งหมด →' : 'ຈັດການສິດທັງໝົດ →'}
               </button>
@@ -1098,7 +1156,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onApproveRider(rider.id)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap shrink-0 cursor-pointer"
+                      className="admin-shimmer-item inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white btn-3d-emerald rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
@@ -1404,7 +1462,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       type="button"
                       disabled={isSheetBusy || needsGoogleAuth || !workspaceConfig.spreadsheetId}
                       onClick={onPullProductsFromSheet}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-900 bg-white hover:bg-sky-50 border border-sky-200 disabled:opacity-50 rounded-xl"
+                      className="admin-shimmer-item inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-sky-900 bg-white hover:bg-sky-50 border border-sky-200 disabled:opacity-50 rounded-xl cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isSheetBusy ? 'animate-spin' : ''}`} />
                       <span>{t.pullProductsBtn}</span>
@@ -1413,7 +1471,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       type="button"
                       disabled={isSheetBusy}
                       onClick={onRequestSyncProductsToSheet}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-xl"
+                      className="admin-aqua-cta inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold disabled:opacity-50 rounded-xl cursor-pointer"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       <span>{t.pushProductsBtn}</span>
@@ -1425,7 +1483,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       type="button"
                       onClick={onCreateNewSheet}
                       disabled={isSheetBusy}
-                      className="px-4 py-2.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-60 rounded-xl whitespace-nowrap"
+                      className="admin-aqua-cta px-4 py-2.5 text-xs font-bold disabled:opacity-60 rounded-xl whitespace-nowrap cursor-pointer"
                     >
                       {isSheetBusy ? t.creatingSheet : t.createNewSheetBtn}
                     </button>
@@ -1445,7 +1503,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                           onConnectExistingSheet(sheetInput);
                           setSheetInput('');
                         }}
-                        className="px-3.5 py-2 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl"
+                        className="admin-shimmer-item px-3.5 py-2 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl cursor-pointer"
                       >
                         {t.connectBtn}
                       </button>
@@ -1468,7 +1526,7 @@ export const AdminBackendSection: React.FC<AdminBackendSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateNotifyEmail(notifyInput.trim())}
-                        className="px-4 py-2 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl"
+                        className="admin-shimmer-item px-4 py-2 text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl cursor-pointer"
                       >
                         {t.saveBtn}
                       </button>

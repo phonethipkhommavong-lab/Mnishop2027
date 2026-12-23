@@ -113,10 +113,15 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
     <header
       className={`sticky top-0 z-40 w-full backdrop-blur-2xl border-b transition-colors ${
         isDark
-          ? 'bg-[#091C34]/94 border-sky-500/25 shadow-[0_8px_28px_-10px_rgba(2,6,23,0.75)]'
-          : 'bg-gradient-to-r from-white/94 via-[#EDF6FF]/94 to-[#DCF0FF]/94 border-white/90 shadow-[0_8px_28px_-10px_rgba(10,52,99,0.18)]'
+          ? 'bg-[#07192D]/95 border-cyan-400/25 shadow-[0_8px_28px_-10px_rgba(2,6,23,0.75)]'
+          : 'bg-white/95 border-cyan-200/70 shadow-[0_8px_28px_-12px_rgba(14,124,148,0.16)]'
       }`}
     >
+      {/* Signature 4px Aqua-Cyan Brand Accent Strip with Shimmer */}
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-[#9EE7ED] via-[#31B2C7] to-[#0E7C94] admin-accent-bar-shimmer"
+      />
       <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2.5 flex-nowrap">
         {/* Top-Left: Clean Brand Identity Only (zero buttons on left) */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -124,29 +129,25 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
             <img
               src={LOGO_ADMIN_MSHOP_URL}
               alt="AD Mshop Admin"
-              className={`w-10 h-10 sm:w-11 sm:h-11 object-contain ${
-                isDark
-                  ? 'drop-shadow-[0_0_10px_rgba(186,230,253,0.55)]'
-                  : 'drop-shadow-[0_2px_6px_rgba(2,132,199,0.22)]'
-              }`}
+              className="w-10 h-10 sm:w-11 sm:h-11 object-contain"
             />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <p
                 className={`font-display text-sm sm:text-base font-extrabold leading-tight truncate ${
-                  isDark ? 'text-white' : 'text-[#0A2540]'
+                  isDark ? 'text-white' : 'text-[#0B2533]'
                 }`}
               >
                 AD Mshop Admin
               </p>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0E8AA6] text-white shrink-0">
+              <span className="admin-badge-shimmer inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-[#0E8AA6] to-[#2EB3C9] text-white shrink-0 shadow-xs">
                 {roleLabel}
               </span>
             </div>
             <p
               className={`text-[11px] font-mono-tabular truncate ${
-                isDark ? 'text-sky-200/80' : 'text-[#3C5675]'
+                isDark ? 'text-cyan-200/80' : 'text-[#3F6275]'
               }`}
             >
               {displayName} · ID: {adminId}
@@ -168,7 +169,7 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
             aria-label={labels.refresh}
             className={`admin-shimmer-item w-10 h-10 rounded-full flex items-center justify-center border active:scale-[0.94] disabled:opacity-70 shrink-0 cursor-pointer ${
               isDark
-                ? 'bg-slate-900/90 border-slate-700 text-cyan-300 hover:bg-slate-800 hover:border-cyan-400/50'
+                ? 'bg-slate-900/90 border-cyan-400/30 text-cyan-300 hover:bg-slate-800 hover:border-cyan-400/60'
                 : 'bg-gradient-to-br from-white via-[#ECFAFC] to-[#D4F0F5] border-white ring-1 ring-cyan-200/80 text-[#0E7C94] hover:to-[#BEE8F0] shadow-xs'
             }`}
           >
@@ -191,8 +192,8 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
               isSettingsOpen
                 ? 'bg-[#0E8AA6] border-[#0E8AA6] text-white shadow-md shadow-cyan-700/30'
                 : isDark
-                ? 'bg-slate-900/90 border-slate-700 text-slate-200 hover:bg-slate-800 hover:border-cyan-400/50'
-                : 'bg-white border-cyan-200 text-[#0A2540] hover:bg-cyan-50 shadow-xs'
+                ? 'bg-slate-900/90 border-cyan-400/30 text-slate-200 hover:bg-slate-800 hover:border-cyan-400/60'
+                : 'bg-white border-cyan-200 text-[#0B2533] hover:bg-cyan-50 shadow-xs'
             }`}
           >
             <Settings
@@ -209,25 +210,25 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
               aria-label={labels.settingsTitle}
               className={`absolute right-0 top-full mt-2.5 w-[min(18.5rem,calc(100vw-1.5rem))] rounded-2xl border p-3.5 shadow-2xl backdrop-blur-2xl z-50 space-y-3 ${
                 isDark
-                  ? 'bg-[#0C213D]/98 border-sky-500/30 text-slate-100 shadow-[0_20px_50px_-12px_rgba(2,6,23,0.85)]'
-                  : 'bg-white/98 border-sky-200/90 text-[#0A2540] shadow-[0_20px_50px_-12px_rgba(10,52,99,0.28)]'
+                  ? 'bg-[#081F33]/98 border-cyan-400/30 text-slate-100 shadow-[0_20px_50px_-12px_rgba(2,6,23,0.85)]'
+                  : 'bg-white/98 border-cyan-200/90 text-[#0B2533] shadow-[0_20px_50px_-12px_rgba(14,124,148,0.24)]'
               }`}
             >
               {/* Menu Title */}
               <div
                 className={`flex items-center justify-between pb-2 border-b ${
-                  isDark ? 'border-slate-700/80' : 'border-sky-100'
+                  isDark ? 'border-cyan-400/20' : 'border-cyan-100'
                 }`}
               >
                 <span className="text-xs font-extrabold tracking-wide flex items-center gap-1.5">
-                  <Settings className="w-3.5 h-3.5 text-sky-500" />
+                  <Settings className={`w-3.5 h-3.5 ${isDark ? 'text-cyan-300' : 'text-[#0E7C94]'}`} />
                   <span>{labels.settingsTitle}</span>
                 </span>
                 <span
                   className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded-full ${
                     isDark
-                      ? 'bg-slate-800 text-sky-300'
-                      : 'bg-sky-50 text-sky-700'
+                      ? 'bg-[#0A2238] text-cyan-300 border border-cyan-400/25'
+                      : 'bg-[#EAF8FA] text-[#0E7C94] border border-cyan-200/80'
                   }`}
                 >
                   {adminId}
@@ -238,17 +239,17 @@ export const AdminTopHeader: React.FC<AdminTopHeaderProps> = ({
               <div className="space-y-1.5">
                 <div
                   className={`flex items-center gap-1.5 text-[11px] font-bold ${
-                    isDark ? 'text-sky-200/90' : 'text-slate-600'
+                    isDark ? 'text-cyan-200/90' : 'text-[#3F6275]'
                   }`}
                 >
-                  <Globe className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <Globe className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-cyan-300' : 'text-[#0E7C94]'}`} />
                   <span>{labels.languageLabel}</span>
                 </div>
                 <div
                   className={`grid grid-cols-4 gap-1 p-1 rounded-xl border ${
                     isDark
-                      ? 'bg-slate-900/90 border-slate-700/80'
-                      : 'bg-sky-50/80 border-sky-200/70'
+                      ? 'bg-[#0A2238] border-cyan-400/25'
+                      : 'bg-[#EAF8FA] border-cyan-200/80'
                   }`}
                 >
                   {ADMIN_LANG_OPTIONS.map((opt) => {
