@@ -20,7 +20,7 @@ import {
   type Auth,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { firebaseConfig } from './firebaseConfig';
+import { firebaseConfig, initFirebaseAppCheck } from './firebaseConfig';
 import { AppLanguage } from '../types/shop';
 
 export const SCOPES = [
@@ -35,6 +35,7 @@ export const PRIMARY_ADMIN_AUTH_EMAIL = `p.${PRIMARY_ADMIN_PHONE}@${PHONE_AUTH_E
 
 export const firebaseApp =
   getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+initFirebaseAppCheck(firebaseApp);
 
 function createMobileResilientAuth(): Auth {
   try {

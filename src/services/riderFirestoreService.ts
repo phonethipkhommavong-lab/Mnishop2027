@@ -25,7 +25,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { firebaseConfig } from './firebaseConfig';
+import { firebaseConfig, initFirebaseAppCheck } from './firebaseConfig';
 import {
   KycDocumentType,
   OrderRecord,
@@ -47,6 +47,7 @@ function getRiderFirebaseApp(): FirebaseApp {
 }
 
 const riderFirebaseApp = getRiderFirebaseApp();
+initFirebaseAppCheck(riderFirebaseApp);
 
 function createRiderAuth(): Auth {
   try {

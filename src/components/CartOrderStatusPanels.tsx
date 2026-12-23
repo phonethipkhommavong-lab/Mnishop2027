@@ -31,7 +31,7 @@ import { BankLogo, CUSTOMER_BANK_OPTIONS } from './BankLogos';
 import { StoreLogoAvatar } from './StoreLogoAvatar';
 import { useCurrency } from '../context/CurrencyContext';
 import { ImageLightboxModal } from './ImageLightboxModal';
-import { compressImageFileToDataUrl } from '../utils/safeImage';
+import { compressImageFileToDataUrl, sanitizeSafeHref } from '../utils/safeImage';
 
 export function resolveOrderStage(order: OrderRecord): OrderFulfillmentStage {
   if (order.fulfillmentStage) return order.fulfillmentStage;
@@ -1172,7 +1172,8 @@ export const CartOrderStatusPanels: React.FC<CartOrderStatusPanelsProps> = ({
                           'data:application/pdf'
                         ) ? (
                           <a
-                            href={order.shippingBillImageUrl}
+                            href={sanitizeSafeHref(order.shippingBillImageUrl)}
+                            rel="noopener noreferrer"
                             download={`shipping-bill-${order.orderId}.pdf`}
                             className="flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-white border border-sky-200 hover:border-sky-400 transition-colors text-left shadow-2xs"
                           >

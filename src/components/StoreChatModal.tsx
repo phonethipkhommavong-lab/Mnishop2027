@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sanitizeSafeHref } from '../utils/safeImage';
 import {
   Camera,
   CheckCircle2,
@@ -394,7 +395,8 @@ export const StoreChatModal: React.FC<StoreChatModalProps> = ({
                   )}
                   {msg.attachmentUrl && msg.attachmentType === 'file' && (
                     <a
-                      href={msg.attachmentUrl}
+                      href={sanitizeSafeHref(msg.attachmentUrl)}
+                      rel="noopener noreferrer"
                       download={msg.attachmentName || 'file'}
                       className="flex items-center gap-1.5 text-xs underline"
                     >

@@ -966,10 +966,28 @@ function savePersistentDb(): void {
   }
 }
 
+const EXPLICIT_SESSION_SECRET =
+  getCleanEnv('ADMIN_SESSION_SECRET') || getCleanEnv('SESSION_SECRET');
+
+if (IS_VERCEL_SERVERLESS && !EXPLICIT_SESSION_SECRET) {
+  console.warn(
+    '[Security] ADMIN_SESSION_SECRET env var is not set; configure a 32+ byte random secret in Vercel Environment Variables.'
+  );
+}
+
 const SERVERLESS_STABLE_FALLBACK_SECRET = crypto
   .createHash('sha256')
   .update(
-    `minishop-session-v1:${DEFAULT_SINGLE_ADMIN_PASS_DIGEST}:${FIREBASE_PROJECT_ID}:${getCleanEnv('ADMIN_PASSWORD')}`
+    [
+      'minishop-session-v2',
+      DEFAULT_SINGLE_ADMIN_PASS_DIGEST,
+      FIREBASE_PROJECT_ID,
+      getCleanEnv('ADMIN_PASSWORD'),
+      getCleanEnv('GEMINI_API_KEY'),
+      getCleanEnv('VAPID_PRIVATE_KEY'),
+      getCleanEnv('GMAIL_WEBHOOK_URL'),
+      getCleanEnv('R2_SECRET_ACCESS_KEY'),
+    ].join(':')
   )
   .digest('hex');
 
@@ -984,7 +1002,7 @@ if (!IS_VERCEL_SERVERLESS) {
 }
 
 const ADMIN_SESSION_SECRET =
-  getCleanEnv('ADMIN_SESSION_SECRET') ||
+  EXPLICIT_SESSION_SECRET ||
   (IS_VERCEL_SERVERLESS
     ? SERVERLESS_STABLE_FALLBACK_SECRET
     : persistentDb.adminSessionSecret);
@@ -2003,16 +2021,59 @@ function normalizeHostname(raw: string): string {
   }
 }
 
+function isTrustedDynamicHost(host: string): boolean {
+  if (!host) return false;
+  return (
+    host === 'minishoplaos.net' ||
+    host.endsWith('.minishoplaos.net') ||
+    host.endsWith('.vercel.app') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  );
+}
+
+function isAllowedWebPushEndpoint(rawUrl: string): boolean {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== '443') return false;
+    const host = parsed.hostname.toLowerCase();
+    const exactHosts = new Set([
+      'fcm.googleapis.com',
+      'android.googleapis.com',
+      'updates.push.services.mozilla.com',
+      'push.services.mozilla.com',
+    ]);
+    if (exactHosts.has(host)) return true;
+    const allowedSuffixes = [
+      '.push.services.mozilla.com',
+      '.push.apple.com',
+      '.notify.windows.com',
+      '.wns.windows.com',
+      '.webpush.microsoft.com',
+      '.push.samsungosp.com',
+      '.push.opera.com',
+    ];
+    return allowedSuffixes.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
 function getAllowedHostnames(req: express.Request): Set<string> {
   const allowed = new Set<string>();
-  const addHost = (val: unknown) => {
+  const addHost = (val: unknown, requireTrusted = false) => {
     if (typeof val !== 'string' || !val.trim()) return;
     for (const part of val.split(',')) {
       const h = normalizeHostname(part);
-      if (h) allowed.add(h);
+      if (h && (!requireTrusted || isTrustedDynamicHost(h))) {
+        allowed.add(h);
+      }
     }
   };
-  addHost(req.headers['x-forwarded-host']);
+  addHost(req.headers['x-forwarded-host'], true);
   addHost(req.headers.host);
   addHost(process.env.APP_URL);
   addHost(process.env.ADMIN_APP_URL);
@@ -2041,7 +2102,7 @@ function verifyMutationOrigin(req: express.Request): boolean {
   const allowed = getAllowedHostnames(req);
   if (origin === 'null') {
     const referer = typeof req.headers.referer === 'string' ? req.headers.referer.trim() : '';
-    if (!referer) return true;
+    if (!referer) return false;
     const refHost = normalizeHostname(referer);
     return Boolean(refHost) && allowed.has(refHost);
   }
@@ -2935,11 +2996,21 @@ export function createApiApp(): express.Express {
   app.set('trust proxy', true);
   app.use(express.json({ limit: '25mb' }));
 
-  // Baseline HTTP security headers (omit X-Frame-Options to preserve iframe compatibility)
-  app.use((_req, res, next) => {
+  // Baseline HTTP security headers (camera & geolocation allowed for self: KYC, Rider proof, visual/barcode scan)
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), payment=()');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(self), geolocation=(self), microphone=(), payment=()'
+    );
+    if (isSecureRequest(req)) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains; preload'
+      );
+    }
     next();
   });
 
@@ -3522,7 +3593,16 @@ export function createApiApp(): express.Express {
     }
 
     const safeMessages = Array.isArray(rawSession.messages)
-      ? rawSession.messages.slice(-200)
+      ? rawSession.messages.slice(-200).map((msg) => {
+          if (!msg || typeof msg !== 'object') return msg;
+          const rec = msg as Record<string, unknown>;
+          if (!('attachmentUrl' in rec) || rec.attachmentUrl == null) return rec;
+          const rawUrl = typeof rec.attachmentUrl === 'string' ? rec.attachmentUrl.trim() : '';
+          const safeUrl =
+            sanitizeSafeMediaUrl(rawUrl, 8_000_000) ||
+            (rawUrl.length <= 8_000_000 && SAFE_DATA_PDF_RE.test(rawUrl) ? rawUrl : undefined);
+          return { ...rec, attachmentUrl: safeUrl };
+        })
       : [];
     persistentDb.supportChatSessions[sessionId] = {
       ...rawSession,
@@ -4612,7 +4692,7 @@ export function createApiApp(): express.Express {
   });
 
   // Admin-Only: Reveal recoverable password for managed Admin / Shop Owner accounts
-  app.post('/api/admin/accounts/reveal-password', (req, res) => {
+  app.post('/api/admin/accounts/reveal-password', mutationFormLimiter, (req, res) => {
     if (!verifyMutationOrigin(req)) {
       res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
       return;
@@ -4678,7 +4758,7 @@ export function createApiApp(): express.Express {
   });
 
   // Admin-Only: Reveal recoverable password for customer account
-  app.post('/api/admin/customers/:customerId/reveal-password', (req, res) => {
+  app.post('/api/admin/customers/:customerId/reveal-password', mutationFormLimiter, (req, res) => {
     if (!verifyMutationOrigin(req)) {
       res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
       return;
@@ -7943,7 +8023,7 @@ export function createApiApp(): express.Express {
   });
 
   // Public Shop / Game Top-Up Application Submission (from Admin Portal Login page)
-  app.post('/api/public/shop-applications', mutationFormLimiter, (req, res) => {
+  app.post('/api/public/shop-applications', authRateLimiter, (req, res) => {
     if (!verifyMutationOrigin(req)) {
       res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
       return;
@@ -8729,7 +8809,16 @@ export function createApiApp(): express.Express {
       }
     }
     const rawMessages = Array.isArray(session.messages)
-      ? session.messages.slice(-80)
+      ? session.messages.slice(-80).map((msg) => {
+          if (!msg || typeof msg !== 'object') return msg;
+          const rec = msg as Record<string, unknown>;
+          if (!('attachmentUrl' in rec) || rec.attachmentUrl == null) return rec;
+          const rawUrl = typeof rec.attachmentUrl === 'string' ? rec.attachmentUrl.trim() : '';
+          const safeUrl =
+            sanitizeSafeMediaUrl(rawUrl, 8_000_000) ||
+            (rawUrl.length <= 8_000_000 && SAFE_DATA_PDF_RE.test(rawUrl) ? rawUrl : undefined);
+          return { ...rec, attachmentUrl: safeUrl };
+        })
       : [];
     persistentDb.supportChatSessions[sessionId] = {
       ...session,
@@ -9630,6 +9719,16 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    if (
+      purpose === 'forgot_password' &&
+      phonesMatch(phoneNormalized, DEFAULT_SINGLE_ADMIN_PHONE)
+    ) {
+      res.status(403).json({
+        error: 'ບໍ່ສາມາດຣີເຊັດລະຫັດຜ່ານຂອງບັນຊີແອັດມິນຫຼັກຜ່ານ OTP ໄດ້',
+      });
+      return;
+    }
+
     const existingOnServer = findCustomerByNormalizedPhone(phoneNormalized);
     const otpCode = String(crypto.randomInt(100000, 1000000));
     const now = Date.now();
@@ -9662,6 +9761,24 @@ export function createApiApp(): express.Express {
       pushDelivered = false;
     }
 
+    const allowInsecurePreview =
+      purpose === 'register' || process.env.ALLOW_INSECURE_OTP_PREVIEW === 'true';
+    if (
+      purpose === 'forgot_password' &&
+      !smsResult.delivered &&
+      !pushDelivered &&
+      !allowInsecurePreview
+    ) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'ບໍ່ສາມາດສົ່ງ OTP ໄດ້ເນື່ອງຈາກບັນຊີນີ້ຍັງບໍ່ໄດ້ເປີດແຈ້ງເຕືອນເທິງອຸປະກອນ ກະລຸນາຕິດຕໍ່ແອັດມິນເພື່ອຊ່ວຍຕັ້ງລະຫັດຜ່ານໃໝ່',
+      });
+      return;
+    }
+
+    const shouldExposePreview = !smsResult.delivered && allowInsecurePreview;
+
     res.json({
       ok: true,
       phone: phoneNormalized,
@@ -9672,19 +9789,21 @@ export function createApiApp(): express.Express {
       sentVia: smsResult.delivered
         ? smsResult.via
         : pushDelivered
-        ? 'web_push_and_preview'
+        ? shouldExposePreview
+          ? 'web_push_and_preview'
+          : 'web_push'
         : smsResult.via,
       message: smsResult.delivered
         ? 'ສົ່ງລະຫັດ OTP ຜ່ານ SMS ໄປຍັງເບີໂທລະສັບຂອງທ່ານແລ້ວ (ໃຊ້ໄດ້ພາຍໃນ 5 ນາທີ)'
         : pushDelivered
         ? 'ສົ່ງລະຫັດ OTP ຂຶ້ນໜ້າຈໍມືຖືຂອງທ່ານແລ້ວ (ໃຊ້ໄດ້ພາຍໃນ 5 ນາທີ)'
         : 'ສົ່ງລະຫັດ OTP ສຳເລັດແລ້ວ ກະລຸນານຳລະຫັດ OTP 6 ຕົວເລກມາປ້ອນຢືນຢັນ',
-      ...(smsResult.delivered
-        ? {}
-        : {
+      ...(shouldExposePreview
+        ? {
             previewOtpCode: otpCode,
             previewSmsText: smsResult.messageText,
-          }),
+          }
+        : {}),
     });
   });
 
@@ -9751,6 +9870,13 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    if (phonesMatch(phoneNormalized, DEFAULT_SINGLE_ADMIN_PHONE)) {
+      res.status(403).json({
+        error: 'ບໍ່ສາມາດຣີເຊັດລະຫັດຜ່ານຂອງບັນຊີແອັດມິນຫຼັກຜ່ານ OTP ໄດ້',
+      });
+      return;
+    }
+
     const check = verifyOtpChallengeToken(
       challengeToken,
       phoneNormalized,
@@ -9765,11 +9891,13 @@ export function createApiApp(): express.Express {
     let record = findCustomerByNormalizedPhone(phoneNormalized);
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = hashPasswordScrypt(newPassword, salt);
+    const passwordVault = encryptRecoverablePassword(newPassword);
     const now = Date.now();
 
     if (record) {
       record.passwordSalt = salt;
       record.passwordHashHex = hash;
+      record.passwordVault = passwordVault;
       record.updatedAt = now;
       savePersistentDb();
     } else {
@@ -9778,10 +9906,15 @@ export function createApiApp(): express.Express {
           ? body.localFallbackProfile
           : null;
       const requestedId = fallback ? sanitizeShortString(fallback.customerId, 64) : '';
-      const customerId =
-        requestedId && !persistentDb.customers[requestedId]
-          ? requestedId
-          : generateServerCustomerId();
+      const isAllowedRequestedId =
+        requestedId &&
+        isSafeObjectKey(requestedId) &&
+        requestedId !== DEFAULT_SINGLE_ADMIN_ID &&
+        requestedId !== 'super_admin' &&
+        !persistentDb.customers[requestedId];
+      const customerId = isAllowedRequestedId
+        ? requestedId
+        : generateServerCustomerId();
       record = {
         customerId,
         fullName:
@@ -9791,6 +9924,7 @@ export function createApiApp(): express.Express {
         phoneNormalized,
         passwordSalt: salt,
         passwordHashHex: hash,
+        passwordVault,
         otpVerified: true,
         termsAccepted: true,
         registeredAt:
@@ -10330,6 +10464,11 @@ export function createApiApp(): express.Express {
       isValidEmail(bodyRecipientEmail) &&
       bodyRecipientEmail !== OWNER_ADMIN_EMAIL.toLowerCase()
     ) {
+      const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
+      if (!adminSession || adminSession.role === 'shop_owner') {
+        res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບແອັດມິນກ່ອນ' });
+        return;
+      }
       const customerPayload: Record<string, unknown> = {
         to: bodyRecipientEmail,
         recipient: bodyRecipientEmail,
@@ -10451,7 +10590,7 @@ export function createApiApp(): express.Express {
     const p256dh = sanitizeShortString(body.subscription?.keys?.p256dh, 200);
     const authKey = sanitizeShortString(body.subscription?.keys?.auth, 100);
 
-    if (!endpoint.startsWith('https://') || !p256dh || !authKey) {
+    if (!isAllowedWebPushEndpoint(endpoint) || !p256dh || !authKey) {
       res.status(400).json({ error: 'ຂໍ້ມູນ Push Subscription ບໍ່ຖືກຕ້ອງ' });
       return;
     }
@@ -10459,27 +10598,39 @@ export function createApiApp(): express.Express {
     let role: 'customer' | 'admin' | 'shop_owner' | 'rider' = 'customer';
     let storeId: string | undefined;
     let riderId: string | undefined;
+    let customerId: string | undefined;
+    let phone: string | undefined;
     if (body.role === 'admin') {
       const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
-      if (adminSession && adminSession.role !== 'shop_owner') {
-        role = 'admin';
+      if (!adminSession || adminSession.role === 'shop_owner') {
+        res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບແອັດມິນກ່ອນ' });
+        return;
       }
+      role = 'admin';
     } else if (body.role === 'shop_owner') {
       const adminSession = verifyAdminToken(extractAdminTokenFromReq(req));
-      if (adminSession && adminSession.role === 'shop_owner' && adminSession.storeId) {
-        role = 'shop_owner';
-        storeId = adminSession.storeId;
+      if (!adminSession || adminSession.role !== 'shop_owner' || !adminSession.storeId) {
+        res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບຮ້ານຄ້າກ່ອນ' });
+        return;
       }
+      role = 'shop_owner';
+      storeId = adminSession.storeId;
     } else if (body.role === 'rider') {
       const riderSession = verifyRiderToken(extractRiderTokenFromReq(req));
-      if (riderSession && riderSession.riderId) {
-        role = 'rider';
-        riderId = riderSession.riderId;
+      if (!riderSession || !riderSession.riderId) {
+        res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບໄຣເດີ້ກ່ອນ' });
+        return;
+      }
+      role = 'rider';
+      riderId = riderSession.riderId;
+    } else {
+      const custSession = verifyCustomerToken(extractCustomerTokenFromReq(req));
+      if (custSession) {
+        customerId = custSession.customerId;
+        phone = custSession.phoneNormalized || undefined;
       }
     }
 
-    const customerId = sanitizeShortString(body.customerId, 80) || undefined;
-    const phone = sanitizeShortString(body.phone, 40) || undefined;
     const userAgent = sanitizeShortString(req.headers['user-agent'], 180) || undefined;
 
     const subMap = getPushSubscriptionsMap();
@@ -10581,7 +10732,7 @@ export function createApiApp(): express.Express {
       const portal = normalizePushPortalScope(rawBody.portal) || 'customer';
       const visible = rawBody.visible === true;
 
-      if (endpoint && endpoint.startsWith('https://')) {
+      if (endpoint && isAllowedWebPushEndpoint(endpoint)) {
         recordPushDevicePresence(endpoint, portal, visible);
       }
       res.json({ ok: true, visible, portal });
@@ -10591,6 +10742,15 @@ export function createApiApp(): express.Express {
   app.post('/api/push/test', mutationFormLimiter, async (req, res) => {
     if (!verifyMutationOrigin(req)) {
       res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
+    const hasAuthSession = Boolean(
+      verifyAdminToken(extractAdminTokenFromReq(req)) ||
+        verifyCustomerToken(extractCustomerTokenFromReq(req)) ||
+        verifyRiderToken(extractRiderTokenFromReq(req))
+    );
+    if (!hasAuthSession) {
+      res.status(401).json({ error: 'ກະລຸນາເຂົ້າສູ່ລະບົບກ່ອນທົດສອບການແຈ້ງເຕືອນ' });
       return;
     }
     const body = (req.body || {}) as {
@@ -10604,7 +10764,7 @@ export function createApiApp(): express.Express {
     const endpoint = sanitizeShortString(body.subscription?.endpoint, 1000);
     const p256dh = sanitizeShortString(body.subscription?.keys?.p256dh, 200);
     const authKey = sanitizeShortString(body.subscription?.keys?.auth, 100);
-    if (!endpoint.startsWith('https://') || !p256dh || !authKey) {
+    if (!isAllowedWebPushEndpoint(endpoint) || !p256dh || !authKey) {
       res.status(400).json({ ok: false, delivered: false });
       return;
     }
@@ -10670,6 +10830,10 @@ export function createApiApp(): express.Express {
 
   // Auto Error Logger: receive frontend runtime / boundary / API-retry error reports safely
   app.post('/api/system/error-log', mutationFormLimiter, (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
     try {
       const body =
         req.body && typeof req.body === 'object'
@@ -10764,7 +10928,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post('/api/rider/register', mutationFormLimiter, (req, res) => {
+  app.post('/api/rider/register', authRateLimiter, (req, res) => {
     if (!verifyMutationOrigin(req)) {
       res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
       return;
@@ -11160,6 +11324,10 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/rider/logout', (req, res) => {
+    if (!verifyMutationOrigin(req)) {
+      res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+      return;
+    }
     res.setHeader(
       'Set-Cookie',
       buildRiderCookieHeader('', 0, isSecureRequest(req))

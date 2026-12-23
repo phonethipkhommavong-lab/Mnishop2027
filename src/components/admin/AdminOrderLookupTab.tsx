@@ -40,7 +40,7 @@ import {
   readStoreChatMessages,
   STORE_CHAT_UPDATED_EVENT,
 } from '../../utils/storeChatStorage';
-import { compressImageFileToDataUrl } from '../../utils/safeImage';
+import { compressImageFileToDataUrl, sanitizeSafeHref } from '../../utils/safeImage';
 import { ImageLightboxModal, LightboxImageItem } from '../ImageLightboxModal';
 import { LiveCameraCaptureModal } from '../LiveCameraCaptureModal';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -999,7 +999,8 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
                       </div>
                       {order.shippingBillImageUrl.startsWith('data:application/pdf') && (
                         <a
-                          href={order.shippingBillImageUrl}
+                          href={sanitizeSafeHref(order.shippingBillImageUrl)}
+                          rel="noopener noreferrer"
                           download={`shipping-bill-${order.orderId}.pdf`}
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
                         >

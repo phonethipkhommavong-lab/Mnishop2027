@@ -21,6 +21,27 @@ export function sanitizeImageUrl(url: string | undefined | null, fallback = ''):
   return fallback;
 }
 
+const SAFE_DATA_PDF_REGEX = /^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i;
+
+export function sanitizeSafeHref(url: string | undefined | null, fallback = '#'): string {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (SAFE_DATA_IMAGE_REGEX.test(trimmed) || SAFE_DATA_PDF_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return trimmed;
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Safely decodes an uploaded image File and re-encodes it as a compact raster JPEG/PNG data URL.
  * Re-encoding through canvas strips any embedded script payloads and keeps localStorage lightweight.

@@ -1,3 +1,5 @@
+import { getAdminAuthHeaders } from './adminAuthService';
+
 export const GMAIL_WEBHOOK_ENDPOINT = '/api/notifications/gmail-webhook';
 
 export interface StoreEmailTarget {
@@ -50,13 +52,19 @@ export async function sendGmailWebhookNotification(
   if (!cleanSubject || !cleanMessage) return false;
 
   try {
+    const requiresAdminAuth =
+      meta?.eventType === 'customer_approval_email' ||
+      meta?.recipientRole === 'customer';
+    const headers: HeadersInit = requiresAdminAuth
+      ? getAdminAuthHeaders(true)
+      : {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        };
     const res = await fetch(GMAIL_WEBHOOK_ENDPOINT, {
       method: 'POST',
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
+      headers,
       body: JSON.stringify({
         subject: cleanSubject,
         message: cleanMessage,

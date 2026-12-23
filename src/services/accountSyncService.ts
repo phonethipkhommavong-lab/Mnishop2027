@@ -28,7 +28,7 @@ export function hasActiveCustomerServerSession(): boolean {
   return hasActiveServerCustomerSession && Boolean(inMemoryCustomerToken);
 }
 
-function getCustomerAuthHeaders(includeJson = true): HeadersInit {
+export function getCustomerAuthHeaders(includeJson = true): HeadersInit {
   const headers: Record<string, string> = {
     'X-Requested-With': 'XMLHttpRequest',
   };

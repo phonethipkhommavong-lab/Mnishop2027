@@ -14,6 +14,103 @@ const FALLBACK_MODELS = [
   'gemini-4-hydrogen',
 ].filter(Boolean);
 
+const AI_RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+const AI_RATE_LIMIT_MAX = 12;
+const aiRateBuckets = new Map();
+
+function getClientIp(req) {
+  const xff = req?.headers?.['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim().slice(0, 64);
+  }
+  return String(req?.socket?.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function checkAiRateLimit(req, res) {
+  const now = Date.now();
+  const ip = getClientIp(req);
+  if (aiRateBuckets.size > 5000) {
+    for (const [k, v] of aiRateBuckets.entries()) {
+      if (v.resetAt <= now) aiRateBuckets.delete(k);
+    }
+  }
+  let bucket = aiRateBuckets.get(ip);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + AI_RATE_LIMIT_WINDOW_MS };
+    aiRateBuckets.set(ip, bucket);
+  }
+  bucket.count += 1;
+  const remaining = Math.max(0, AI_RATE_LIMIT_MAX - bucket.count);
+  res.setHeader('X-RateLimit-Limit', String(AI_RATE_LIMIT_MAX));
+  res.setHeader('X-RateLimit-Remaining', String(remaining));
+  res.setHeader('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+  if (bucket.count > AI_RATE_LIMIT_MAX) {
+    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    return false;
+  }
+  return true;
+}
+
+function isTrustedHostname(host) {
+  if (!host) return false;
+  const clean = host.toLowerCase();
+  return (
+    clean === 'minishoplaos.net' ||
+    clean.endsWith('.minishoplaos.net') ||
+    clean.endsWith('.vercel.app') ||
+    clean === 'localhost' ||
+    clean === '127.0.0.1'
+  );
+}
+
+function normalizeHostname(raw) {
+  const first = String(raw || '').split(',')[0].trim().toLowerCase();
+  if (!first) return '';
+  try {
+    return first.includes('://')
+      ? new URL(first).hostname.toLowerCase()
+      : new URL(`https://${first}`).hostname.toLowerCase();
+  } catch {
+    return first.replace(/:\d+$/, '');
+  }
+}
+
+function verifyAllowedOrigin(req) {
+  if (req?.headers?.['x-requested-with'] !== 'XMLHttpRequest') {
+    return false;
+  }
+  const secFetchSite = String(req?.headers?.['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite === 'same-origin') {
+    return true;
+  }
+  const origin = typeof req?.headers?.origin === 'string' ? req.headers.origin.trim() : '';
+  if (!origin) return true;
+  if (origin === 'null') {
+    const referer = typeof req?.headers?.referer === 'string' ? req.headers.referer.trim() : '';
+    return Boolean(referer) && isTrustedHostname(normalizeHostname(referer));
+  }
+  const originHost = normalizeHostname(origin);
+  return isTrustedHostname(originHost);
+}
+
+function stripDangerousKeys(value, depth = 0) {
+  if (depth > 8 || value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripDangerousKeys(item, depth + 1));
+  }
+  const clean = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      continue;
+    }
+    clean[key] = stripDangerousKeys(val, depth + 1);
+  }
+  return clean;
+}
+
 function sanitizeShortString(value, maxLen = 200) {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLen);
@@ -29,7 +126,7 @@ function sanitizeLanguage(lang) {
 function getGeminiClient() {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    throw new Error('ບໍ່ພົບ GEMINI_API_KEY ໃນການຕັ້ງຄ່າເຊີບເວີ');
+    throw new Error('GEMINI_API_KEY not configured');
   }
   return new GoogleGenAI({ apiKey });
 }
@@ -59,17 +156,17 @@ async function generateWithFallback(ai, requestOptions, preferredModel) {
 }
 
 function parseRequestBody(req) {
+  let raw = {};
   if (req.body && typeof req.body === 'object') {
-    return req.body;
-  }
-  if (typeof req.body === 'string' && req.body.trim()) {
+    raw = req.body;
+  } else if (typeof req.body === 'string' && req.body.trim()) {
     try {
-      return JSON.parse(req.body);
+      raw = JSON.parse(req.body);
     } catch {
-      return {};
+      raw = {};
     }
   }
-  return {};
+  return stripDangerousKeys(raw);
 }
 
 async function handleScanProduct(body, res) {
@@ -212,7 +309,10 @@ async function handleSupportChat(body, res) {
       ? body.history
           .slice(-10)
           .map((item) => {
-            const role = item?.role === 'model' || item?.role === 'assistant' ? 'Assistant' : 'Customer';
+            const role =
+              item?.role === 'model' || item?.role === 'assistant'
+                ? 'Assistant'
+                : 'Customer';
             const text = sanitizeShortString(item?.text || item?.content, 500);
             return text ? `${role}: ${text}` : '';
           })
@@ -255,57 +355,23 @@ async function handleSupportChat(body, res) {
   }
 }
 
-async function handleGeneralGemini(body, res) {
-  const ai = getGeminiClient();
-  const preferredModel = sanitizeShortString(body.model, 80) || undefined;
-  const systemInstruction = sanitizeShortString(body.systemInstruction, 2000);
-
-  let contents;
-  if (Array.isArray(body.contents) && body.contents.length > 0) {
-    contents = body.contents;
-  } else if (Array.isArray(body.history) && body.history.length > 0) {
-    contents = body.history.map((m) => ({
-      role: m?.role === 'model' || m?.role === 'assistant' ? 'model' : 'user',
-      parts: Array.isArray(m?.parts)
-        ? m.parts
-        : [{ text: sanitizeShortString(m?.text || m?.content, 4000) }],
-    }));
-    const latestText = sanitizeShortString(body.prompt || body.message, 4000);
-    if (latestText) {
-      contents.push({ role: 'user', parts: [{ text: latestText }] });
-    }
-  } else {
-    const parts = [];
-    const cleanMime = sanitizeShortString(body.mimeType, 60).toLowerCase();
-    const cleanBase64 =
-      typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
-    if (cleanBase64 && ALLOWED_SCAN_IMAGE_MIMES.has(cleanMime)) {
-      parts.push({
-        inlineData: { mimeType: cleanMime, data: cleanBase64 },
-      });
-    }
-    const text = sanitizeShortString(body.prompt || body.message, 8000);
-    if (text) {
-      parts.push({ text });
-    }
-    if (parts.length === 0) {
-      return res.status(400).json({ error: 'ກະລຸນາລະບຸຂໍ້ຄວາມ ຫຼື ຮູບພາບ' });
-    }
-    contents = { parts };
-  }
-
-  const requestOptions = { contents };
-  if (systemInstruction) {
-    requestOptions.config = { systemInstruction };
-  }
-
-  const response = await generateWithFallback(ai, requestOptions, preferredModel);
-  const text = (response.text || '').trim();
-  return res.status(200).json({ text, reply: text });
-}
-
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader(
+    'Strict-Transport-Security',
+    'max-age=31536000; includeSubDomains; preload'
+  );
+
+  const origin = typeof req?.headers?.origin === 'string' ? req.headers.origin.trim() : '';
+  if (origin && isTrustedHostname(normalizeHostname(origin))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  }
 
   if (req.method === 'OPTIONS') {
     res.setHeader('Allow', 'POST, OPTIONS');
@@ -315,6 +381,16 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST, OPTIONS');
     return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  if (!verifyAllowedOrigin(req)) {
+    return res.status(403).json({ error: 'ຄຳຂໍບໍ່ຖືກຕ້ອງ' });
+  }
+
+  if (!checkAiRateLimit(req, res)) {
+    return res.status(429).json({
+      error: 'ໃຊ້ງານລະບົບ AI ຖີ່ເກີນກຳນົດ ກະລຸນາລໍຖ້າສັກຄູ່ແລ້ວລອງໃໝ່',
+    });
   }
 
   try {
@@ -332,7 +408,7 @@ export default async function handler(req, res) {
       return await handleSupportChat(body, res);
     }
 
-    return await handleGeneralGemini(body, res);
+    return res.status(403).json({ error: 'Action not allowed' });
   } catch (err) {
     console.error(
       '[api/gemini] Error:',

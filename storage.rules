@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== AUTH HELPERS ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPhoneMemberAuth() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email is string &&
+        request.auth.token.email.matches('^p\\.[0-9]{8,15}@member\\.minishop\\.app$');
+    }
+
+    function isAuthenticatedCustomer() {
+      return isVerifiedUser() || isPhoneMemberAuth();
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'phonethipkhommavong@gmail.com';
+    }
+
+    function isPhoneAdmin() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email == 'p.02097315462@member.minishop.app';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || isPhoneAdmin() || (
+        isVerifiedUser() &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRiderAuth() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        request.auth.token.email is string &&
+        request.auth.token.email.matches('^r\\.[0-9]{8,15}@rider\\.minishop\\.app$');
+    }
+
+    function isActiveRider() {
+      return isRiderAuth() &&
+        firestore.exists(/databases/(default)/documents/riders/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/riders/$(request.auth.uid)).data.status == 'active';
+    }
+
+    // ==================== FILE VALIDATION HELPERS ====================
+    function isSafeImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType is string &&
+        request.resource.contentType.matches('^image/(jpeg|jpg|png|webp|gif)$');
+    }
+
+    function isSafeVideo() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.contentType is string &&
+        request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|ogg)$');
+    }
+
+    // ==================== STORAGE PATH RULES ====================
+    // Public catalog images & store assets: readable by everyone, writable only by Admin
+    match /product-images/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    match /store-assets/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    // Product videos: readable by everyone, writable only by Admin (max 25MB safe video MIME)
+    match /product-videos/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin() && isSafeVideo();
+      allow delete: if isAdmin();
+    }
+
+    // Customer payment slips: owner + Admin read only, owner upload (safe image <= 5MB)
+    match /payment-slips/{userId}/{fileName} {
+      allow read: if (isAuthenticatedCustomer() && request.auth.uid == userId) || isAdmin();
+      allow write: if isAuthenticatedCustomer() && request.auth.uid == userId && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    // Customer KYC documents: owner + Admin read only, owner upload (safe image <= 5MB)
+    match /kyc/{userId}/{fileName} {
+      allow read: if (isAuthenticatedCustomer() && request.auth.uid == userId) || isAdmin();
+      allow write: if isAuthenticatedCustomer() && request.auth.uid == userId && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    // Rider live-camera delivery proofs: create-only for active riders (immutable once uploaded)
+    match /delivery-proofs/{orderId}/{fileName} {
+      allow read: if isAuthenticatedCustomer() || isActiveRider() || isAdmin();
+      allow create: if (isActiveRider() || isAdmin()) && isSafeImage();
+      allow update, delete: if isAdmin();
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { sanitizeSafeHref } from '../utils/safeImage';
 import { createPortal } from 'react-dom';
 import {
   Printer,
@@ -244,7 +245,8 @@ export const StoreReceiptModal: React.FC<StoreReceiptModalProps> = ({
                               {copy.pdfBillLabel} · {cleanBillCode}
                             </p>
                             <a
-                              href={order.shippingBillImageUrl}
+                              href={sanitizeSafeHref(order.shippingBillImageUrl)}
+                              rel="noopener noreferrer"
                               download={`shipping-bill-${cleanBillCode}.pdf`}
                               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0E8AA6] hover:bg-[#0E7C94] text-white text-xs font-bold"
                             >

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sanitizeSafeHref } from '../utils/safeImage';
 import {
   Camera,
   CheckCircle2,
@@ -938,7 +939,8 @@ export const SupportCenterView: React.FC<SupportCenterViewProps> = ({
 
                   {msg.attachmentUrl && msg.attachmentType === 'file' && (
                     <a
-                      href={msg.attachmentUrl}
+                      href={sanitizeSafeHref(msg.attachmentUrl)}
+                      rel="noopener noreferrer"
                       download={msg.attachmentName || 'attachment'}
                       className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
                         isCustomer

@@ -1,6 +1,7 @@
 import { AppLanguage } from '../types/shop';
 import { getAdminAuthHeaders } from './adminAuthService';
 import { getRiderAuthHeaders } from './riderAuthService';
+import { getCustomerAuthHeaders } from './accountSyncService';
 
 const PUSH_DISMISSED_UNTIL_KEY = 'minishop_push_prompt_dismissed_until_v1';
 const PUSH_ENDPOINT_KEY = 'minishop_push_active_endpoint_v1';
@@ -126,10 +127,7 @@ async function postSubscriptionToServer(params: {
         ? getRiderAuthHeaders(true)
         : params.role === 'admin' || params.role === 'shop_owner'
         ? getAdminAuthHeaders(true)
-        : {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-          };
+        : getCustomerAuthHeaders(true);
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers,
@@ -339,12 +337,18 @@ export async function sendTestPushToCurrentDevice(
       : 'ລະບົບຈະແຈ້ງເຕືອນສະຖານະອໍເດີ້, ເງິນຄືນ ແລະ ຂໍ້ຄວາມແຊັດຂຶ້ນໜ້າຈໍມືຖືຂອງທ່ານໂດຍກົງທັນທີ';
 
   try {
+    const custHeaders = getCustomerAuthHeaders(true) as Record<string, string>;
+    const adminHeaders = getAdminAuthHeaders(false) as Record<string, string>;
+    const riderHeaders = getRiderAuthHeaders(false) as Record<string, string>;
+    const headers: Record<string, string> = { ...custHeaders };
+    if (adminHeaders.Authorization) {
+      headers.Authorization = adminHeaders.Authorization;
+    } else if (riderHeaders.Authorization) {
+      headers.Authorization = riderHeaders.Authorization;
+    }
     const res = await fetch('/api/push/test', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
+      headers,
       credentials: 'include',
       body: JSON.stringify({
         subscription: {

@@ -429,17 +429,24 @@ service cloud.firestore {
           'variants', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'sku', 'name', 'nameEn', 'nameTh', 'nameZh',
-          'category', 'categoryLabel', 'price', 'originalPrice',
+          'id', 'sku', 'productType', 'groupedItems',
+          'name', 'nameEn', 'nameTh', 'nameZh', 'nameI18n',
+          'category', 'categoryLabel', 'price', 'costPrice', 'originalPrice',
           'discountPercent', 'isBuyOneGetOne', 'soldCount', 'collectionTags',
-          'stock', 'promotion', 'image', 'extraImages', 'storeId',
-          'description', 'specs', 'variants', 'sizes', 'createdAt', 'updatedAt'
+          'stock', 'promotion', 'promotionTh', 'promotionEn', 'promotionZh',
+          'image', 'extraImages', 'videoUrl', 'videoDurationSec', 'storeId',
+          'description', 'descriptionTh', 'descriptionEn', 'descriptionZh', 'descriptionI18n',
+          'specs', 'specsTh', 'specsEn', 'specsZh',
+          'brandOptions', 'customOptionGroups', 'variants', 'sizes',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.id == productId &&
         data.sku is string &&
         data.sku.size() >= 1 &&
         data.sku.size() <= 64 &&
+        isValidOptionalString(data, 'productType', 32) &&
+        (!('groupedItems' in data) || isValidMapList(data.groupedItems, 50)) &&
         data.name is string &&
         data.name.size() >= 1 &&
         data.name.size() <= 200 &&
@@ -447,12 +454,14 @@ service cloud.firestore {
         data.nameEn.size() <= 200 &&
         isValidOptionalString(data, 'nameTh', 200) &&
         isValidOptionalString(data, 'nameZh', 200) &&
+        (!('nameI18n' in data) || data.nameI18n is map) &&
         data.category is string &&
         data.category in ['clothing', 'drinkware', 'audio-tech', 'bags', 'home-living'] &&
         data.categoryLabel is string &&
         data.categoryLabel.size() <= 120 &&
         data.price is number &&
         data.price >= 0 &&
+        (!('costPrice' in data) || (data.costPrice is number && data.costPrice >= 0)) &&
         isValidOptionalNumber(data, 'originalPrice') &&
         isValidOptionalNumber(data, 'discountPercent') &&
         isValidOptionalBool(data, 'isBuyOneGetOne') &&
@@ -462,14 +471,28 @@ service cloud.firestore {
         data.stock >= 0 &&
         data.promotion is string &&
         data.promotion.size() <= 240 &&
+        isValidOptionalString(data, 'promotionTh', 240) &&
+        isValidOptionalString(data, 'promotionEn', 240) &&
+        isValidOptionalString(data, 'promotionZh', 240) &&
         data.image is string &&
         data.image.size() <= 200000 &&
         (!('extraImages' in data) || isValidStringList(data.extraImages, 12)) &&
+        isValidOptionalString(data, 'videoUrl', 4000) &&
+        isValidOptionalNumber(data, 'videoDurationSec') &&
         isValidOptionalString(data, 'storeId', 128) &&
         data.description is string &&
         data.description.size() <= 2000 &&
+        isValidOptionalString(data, 'descriptionTh', 2000) &&
+        isValidOptionalString(data, 'descriptionEn', 2000) &&
+        isValidOptionalString(data, 'descriptionZh', 2000) &&
+        (!('descriptionI18n' in data) || data.descriptionI18n is map) &&
         data.specs is string &&
         data.specs.size() <= 1000 &&
+        isValidOptionalString(data, 'specsTh', 1000) &&
+        isValidOptionalString(data, 'specsEn', 1000) &&
+        isValidOptionalString(data, 'specsZh', 1000) &&
+        (!('brandOptions' in data) || isValidMapList(data.brandOptions, 30)) &&
+        (!('customOptionGroups' in data) || isValidMapList(data.customOptionGroups, 20)) &&
         isValidMapList(data.variants, 20) &&
         (!('sizes' in data) || isValidMapList(data.sizes, 20)) &&
         data.createdAt is timestamp &&
@@ -517,22 +540,27 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'bankId', 'bankName', 'accountName', 'accountNumber',
-          'qrCodeImageUrl', 'createdAt', 'updatedAt'
+          'qrCodeImageUrl', 'isConfigured', 'accounts', 'createdAt', 'updatedAt'
         ]) &&
         data.bankId is string &&
         data.bankId in ['bcel_one', 'ldb', 'jdb', 'indochina'] &&
         data.bankName is string &&
         data.bankName.size() >= 1 &&
         data.bankName.size() <= 120 &&
+        isValidOptionalBool(data, 'isConfigured') &&
+        (!('accounts' in data) || isValidMapList(data.accounts, 4)) &&
         data.accountName is string &&
-        data.accountName.size() >= 2 &&
         data.accountName.size() <= 120 &&
         data.accountNumber is string &&
-        data.accountNumber.size() >= 6 &&
         data.accountNumber.size() <= 64 &&
         data.qrCodeImageUrl is string &&
-        data.qrCodeImageUrl.size() >= 1 &&
         data.qrCodeImageUrl.size() <= 350000 &&
+        (
+          (('isConfigured' in data) && data.isConfigured == false) || (
+            data.accountName.size() >= 2 &&
+            data.accountNumber.size() >= 6
+          )
+        ) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -787,7 +815,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           // Tier 1: Admin full operational override (approve/reject payment, update tracking, upload shipping bill, retro outcome)
           isAdmin() || (
-            // Tier 2: Owner Action-Based Updates (Strictly non-terminal & non-payment-approval)
+            // Tier 2: Owner Action-Based Updates (Strictly non-terminal & non-payment-approval; delivery confirmation is Admin/Rider only)
             isAuthenticatedCustomer() &&
             existing().ownerUid == request.auth.uid && (
               // Action A: Attach payment slip or re-request Admin approval while pending_payment
@@ -802,17 +830,7 @@ service cloud.firestore {
                   'paymentRejectedAt', 'paymentExpiresAt', 'gmailAlertSent', 'updatedAt'
                 ])
               ) ||
-              // Action B: Confirm delivery received while shipping
-              (
-                existing().fulfillmentStage == 'shipping' &&
-                existing().paymentStatus == 'ຈ່າຍແລ້ວ' &&
-                incoming().fulfillmentStage == 'delivered' &&
-                incoming().trackingStatus == 'ອໍເດີ້ເຖິງປາຍທາງແລ້ວ' &&
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'fulfillmentStage', 'trackingStatus', 'deliveredAt', 'updatedAt'
-                ])
-              ) ||
-              // Action C: Submit review once on delivered order (Terminal state remains locked to delivered)
+              // Action B: Submit review once on delivered order (Terminal state remains locked to delivered)
               (
                 existing().fulfillmentStage == 'delivered' &&
                 !('review' in existing()) &&
@@ -897,10 +915,10 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(chatId);
     }
 
-    // 5. Shared Stores (Readable by authenticated users, writable only by Admin)
+    // 5. Shared Stores (Public catalog read, writable only by Admin — zero PII stored here)
     match /stores/{storeId} {
-      allow get: if isSignedIn() && isValidId(storeId);
-      allow list: if isSignedIn() && resource.data.id is string;
+      allow get: if isValidId(storeId);
+      allow list: if resource.data.id is string;
       allow create: if isAdmin() &&
         isValidId(storeId) &&
         isValidStore(incoming(), storeId) &&
@@ -915,10 +933,10 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(storeId);
     }
 
-    // 6. Shared Products Catalog (Readable by authenticated users, writable only by Admin)
+    // 6. Shared Products Catalog (Public read, writable only by Admin)
     match /products/{productId} {
-      allow get: if isSignedIn() && isValidId(productId);
-      allow list: if isSignedIn() && resource.data.id is string;
+      allow get: if isValidId(productId);
+      allow list: if resource.data.id is string;
       allow create: if isAdmin() &&
         isValidId(productId) &&
         isValidProduct(incoming(), productId) &&

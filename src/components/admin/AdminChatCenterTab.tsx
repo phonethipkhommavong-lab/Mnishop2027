@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeSafeHref } from '../../utils/safeImage';
 import {
   BellRing,
   CheckCircle2,
@@ -498,7 +499,8 @@ export const AdminChatCenterTab: React.FC<AdminChatCenterTabProps> = ({
                         )}
                         {msg.attachmentUrl && msg.attachmentType === 'file' && (
                           <a
-                            href={msg.attachmentUrl}
+                            href={sanitizeSafeHref(msg.attachmentUrl)}
+                            rel="noopener noreferrer"
                             download={msg.attachmentName || 'file'}
                             className="flex items-center gap-1.5 text-xs underline"
                           >
