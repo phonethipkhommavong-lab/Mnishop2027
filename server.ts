@@ -805,6 +805,24 @@ function loadPersistentDb(): PersistentMiniShopDb {
 }
 
 const persistentDb: PersistentMiniShopDb = loadPersistentDb();
+if (persistentDb.customers) {
+  for (const [cid, rec] of Object.entries(persistentDb.customers)) {
+    const phoneDigits = String(rec?.phoneNormalized || rec?.phone || '').replace(/\D+/g, '');
+    const nameLower = String(rec?.fullName || '').trim().toLowerCase();
+    const isPrimary =
+      cid === 'Admin-2005' ||
+      cid === 'super_admin' ||
+      phoneDigits.endsWith('97315462');
+    if (
+      !isPrimary &&
+      (cid === 'CUS-9463293' ||
+        (phoneDigits === '0200000000' &&
+          (nameLower.includes('phonethip') || nameLower === 'admin')))
+    ) {
+      delete persistentDb.customers[cid];
+    }
+  }
+}
 
 function parseServerErrorLocation(err: unknown): {
   fileName: string;
@@ -2344,6 +2362,34 @@ function isPrimaryOwnerCustomerRecord(
     String(record.phoneNormalized || record.phone || ''),
     DEFAULT_SINGLE_ADMIN_PHONE
   );
+}
+
+function isGhostBootstrappedGoogleCustomerRecord(
+  record?: Partial<StoredCustomerRecord> | null
+): boolean {
+  if (!record || isPrimaryOwnerCustomerRecord(record)) return false;
+  const cid = String(record.customerId || '').trim();
+  if (cid === 'CUS-9463293') return true;
+  const phoneNorm = normalizePhoneDigits(
+    String(record.phoneNormalized || record.phone || '')
+  );
+  const nameLower = String(record.fullName || '').trim().toLowerCase();
+  return (
+    phoneNorm === '0200000000' &&
+    (nameLower.includes('phonethip') || nameLower === 'admin')
+  );
+}
+
+function purgeGhostGoogleAdminCustomers(): boolean {
+  if (!persistentDb.customers) return false;
+  let removed = false;
+  for (const [cid, rec] of Object.entries(persistentDb.customers)) {
+    if (cid === 'CUS-9463293' || isGhostBootstrappedGoogleCustomerRecord(rec)) {
+      delete persistentDb.customers[cid];
+      removed = true;
+    }
+  }
+  return removed;
 }
 
 function isProtectedAdminAccount(
@@ -4616,6 +4662,50 @@ export function createApiApp(): express.Express {
     }
 
     const verifiedPhone = verified.phoneFromEmail || '';
+    const isOwnerAdminEmailOnly =
+      !verifiedPhone &&
+      Boolean(verified.email) &&
+      verified.email!.toLowerCase() === OWNER_ADMIN_EMAIL;
+
+    if (isOwnerAdminEmailOnly) {
+      const primaryOwner = findCustomerByNormalizedPhone(DEFAULT_SINGLE_ADMIN_PHONE);
+      if (!primaryOwner) {
+        res.json({ authenticated: false, skippedAdminEmail: true });
+        return;
+      }
+      const nowOwner = Date.now();
+      const token = signCustomerToken({
+        customerId: primaryOwner.customerId,
+        phoneNormalized: primaryOwner.phoneNormalized,
+        iat: nowOwner,
+        exp: nowOwner + CUSTOMER_SESSION_TTL_MS,
+      });
+      res.setHeader(
+        'Set-Cookie',
+        buildCustomerCookieHeader(
+          token,
+          CUSTOMER_SESSION_TTL_SECONDS,
+          isSecureRequest(req)
+        )
+      );
+      const ownerShopApps = Object.values(persistentDb.shopApplications || {})
+        .filter((a) => a && a.customerId === primaryOwner.customerId)
+        .sort((a, b) => (b.createdTimestamp || 0) - (a.createdTimestamp || 0));
+      res.json({
+        authenticated: true,
+        token,
+        profile: toPublicCustomerProfile(primaryOwner),
+        accountState: primaryOwner.accountState,
+        orders: getCustomerOrdersSorted(primaryOwner.customerId),
+        shopApplications: ownerShopApps,
+        shared: sanitizeSharedForViewer(persistentDb.shared, {
+          viewerType: 'customer',
+          customerId: primaryOwner.customerId,
+        }),
+      });
+      return;
+    }
+
     const displayPhone =
       verifiedPhone ||
       normalizePhoneDigits(sanitizeShortString(body.phone, 32)) ||
@@ -5511,9 +5601,14 @@ export function createApiApp(): express.Express {
     const isShopOwner = session.role === 'shop_owner';
     const scopedStoreId = session.storeId || '';
 
+    if (purgeGhostGoogleAdminCustomers()) {
+      savePersistentDb();
+    }
+
     const customers = isShopOwner
       ? []
       : Object.values(persistentDb.customers)
+          .filter((c) => !isGhostBootstrappedGoogleCustomerRecord(c))
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
           .map(toPublicCustomerProfile);
 
@@ -5864,10 +5959,32 @@ export function createApiApp(): express.Express {
             .filter(Boolean)
         : []
     );
+    const incomingDeletedIds = new Set<string>();
     if (Array.isArray(body.deletedStoreIds)) {
       for (const rawId of body.deletedStoreIds) {
         const cleanId = sanitizeShortString(rawId, 120);
-        if (cleanId) deletedSet.add(cleanId);
+        if (cleanId) {
+          deletedSet.add(cleanId);
+          incomingDeletedIds.add(cleanId);
+        }
+      }
+    }
+    if (incomingDeletedIds.size > 0 && persistentDb.managedAdmins) {
+      let removedLinkedAdmin = false;
+      for (const [accId, acc] of Object.entries(persistentDb.managedAdmins)) {
+        if (
+          acc &&
+          acc.role === 'shop_owner' &&
+          acc.storeId &&
+          incomingDeletedIds.has(String(acc.storeId).trim()) &&
+          !isProtectedAdminAccount(accId, acc)
+        ) {
+          delete persistentDb.managedAdmins[accId];
+          removedLinkedAdmin = true;
+        }
+      }
+      if (removedLinkedAdmin) {
+        broadcastRealtimeEvent('managed_admins_updated');
       }
     }
     if (Array.isArray(body.stores)) {

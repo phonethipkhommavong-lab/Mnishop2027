@@ -21,11 +21,13 @@ import {
   Package,
   Plus,
   QrCode,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
   TrendingDown,
   TrendingUp,
+  Truck,
   Upload,
   Wallet,
   X,
@@ -171,10 +173,22 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   const [isAutoCurrentMonth, setIsAutoCurrentMonth] = useState(true);
   const [currentMonthKey, setCurrentMonthKey] = useState(initialMonthRange.monthKey);
   const [filterAppliedMsg, setFilterAppliedMsg] = useState('');
-  const [reportCategory, setReportCategory] = useState<FinanceReportCategory>('all');
+  const [draftCategory, setDraftCategory] = useState<FinanceReportCategory>('all');
+  const [appliedCategory, setAppliedCategory] = useState<FinanceReportCategory>('all');
 
-  const hasPendingDateChanges =
-    draftStartDate !== appliedStartDate || draftEndDate !== appliedEndDate;
+  const REPORT_CATEGORY_LABELS: Record<FinanceReportCategory, string> = {
+    all: 'ຍອດທັງໝົດ',
+    shipping: 'ຍອດຄ່າຈັດສົ່ງ',
+    income: 'ຍອດລາຍຮັບ',
+    expense: 'ຍອດລາຍຈ່າຍ',
+    profit: 'ກຳໄລສຸດທິ',
+    cancelled: 'ຍອດຍົກເລີກ',
+  };
+
+  const hasPendingFilterChanges =
+    draftStartDate !== appliedStartDate ||
+    draftEndDate !== appliedEndDate ||
+    draftCategory !== appliedCategory;
 
   // Automatically roll over to Day 1 -> Last Day of the new calendar month when in auto mode
   useEffect(() => {
@@ -214,13 +228,19 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   }, [filterAppliedMsg]);
 
   const handleApplyReportDateFilter = (override?: {
-    startDate: string;
-    endDate: string;
+    startDate?: string;
+    endDate?: string;
     preset?: FinanceReportPreset | null;
     autoCurrentMonth?: boolean;
+    category?: FinanceReportCategory;
   }) => {
-    let nextStart = override ? override.startDate : draftStartDate;
-    let nextEnd = override ? override.endDate : draftEndDate;
+    let nextStart =
+      override?.startDate !== undefined ? override.startDate : draftStartDate;
+    let nextEnd =
+      override?.endDate !== undefined ? override.endDate : draftEndDate;
+    const nextCategory =
+      override?.category !== undefined ? override.category : draftCategory;
+
     if (nextStart && nextEnd && nextStart > nextEnd) {
       [nextStart, nextEnd] = [nextEnd, nextStart];
     }
@@ -242,10 +262,25 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     setDraftEndDate(nextEnd);
     setAppliedStartDate(nextStart);
     setAppliedEndDate(nextEnd);
+    setDraftCategory(nextCategory);
+    setAppliedCategory(nextCategory);
     setReportPreset(resolvedPreset);
     setIsAutoCurrentMonth(nextAuto);
     if (nextAuto) {
       setCurrentMonthKey(freshMonth.monthKey);
+    }
+
+    // Sync ledger tab automatically with selected category
+    if (
+      nextCategory === 'income' ||
+      nextCategory === 'expense' ||
+      nextCategory === 'cancelled'
+    ) {
+      setLedgerFilter(nextCategory);
+    } else if (nextCategory === 'shipping') {
+      setLedgerFilter('income');
+    } else {
+      setLedgerFilter('all');
     }
 
     const label =
@@ -256,7 +291,9 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         : nextEnd
         ? `ເຖິງ ${formatDateInputToDisplay(nextEnd)}`
         : 'ທັງໝົດ';
-    setFilterAppliedMsg(`ບັນທຶກຕົວກອງແລ້ວ: ${label}`);
+    setFilterAppliedMsg(
+      `ບັນທຶກຕົວກອງແລ້ວ: ${label} · ${REPORT_CATEGORY_LABELS[nextCategory]}`
+    );
   };
 
   // Multi-bank Admin receiving accounts (max 4, 1 per bank)
@@ -528,7 +565,13 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     }));
 
     const combined =
-      ledgerFilter === 'income'
+      appliedCategory === 'shipping'
+        ? incomeRows.filter(
+            (r) => r.kind === 'income' && Number(r.order.shippingFee || 0) > 0
+          )
+        : appliedCategory === 'profit'
+        ? [...incomeRows, ...expenseRows]
+        : ledgerFilter === 'income'
         ? incomeRows
         : ledgerFilter === 'expense'
         ? expenseRows
@@ -537,7 +580,13 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         : [...incomeRows, ...cancelledRows, ...expenseRows];
 
     return combined.sort((a, b) => b.timestamp - a.timestamp);
-  }, [paidOrders, cancelledOrders, filteredAdminExpenses, ledgerFilter]);
+  }, [
+    paidOrders,
+    cancelledOrders,
+    filteredAdminExpenses,
+    ledgerFilter,
+    appliedCategory,
+  ]);
 
   const handleAddExpenseSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -979,7 +1028,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (hasPendingDateChanges) {
+                if (hasPendingFilterChanges) {
                   handleApplyReportDateFilter();
                 }
                 setReportModalOpen(true);
@@ -1067,29 +1116,14 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               />
             </div>
 
-            <div className="lg:col-span-2">
-              <button
-                type="button"
-                onClick={() => handleApplyReportDateFilter()}
-                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-xs ${
-                  hasPendingDateChanges
-                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-white ring-2 ring-emerald-300/80 hover:brightness-105'
-                    : 'bg-sky-600 hover:bg-sky-700 text-white'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>ຕົກລົງ / ບັນທຶກ</span>
-              </button>
-            </div>
-
             <div className="lg:col-span-2 space-y-1">
               <label className="text-[11px] font-bold text-slate-600 block">
                 ເລືອກໝວດໝູ່ລາຍງານ
               </label>
               <select
-                value={reportCategory}
+                value={draftCategory}
                 onChange={(e) =>
-                  setReportCategory(e.target.value as FinanceReportCategory)
+                  setDraftCategory(e.target.value as FinanceReportCategory)
                 }
                 className="w-full px-3 py-1.5 text-xs font-bold bg-white border border-sky-200 rounded-xl focus:outline-none focus:border-sky-500"
               >
@@ -1105,8 +1139,23 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             <div className="lg:col-span-2">
               <button
                 type="button"
+                onClick={() => handleApplyReportDateFilter()}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-xs ${
+                  hasPendingFilterChanges
+                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 text-white ring-2 ring-emerald-300/80 hover:brightness-105'
+                    : 'bg-sky-600 hover:bg-sky-700 text-white'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>ຕົກລົງ / ບັນທຶກ</span>
+              </button>
+            </div>
+
+            <div className="lg:col-span-2">
+              <button
+                type="button"
                 onClick={() => {
-                  if (hasPendingDateChanges) {
+                  if (hasPendingFilterChanges) {
                     handleApplyReportDateFilter();
                   }
                   setReportModalOpen(true);
@@ -1132,12 +1181,32 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                     : appliedEndDate
                     ? `ເຖິງ ${formatDateInputToDisplay(appliedEndDate)}`
                     : 'ທັງໝົດ'}
-                  {isAutoCurrentMonth ? ' (ເດືອນປັດຈຸບັນອັດຕະໂນມັດ)' : ''}
+                  {isAutoCurrentMonth ? ' (ເດືອນປັດຈຸບັນອັດຕະໂນມັດ)' : ''} · ໝວດໝູ່:{' '}
+                  {REPORT_CATEGORY_LABELS[appliedCategory]}
                 </span>
               </span>
-              {hasPendingDateChanges && (
+              {(!isAutoCurrentMonth || appliedCategory !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fresh = getCurrentCalendarMonthRange();
+                    handleApplyReportDateFilter({
+                      startDate: fresh.startDate,
+                      endDate: fresh.endDate,
+                      preset: 'this_month',
+                      autoCurrentMonth: true,
+                      category: 'all',
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3 shrink-0" />
+                  <span>ຣີເຊັດ</span>
+                </button>
+              )}
+              {hasPendingFilterChanges && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
-                  ມີການປ່ຽນວັນທີ — ກົດ &quot;ຕົກລົງ / ບັນທຶກ&quot; ເພື່ອກອງຂໍ້ມູນ
+                  ມີການປ່ຽນຕົວກອງ — ກົດ &quot;ຕົກລົງ / ບັນທຶກ&quot; ເພື່ອສະແດງຜົນ
                 </span>
               )}
             </div>
@@ -1150,325 +1219,414 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           </div>
         </div>
 
-        {/* 5 Financial KPI Cards (incl. Cancelled Orders) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
-            <div className="flex items-center justify-between text-emerald-800">
-              <span className="text-xs font-bold">{t.totalIncomeLabel}</span>
-              <TrendingUp className="w-4 h-4 shrink-0" />
+        {/* Filtered Financial KPI Cards strictly matching appliedCategory */}
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            appliedCategory === 'all'
+              ? 'sm:grid-cols-2 lg:grid-cols-5'
+              : appliedCategory === 'income'
+              ? 'sm:grid-cols-2'
+              : 'sm:grid-cols-1 max-w-md'
+          }`}
+        >
+          {(appliedCategory === 'all' || appliedCategory === 'income') && (
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+              <div className="flex items-center justify-between text-emerald-800">
+                <span className="text-xs font-bold">{t.totalIncomeLabel}</span>
+                <TrendingUp className="w-4 h-4 shrink-0" />
+              </div>
+              <p className="font-mono-tabular text-xl font-extrabold text-emerald-950">
+                +₭{financialTotals.totalIncome.toLocaleString('en-US')}
+              </p>
             </div>
-            <p className="font-mono-tabular text-xl font-extrabold text-emerald-950">
-              +₭{financialTotals.totalIncome.toLocaleString('en-US')}
-            </p>
-          </div>
+          )}
 
-          <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-1.5">
-            <div className="flex items-center justify-between text-orange-800">
-              <span className="text-xs font-bold">{t.totalExpenseLabel}</span>
-              <TrendingDown className="w-4 h-4 shrink-0" />
+          {(appliedCategory === 'all' || appliedCategory === 'expense') && (
+            <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-1.5">
+              <div className="flex items-center justify-between text-orange-800">
+                <span className="text-xs font-bold">{t.totalExpenseLabel}</span>
+                <TrendingDown className="w-4 h-4 shrink-0" />
+              </div>
+              <p className="font-mono-tabular text-xl font-extrabold text-orange-950">
+                -₭{financialTotals.totalExpenses.toLocaleString('en-US')}
+              </p>
             </div>
-            <p className="font-mono-tabular text-xl font-extrabold text-orange-950">
-              -₭{financialTotals.totalExpenses.toLocaleString('en-US')}
-            </p>
-          </div>
+          )}
 
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 space-y-1.5">
-            <div className="flex items-center justify-between text-rose-800">
-              <span className="text-xs font-bold">ຍອດຍົກເລີກ</span>
-              <Ban className="w-4 h-4 shrink-0" />
+          {appliedCategory === 'shipping' && (
+            <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-1.5">
+              <div className="flex items-center justify-between text-sky-800">
+                <span className="text-xs font-bold">ຍອດຄ່າຈັດສົ່ງລວມ</span>
+                <Truck className="w-4 h-4 shrink-0" />
+              </div>
+              <p className="font-mono-tabular text-xl font-extrabold text-sky-950">
+                ₭{financialTotals.totalShippingFee.toLocaleString('en-US')}
+              </p>
+              <p className="text-[10px] font-bold text-sky-700">
+                {paidOrders.filter((o) => Number(o.shippingFee || 0) > 0).length} {t.billsUnit} ທີ່ມີຄ່າຈັດສົ່ງ
+              </p>
             </div>
-            <p className="font-mono-tabular text-xl font-extrabold text-rose-950">
-              ₭{financialTotals.cancelledTotal.toLocaleString('en-US')}
-            </p>
-            <p className="text-[10px] font-bold text-rose-700">
-              {financialTotals.cancelledCount} {t.billsUnit} (ບໍ່ລວມກຳໄລ)
-            </p>
-          </div>
+          )}
 
-          <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-1.5">
-            <div className="flex items-center justify-between text-indigo-900">
-              <span className="text-xs font-bold">ກຳໄລສຸດທິ (ຫັກຕົ້ນທຶນແລ້ວ)</span>
-              <Wallet className="w-4 h-4 shrink-0" />
+          {(appliedCategory === 'all' || appliedCategory === 'cancelled') && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 space-y-1.5">
+              <div className="flex items-center justify-between text-rose-800">
+                <span className="text-xs font-bold">ຍອດຍົກເລີກ</span>
+                <Ban className="w-4 h-4 shrink-0" />
+              </div>
+              <p className="font-mono-tabular text-xl font-extrabold text-rose-950">
+                ₭{financialTotals.cancelledTotal.toLocaleString('en-US')}
+              </p>
+              <p className="text-[10px] font-bold text-rose-700">
+                {financialTotals.cancelledCount} {t.billsUnit} (ບໍ່ລວມກຳໄລ)
+              </p>
             </div>
-            <p
-              className={`font-mono-tabular text-xl font-extrabold ${
-                financialTotals.netProfit >= 0 ? 'text-indigo-950' : 'text-rose-700'
-              }`}
-            >
-              {financialTotals.netProfit >= 0 ? '+' : '-'}₭
-              {Math.abs(financialTotals.netProfit).toLocaleString('en-US')}
-            </p>
-          </div>
+          )}
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-            <div className="flex items-center justify-between text-slate-700">
-              <span className="text-xs font-bold">{t.approvedBillsCountLabel}</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          {(appliedCategory === 'all' || appliedCategory === 'profit') && (
+            <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-1.5">
+              <div className="flex items-center justify-between text-indigo-900">
+                <span className="text-xs font-bold">ກຳໄລສຸດທິ (ຫັກຕົ້ນທຶນແລ້ວ)</span>
+                <Wallet className="w-4 h-4 shrink-0" />
+              </div>
+              <p
+                className={`font-mono-tabular text-xl font-extrabold ${
+                  financialTotals.netProfit >= 0 ? 'text-indigo-950' : 'text-rose-700'
+                }`}
+              >
+                {financialTotals.netProfit >= 0 ? '+' : '-'}₭
+                {Math.abs(financialTotals.netProfit).toLocaleString('en-US')}
+              </p>
             </div>
-            <p className="font-mono-tabular text-xl font-extrabold text-slate-900">
-              {paidOrders.length}{' '}
-              <span className="text-sm font-semibold text-slate-500">
-                {t.billsUnit}
-              </span>
-            </p>
-          </div>
+          )}
+
+          {(appliedCategory === 'all' || appliedCategory === 'income') && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="flex items-center justify-between text-slate-700">
+                <span className="text-xs font-bold">{t.approvedBillsCountLabel}</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              </div>
+              <p className="font-mono-tabular text-xl font-extrabold text-slate-900">
+                {paidOrders.length}{' '}
+                <span className="text-sm font-semibold text-slate-500">
+                  {t.billsUnit}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Automatic Income & Cost Breakdown Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3.5 rounded-2xl bg-[#F6FBFE] border border-sky-100 text-xs">
-          <div className="flex items-center justify-between sm:block sm:space-y-0.5">
-            <span className="text-slate-600 font-medium">
-              {t.incomeProductSalesLabel}
-            </span>
-            <p className="font-mono-tabular text-sm font-bold text-slate-900">
-              ₭{financialTotals.totalProductSales.toLocaleString('en-US')}
-            </p>
-          </div>
-          <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
-            <span className="text-amber-700 font-semibold">
-              ຕົ້ນທຶນສິນຄ້າລວມ
-            </span>
-            <p className="font-mono-tabular text-sm font-bold text-amber-800">
-              ₭{financialTotals.totalProductCost.toLocaleString('en-US')}
-            </p>
-          </div>
-          <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
-            <span className="text-slate-600 font-medium">
-              {t.incomeSystemFeeLabel}
-            </span>
-            <p className="font-mono-tabular text-sm font-bold text-sky-800">
-              ₭{financialTotals.totalSystemFee.toLocaleString('en-US')}
-            </p>
-          </div>
-          <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
-            <span className="text-slate-600 font-medium">
-              {t.incomeShippingFeeLabel}
-            </span>
-            <p className="font-mono-tabular text-sm font-bold text-slate-900">
-              ₭{financialTotals.totalShippingFee.toLocaleString('en-US')}
-            </p>
-          </div>
-          <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
-            <span className="text-indigo-700 font-semibold">
-              ຍອດຄົງເຫຼືອສຸດທິ
-            </span>
-            <p className="font-mono-tabular text-sm font-bold text-indigo-900">
-              {financialTotals.netBalance >= 0 ? '+' : '-'}₭
-              {Math.abs(financialTotals.netBalance).toLocaleString('en-US')}
-            </p>
-          </div>
-        </div>
-
-        {/* Payment Bank Channel Breakdown Strip */}
-        {bankChannelTotals.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-[#F8FCFF] border border-sky-200 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
-                <Landmark className="w-4 h-4 text-sky-600 shrink-0" />
-                <span>ຍອດຮັບແຍກຕາມທະນາຄານ / ຊ່ອງທາງຊຳລະ</span>
-              </h4>
-              <span className="text-[11px] font-semibold text-slate-500">
-                {bankChannelTotals.length} ຊ່ອງທາງ
+        {(appliedCategory === 'all' ||
+          appliedCategory === 'income' ||
+          appliedCategory === 'profit') && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3.5 rounded-2xl bg-[#F6FBFE] border border-sky-100 text-xs">
+            <div className="flex items-center justify-between sm:block sm:space-y-0.5">
+              <span className="text-slate-600 font-medium">
+                {appliedCategory === 'profit'
+                  ? 'ລາຍຮັບລວມ'
+                  : t.incomeProductSalesLabel}
               </span>
+              <p className="font-mono-tabular text-sm font-bold text-slate-900">
+                ₭
+                {(appliedCategory === 'profit'
+                  ? financialTotals.totalIncome
+                  : financialTotals.totalProductSales
+                ).toLocaleString('en-US')}
+              </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              {bankChannelTotals.map((item) => (
-                <div
-                  key={item.bankName}
-                  className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-sky-200"
-                >
-                  {item.bankId ? (
-                    <BankLogo bankId={item.bankId} className="w-8 h-8" />
-                  ) : (
-                    <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                      <Landmark className="w-4 h-4" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-extrabold text-slate-900 truncate">
-                      {item.bankName}
-                    </p>
-                    <p className="text-[10px] text-slate-500 font-semibold">
-                      {item.count} {t.billsUnit}
-                    </p>
-                  </div>
-                  <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
-                    +₭{item.total.toLocaleString('en-US')}
-                  </span>
-                </div>
-              ))}
+            <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
+              <span className="text-amber-700 font-semibold">
+                ຕົ້ນທຶນສິນຄ້າລວມ
+              </span>
+              <p className="font-mono-tabular text-sm font-bold text-amber-800">
+                ₭{financialTotals.totalProductCost.toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
+              <span className="text-slate-600 font-medium">
+                {appliedCategory === 'profit'
+                  ? 'ລາຍຈ່າຍດຳເນີນງານ'
+                  : t.incomeSystemFeeLabel}
+              </span>
+              <p className="font-mono-tabular text-sm font-bold text-sky-800">
+                ₭
+                {(appliedCategory === 'profit'
+                  ? financialTotals.totalExpenses
+                  : financialTotals.totalSystemFee
+                ).toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
+              <span className="text-slate-600 font-medium">
+                {t.incomeShippingFeeLabel}
+              </span>
+              <p className="font-mono-tabular text-sm font-bold text-slate-900">
+                ₭{financialTotals.totalShippingFee.toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="flex items-center justify-between sm:block sm:space-y-0.5 lg:border-l lg:border-sky-200 lg:pl-3">
+              <span className="text-indigo-700 font-semibold">
+                {appliedCategory === 'profit'
+                  ? 'ກຳໄລສຸດທິ'
+                  : 'ຍອດຄົງເຫຼືອສຸດທິ'}
+              </span>
+              <p className="font-mono-tabular text-sm font-bold text-indigo-900">
+                {(appliedCategory === 'profit'
+                  ? financialTotals.netProfit
+                  : financialTotals.netBalance) >= 0
+                  ? '+'
+                  : '-'}
+                ₭
+                {Math.abs(
+                  appliedCategory === 'profit'
+                    ? financialTotals.netProfit
+                    : financialTotals.netBalance
+                ).toLocaleString('en-US')}
+              </p>
             </div>
           </div>
         )}
 
-        {/* Per-Product Sales Summary with Small Product Thumbnails */}
-        <div className="rounded-2xl border border-sky-200 bg-white overflow-hidden">
-          <div className="px-4 py-2.5 bg-gradient-to-r from-[#083344] to-[#0284C7] text-white flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-display text-xs sm:text-sm font-extrabold flex items-center gap-2">
-              <Package className="w-4 h-4 text-cyan-200 shrink-0" />
-              <span>ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ ({productSalesSummary.length} ລາຍການ)</span>
-            </h4>
-            <span className="text-[11px] text-cyan-100">
-              ຮູບສິນຄ້າ · ຈຳນວນຂາຍ · ຍອດຂາຍລວມ
-            </span>
-          </div>
-          {productSalesSummary.length === 0 ? (
-            <p className="px-4 py-5 text-center text-xs text-slate-500 font-semibold">
-              ຍັງບໍ່ມີຍອດຂາຍສິນຄ້າ
-            </p>
-          ) : (
-            <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[250px] overflow-y-auto">
-              {productSalesSummary.map((item) => (
-                <div
-                  key={item.productId}
-                  className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F8FCFF] border border-sky-100"
-                >
-                  <div className="w-10 h-10 rounded-xl border border-sky-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+        {/* Payment Bank Channel Breakdown Strip */}
+        {(appliedCategory === 'all' || appliedCategory === 'income') &&
+          bankChannelTotals.length > 0 && (
+            <div className="p-3.5 rounded-2xl bg-[#F8FCFF] border border-sky-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
+                  <Landmark className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span>ຍອດຮັບແຍກຕາມທະນາຄານ / ຊ່ອງທາງຊຳລະ</span>
+                </h4>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {bankChannelTotals.length} ຊ່ອງທາງ
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {bankChannelTotals.map((item) => (
+                  <div
+                    key={item.bankName}
+                    className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-sky-200"
+                  >
+                    {item.bankId ? (
+                      <BankLogo bankId={item.bankId} className="w-8 h-8" />
                     ) : (
-                      <Package className="w-4 h-4 text-sky-400" />
+                      <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <Landmark className="w-4 h-4" />
+                      </div>
                     )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      {item.name}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
-                      <span className="font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
-                        ຂາຍ {item.qtySold} ຊິ້ນ
-                      </span>
-                      {item.cancelledQty > 0 && (
-                        <span className="font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">
-                          ຍົກເລີກ {item.cancelledQty}
-                        </span>
-                      )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-extrabold text-slate-900 truncate">
+                        {item.bankName}
+                      </p>
+                      <p className="text-[10px] text-slate-500 font-semibold">
+                        {item.count} {t.billsUnit}
+                      </p>
                     </div>
+                    <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
+                      +₭{item.total.toLocaleString('en-US')}
+                    </span>
                   </div>
-                  <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
-                    ₭{item.totalRevenue.toLocaleString('en-US')}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
-        </div>
+
+        {/* Per-Product Sales Summary with Small Product Thumbnails */}
+        {(appliedCategory === 'all' ||
+          appliedCategory === 'income' ||
+          appliedCategory === 'cancelled') && (() => {
+          const displayedProductSales =
+            appliedCategory === 'cancelled'
+              ? productSalesSummary.filter((item) => item.cancelledQty > 0)
+              : productSalesSummary;
+          if (appliedCategory === 'cancelled' && displayedProductSales.length === 0) {
+            return null;
+          }
+          return (
+            <div className="rounded-2xl border border-sky-200 bg-white overflow-hidden">
+              <div className="px-4 py-2.5 bg-gradient-to-r from-[#083344] to-[#0284C7] text-white flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-display text-xs sm:text-sm font-extrabold flex items-center gap-2">
+                  <Package className="w-4 h-4 text-cyan-200 shrink-0" />
+                  <span>
+                    {appliedCategory === 'cancelled'
+                      ? `ສິນຄ້າທີ່ຖືກຍົກເລີກ (${displayedProductSales.length} ລາຍການ)`
+                      : `ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ (${displayedProductSales.length} ລາຍການ)`}
+                  </span>
+                </h4>
+                <span className="text-[11px] text-cyan-100">
+                  ຮູບສິນຄ້າ · ຈຳນວນຂາຍ · ຍອດຂາຍລວມ
+                </span>
+              </div>
+              {displayedProductSales.length === 0 ? (
+                <p className="px-4 py-5 text-center text-xs text-slate-500 font-semibold">
+                  ຍັງບໍ່ມີຍອດຂາຍສິນຄ້າ
+                </p>
+              ) : (
+                <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[250px] overflow-y-auto">
+                  {displayedProductSales.map((item) => (
+                    <div
+                      key={item.productId}
+                      className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F8FCFF] border border-sky-100"
+                    >
+                      <div className="w-10 h-10 rounded-xl border border-sky-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Package className="w-4 h-4 text-sky-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {item.name}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
+                          {appliedCategory !== 'cancelled' && (
+                            <span className="font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
+                              ຂາຍ {item.qtySold} ຊິ້ນ
+                            </span>
+                          )}
+                          {item.cancelledQty > 0 && (
+                            <span className="font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">
+                              ຍົກເລີກ {item.cancelledQty}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
+                        ₭{item.totalRevenue.toLocaleString('en-US')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* 12-Month 3-Color Stacked Bar Chart (Admin, Store, and Game Top-Up) + Monthly Export to Google Sheets */}
-        <MonthlyFinanceStackedChart
-          orders={orders}
-          adminExpenses={adminExpenses}
-          products={products}
-          storeName={scopedStoreName}
-          isShopOwnerView={isShopOwnerView}
-          onExportToGoogleSheets={onExportFinanceReportToGoogleSheets}
-        />
+        {appliedCategory === 'all' && (
+          <MonthlyFinanceStackedChart
+            orders={orders}
+            adminExpenses={adminExpenses}
+            products={products}
+            storeName={scopedStoreName}
+            isShopOwnerView={isShopOwnerView}
+            onExportToGoogleSheets={onExportFinanceReportToGoogleSheets}
+          />
+        )}
 
         {/* Record Admin Expense Form */}
-        <form
-          onSubmit={handleAddExpenseSubmit}
-          className="p-4 rounded-2xl bg-rose-50/40 border border-rose-200/80 space-y-3"
-        >
-          <p className="text-xs font-extrabold text-rose-950 flex items-center gap-1.5">
-            <Plus className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{t.addExpenseTitle}</span>
-          </p>
+        {(appliedCategory === 'all' || appliedCategory === 'expense') && (
+          <form
+            onSubmit={handleAddExpenseSubmit}
+            className="p-4 rounded-2xl bg-rose-50/40 border border-rose-200/80 space-y-3"
+          >
+            <p className="text-xs font-extrabold text-rose-950 flex items-center gap-1.5">
+              <Plus className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{t.addExpenseTitle}</span>
+            </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input
+                type="text"
+                value={expenseTitle}
+                onChange={(e) => setExpenseTitle(e.target.value)}
+                placeholder={t.expenseTitlePlaceholder}
+                className="sm:col-span-5 px-3 py-2 text-xs sm:text-sm bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
+              />
+              <select
+                value={expenseCategory}
+                onChange={(e) =>
+                  setExpenseCategory(e.target.value as AdminExpenseCategory)
+                }
+                aria-label={t.expenseCategoryLabel}
+                className="sm:col-span-3 px-3 py-2 text-xs sm:text-sm bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
+              >
+                <option value="supplier">{t.expenseCatSupplier}</option>
+                <option value="shipping">{t.expenseCatShipping}</option>
+                <option value="packaging">{t.expenseCatPackaging}</option>
+                <option value="marketing">{t.expenseCatMarketing}</option>
+                <option value="other">{t.expenseCatOther}</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                step={1000}
+                value={expenseAmount}
+                onChange={(e) => setExpenseAmount(e.target.value)}
+                placeholder={t.expenseAmountPlaceholder}
+                className="sm:col-span-2 px-3 py-2 text-xs sm:text-sm font-mono-tabular bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
+              />
+              <button
+                type="submit"
+                className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.addExpenseBtn}</span>
+              </button>
+            </div>
+
             <input
               type="text"
-              value={expenseTitle}
-              onChange={(e) => setExpenseTitle(e.target.value)}
-              placeholder={t.expenseTitlePlaceholder}
-              className="sm:col-span-5 px-3 py-2 text-xs sm:text-sm bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
+              value={expenseNote}
+              onChange={(e) => setExpenseNote(e.target.value)}
+              placeholder={t.expenseNotePlaceholder}
+              className="w-full px-3 py-2 text-xs bg-white border border-rose-200/80 rounded-xl focus:outline-none focus:border-rose-400"
             />
-            <select
-              value={expenseCategory}
-              onChange={(e) =>
-                setExpenseCategory(e.target.value as AdminExpenseCategory)
-              }
-              aria-label={t.expenseCategoryLabel}
-              className="sm:col-span-3 px-3 py-2 text-xs sm:text-sm bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
-            >
-              <option value="supplier">{t.expenseCatSupplier}</option>
-              <option value="shipping">{t.expenseCatShipping}</option>
-              <option value="packaging">{t.expenseCatPackaging}</option>
-              <option value="marketing">{t.expenseCatMarketing}</option>
-              <option value="other">{t.expenseCatOther}</option>
-            </select>
-            <input
-              type="number"
-              min={1}
-              step={1000}
-              value={expenseAmount}
-              onChange={(e) => setExpenseAmount(e.target.value)}
-              placeholder={t.expenseAmountPlaceholder}
-              className="sm:col-span-2 px-3 py-2 text-xs sm:text-sm font-mono-tabular bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-500"
-            />
-            <button
-              type="submit"
-              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.addExpenseBtn}</span>
-            </button>
-          </div>
 
-          <input
-            type="text"
-            value={expenseNote}
-            onChange={(e) => setExpenseNote(e.target.value)}
-            placeholder={t.expenseNotePlaceholder}
-            className="w-full px-3 py-2 text-xs bg-white border border-rose-200/80 rounded-xl focus:outline-none focus:border-rose-400"
-          />
-
-          {expenseError && (
-            <p className="text-xs font-semibold text-rose-700">{expenseError}</p>
-          )}
-          {expenseSavedMsg && (
-            <p className="text-xs font-semibold text-emerald-700">
-              {expenseSavedMsg}
-            </p>
-          )}
-        </form>
+            {expenseError && (
+              <p className="text-xs font-semibold text-rose-700">{expenseError}</p>
+            )}
+            {expenseSavedMsg && (
+              <p className="text-xs font-semibold text-emerald-700">
+                {expenseSavedMsg}
+              </p>
+            )}
+          </form>
+        )}
 
         {/* Unified Income & Expense Ledger Table */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <h4 className="font-display text-sm sm:text-base font-bold text-slate-900">
-              {t.ledgerTitle} ({ledgerRows.length})
+              {appliedCategory === 'all'
+                ? t.ledgerTitle
+                : `${REPORT_CATEGORY_LABELS[appliedCategory]} — ລາຍການ`}{' '}
+              ({ledgerRows.length})
             </h4>
 
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-sky-50 border border-sky-200 rounded-xl self-start sm:self-auto">
-              {(
-                [
-                  { id: 'all', label: t.ledgerFilterAll },
-                  { id: 'income', label: t.ledgerFilterIncome },
-                  { id: 'expense', label: t.ledgerFilterExpense },
-                  { id: 'cancelled', label: `ຍົກເລີກ (${cancelledOrders.length})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setLedgerFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                    ledgerFilter === tab.id
-                      ? tab.id === 'cancelled'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-white text-sky-950 shadow-xs border border-sky-200'
-                      : 'text-slate-600 hover:text-sky-950'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            {appliedCategory === 'all' && (
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-sky-50 border border-sky-200 rounded-xl self-start sm:self-auto">
+                {(
+                  [
+                    { id: 'all', label: t.ledgerFilterAll },
+                    { id: 'income', label: t.ledgerFilterIncome },
+                    { id: 'expense', label: t.ledgerFilterExpense },
+                    { id: 'cancelled', label: `ຍົກເລີກ (${cancelledOrders.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setLedgerFilter(tab.id)}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                      ledgerFilter === tab.id
+                        ? tab.id === 'cancelled'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-white text-sky-950 shadow-xs border border-sky-200'
+                        : 'text-slate-600 hover:text-sky-950'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {ledgerRows.length === 0 ? (
@@ -2689,7 +2847,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         initialStartDate={appliedStartDate}
         initialEndDate={appliedEndDate}
         initialPreset={reportPreset}
-        initialCategory={reportCategory}
+        initialCategory={appliedCategory}
         onExportToGoogleSheets={onExportFinanceReportToGoogleSheets}
       />
 

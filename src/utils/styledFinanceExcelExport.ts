@@ -33,11 +33,11 @@ export interface StyledFinanceExcelInput {
 const FONT_NAME = 'Noto Sans Lao';
 
 const COLOR = {
-  bannerBg: 'FF083344', // Deep cyan-navy
+  bannerBg: 'FF0369A1', // Matches ดูยอดรวม finance report blue banner
   bannerText: 'FFFFFFFF',
   subtitleBg: 'FFECFEFF', // Ice cyan
   subtitleText: 'FF0C4A6E',
-  headerBg: 'FF0284C7', // Aqua cyan
+  headerBg: 'FF0F172A', // Crisp dark navy header matching ดูยอดรวม report
   headerText: 'FFFFFFFF',
   zebraBg: 'FFF8FAFC',
   white: 'FFFFFFFF',

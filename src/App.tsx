@@ -106,6 +106,7 @@ import {
   ensureAndLoadUserCloudAccount,
   isAppAdminUser,
   isOrderAfterPurgeCutoff,
+  isVerifiedBootstrappedAdmin,
   pushNotificationToCustomerCloud,
   redeemVoucherInCloud,
   saveBankSettingsToCloud,
@@ -956,6 +957,21 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const isGhostBootstrappedGoogleCustomer = useCallback(
+    (c?: Partial<CustomerProfile> | null): boolean => {
+      if (!c || isPrimaryOwnerCustomer(c)) return false;
+      const cid = String(c.customerId || '').trim();
+      if (cid === 'CUS-9463293') return true;
+      const phoneNorm = normalizePhoneForAuth(c.phone || '');
+      const nameLower = String(c.fullName || '').trim().toLowerCase();
+      return (
+        phoneNorm === '0200000000' &&
+        (nameLower.includes('phonethip') || nameLower === 'admin')
+      );
+    },
+    []
+  );
+
   // Deduplicate customer profiles strictly by BOTH customerId and normalized phone so editing a phone number never creates duplicate rows
   const deduplicateCustomerProfiles = useCallback(
     (list: CustomerProfile[], deletedIds?: Set<string>): CustomerProfile[] => {
@@ -965,6 +981,7 @@ export default function App() {
 
       for (const rawItem of list) {
         if (!rawItem || !rawItem.customerId) continue;
+        if (isGhostBootstrappedGoogleCustomer(rawItem)) continue;
         const isOwner = isPrimaryOwnerCustomer(rawItem);
         const item: CustomerProfile = isOwner
           ? { ...rawItem, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
@@ -2736,49 +2753,7 @@ export default function App() {
       hadFirebaseUserRef.current = true;
       const isUserAdmin = isAppAdminUser(user);
       const phoneFromEmail = extractPhoneFromAuthEmail(user.email);
-      const existingLocal = registeredCustomersRef.current.find(
-        (c) => c.customerId === currentCustomerIdRef.current
-      );
-      const fallbackProfile: CustomerProfile = existingLocal || {
-        customerId: isUserAdmin
-          ? PRIMARY_ADMIN_MEMBER_ID
-          : generateRandomNumericMemberId(),
-        fullName: isUserAdmin
-          ? user.displayName || 'Admin'
-          : user.displayName || user.email?.split('@')[0] || 'Mini Shop Member',
-        phone: phoneFromEmail || '0200000000',
-        password: '',
-        avatarUrl: user.photoURL || undefined,
-        otpVerified: true,
-        // Leave undefined on the temporary optimistic fallback so returning users never flash the Terms popup before Firestore responds
-        termsAccepted: undefined,
-        registeredAt: new Date().toLocaleString('lo-LA'),
-        addresses: [],
-        bankAccounts: [],
-      };
-      const fallbackWorkspace = {
-        cart: cartRef.current,
-        welcomeCouponClaimed: welcomeCouponClaimedRef.current,
-        language: languageRef.current,
-        notifications: notificationsRef.current,
-      };
-
-      // Immediately hydrate fallbackProfile on mobile so slow 4G / Firestore latency NEVER bounces the user to Login!
-      if (!currentCustomerIdRef.current) {
-        isHydratingRemoteRef.current = true;
-        setRegisteredCustomers((prev) => {
-          const exists = prev.some((c) => c.customerId === fallbackProfile.customerId);
-          return exists ? prev : [fallbackProfile, ...prev];
-        });
-        setCurrentCustomerId(fallbackProfile.customerId);
-        setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
-        setIsRestoringSession(false);
-        window.setTimeout(() => {
-          isHydratingRemoteRef.current = false;
-        }, 60);
-      } else {
-        setIsRestoringSession(false);
-      }
+      const isGoogleOnlyAdmin = isVerifiedBootstrappedAdmin(user) && !phoneFromEmail;
 
       // Attach real-time Firestore Live Chat listener (Admin sees all chats, Customer sees own chats)
       unsubChats = startFirestoreChatSync({
@@ -2786,151 +2761,51 @@ export default function App() {
         uid: user.uid,
       });
 
-      void ensureAndLoadUserCloudAccount(
-        user,
-        { ...fallbackProfile, termsAccepted: false },
-        fallbackWorkspace
-      )
-        .then(({ profile, workspace }) => {
-          if (profile.blocked) {
-            forceLogoutBlockedCustomer(
-              BLOCKED_ACCOUNT_ERROR_LAO,
-              profile.customerId
-            );
-            return;
-          }
-
-          const acceptedAlready =
-            profile.termsAccepted === true ||
-            isCustomerTermsAcceptedLocally({ ...profile, firebaseUid: user.uid });
-          const resolvedProfile: CustomerProfile = acceptedAlready
-            ? {
-                ...profile,
-                firebaseUid: user.uid,
-                termsAccepted: true,
-                termsAcceptedAt:
-                  profile.termsAcceptedAt || new Date().toISOString(),
-              }
-            : { ...profile, firebaseUid: user.uid };
-
-          // Bind verified Firebase user to server HttpOnly cookie backup for mobile browsers
-          void establishServerCustomerBridge(user, resolvedProfile);
-
-          isHydratingRemoteRef.current = true;
-          setRegisteredCustomers((prev) => {
-            const exists = prev.some(
-              (c) => c.customerId === resolvedProfile.customerId
-            );
-            const cleaned = prev.filter(
-              (c) =>
-                c.customerId === resolvedProfile.customerId ||
-                c.customerId !== fallbackProfile.customerId ||
-                resolvedProfile.customerId === fallbackProfile.customerId
-            );
-            return exists
-              ? cleaned.map((c) =>
-                  c.customerId === resolvedProfile.customerId
-                    ? {
-                        ...c,
-                        ...resolvedProfile,
-                        termsAccepted: Boolean(
-                          c.termsAccepted === true ||
-                            resolvedProfile.termsAccepted === true
-                        ),
-                      }
-                    : c
-                )
-              : [resolvedProfile, ...cleaned];
-          });
-          setCurrentCustomerId(resolvedProfile.customerId);
-          setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
-          setIsRestoringSession(false);
-          if (acceptedAlready) {
-            markCustomerTermsAcceptedLocally(resolvedProfile);
-            setShowPostLoginTerms(false);
-            if (profile.termsAccepted !== true) {
-              syncProfileMutation(resolvedProfile);
-            }
-          }
-          if (!isPushingLocalSyncRef.current) {
-            setCart(workspace.cart);
-            setWelcomeCouponClaimed(workspace.welcomeCouponClaimed);
-            setLanguage(
-        workspace.language === 'lo' ||
-          workspace.language === 'th' ||
-          workspace.language === 'en' ||
-          workspace.language === 'zh'
-          ? workspace.language
-          : 'lo'
-      );
-            setNotifications(workspace.notifications);
-          }
-          window.setTimeout(() => {
-            isHydratingRemoteRef.current = false;
-          }, 60);
-
-          if (isUserAdmin) {
-            try {
-              if (localStorage.getItem('minishop_orders_cutoff_purged_v1') !== 'done') {
-                void deleteTestOrdersBeforeCutoffFromCloud()
-                  .then(() => {
-                    try {
-                      localStorage.setItem('minishop_orders_cutoff_purged_v1', 'done');
-                    } catch {
-                      // ignore storage error
-                    }
-                  })
-                  .catch(() => {});
-              }
-            } catch {
-              // ignore storage error
-            }
-          }
-
-          unsubCloud = subscribeCloudRealtime(user, {
-            onPrivateProfile: (partialProfile) => {
-              if (partialProfile.blocked) {
-                forceLogoutBlockedCustomer(
-                  BLOCKED_ACCOUNT_ERROR_LAO,
-                  partialProfile.customerId || currentCustomerIdRef.current
-                );
-                return;
-              }
-              if (hasServerCustomerSessionRef.current) return;
-              const targetId =
-                partialProfile.customerId || currentCustomerIdRef.current;
-              if (!targetId) return;
-              isHydratingRemoteRef.current = true;
-              setRegisteredCustomers((prev) =>
-                prev.map((c) =>
-                  c.customerId === targetId
-                    ? {
-                        ...c,
-                        ...partialProfile,
-                        termsAccepted: Boolean(
-                          c.termsAccepted === true ||
-                            partialProfile.termsAccepted === true
-                        ),
-                        termsAcceptedAt:
-                          partialProfile.termsAcceptedAt || c.termsAcceptedAt,
-                        addresses: partialProfile.addresses ?? c.addresses,
-                        bankAccounts: partialProfile.bankAccounts ?? c.bankAccounts,
-                      }
-                    : c
-                )
+      const attachCloudRealtime = () => {
+        unsubCloud = subscribeCloudRealtime(user, {
+          onPrivateProfile: (partialProfile) => {
+            if (partialProfile.blocked) {
+              forceLogoutBlockedCustomer(
+                BLOCKED_ACCOUNT_ERROR_LAO,
+                partialProfile.customerId || currentCustomerIdRef.current
               );
-              if (partialProfile.termsAccepted) {
-                markCustomerTermsAcceptedLocally({
-                  customerId: targetId,
-                  firebaseUid: user.uid,
-                  phone: partialProfile.phone,
-                });
-                setShowPostLoginTerms(false);
-              }
-              window.setTimeout(() => {
-                isHydratingRemoteRef.current = false;
-              }, 60);
-            },
+              return;
+            }
+            if (hasServerCustomerSessionRef.current || isGoogleOnlyAdmin) return;
+            const targetId =
+              partialProfile.customerId || currentCustomerIdRef.current;
+            if (!targetId) return;
+            isHydratingRemoteRef.current = true;
+            setRegisteredCustomers((prev) =>
+              prev.map((c) =>
+                c.customerId === targetId
+                  ? {
+                      ...c,
+                      ...partialProfile,
+                      termsAccepted: Boolean(
+                        c.termsAccepted === true ||
+                          partialProfile.termsAccepted === true
+                      ),
+                      termsAcceptedAt:
+                        partialProfile.termsAcceptedAt || c.termsAcceptedAt,
+                      addresses: partialProfile.addresses ?? c.addresses,
+                      bankAccounts: partialProfile.bankAccounts ?? c.bankAccounts,
+                    }
+                  : c
+              )
+            );
+            if (partialProfile.termsAccepted) {
+              markCustomerTermsAcceptedLocally({
+                customerId: targetId,
+                firebaseUid: user.uid,
+                phone: partialProfile.phone,
+              });
+              setShowPostLoginTerms(false);
+            }
+            window.setTimeout(() => {
+              isHydratingRemoteRef.current = false;
+            }, 60);
+          },
             onWorkspaceState: (ws) => {
               if (isPushingLocalSyncRef.current) {
                 return;
@@ -3223,6 +3098,7 @@ export default function App() {
 
                 const byId = new Map<string, CustomerProfile>();
                 cloudCustomers.forEach((raw) => {
+                  if (isGhostBootstrappedGoogleCustomer(raw)) return;
                   const isOwner = isPrimaryOwnerCustomer(raw);
                   const c = isOwner
                     ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
@@ -3232,6 +3108,7 @@ export default function App() {
                 });
                 // Keep richer local details for currently active profile
                 prev.forEach((raw) => {
+                  if (isGhostBootstrappedGoogleCustomer(raw)) return;
                   const isOwner = isPrimaryOwnerCustomer(raw);
                   const c = isOwner
                     ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
@@ -3300,6 +3177,164 @@ export default function App() {
               setVouchers(cloudVouchers);
             },
           });
+      };
+
+      // Google-only Admin (phonethipkhommavong@gmail.com) on Admin Portal must NEVER create a
+      // dummy 0200000000 customer account (CUS-9463293) in Customers directory or Firestore.
+      if (isGoogleOnlyAdmin && isAdminPortal) {
+        setIsRestoringSession(false);
+        void deleteCustomerFromCloud(user.uid, 'CUS-9463293');
+        void adminDeleteCustomerOnServer('CUS-9463293').catch(() => {});
+        attachCloudRealtime();
+        return;
+      }
+
+      const existingLocal = registeredCustomersRef.current.find(
+        (c) => c.customerId === currentCustomerIdRef.current
+      );
+      const fallbackProfile: CustomerProfile = existingLocal || {
+        customerId: isUserAdmin
+          ? PRIMARY_ADMIN_MEMBER_ID
+          : generateRandomNumericMemberId(),
+        fullName: isUserAdmin
+          ? user.displayName || 'Admin'
+          : user.displayName || user.email?.split('@')[0] || 'Mini Shop Member',
+        phone: phoneFromEmail || '0200000000',
+        password: '',
+        avatarUrl: user.photoURL || undefined,
+        otpVerified: true,
+        // Leave undefined on the temporary optimistic fallback so returning users never flash the Terms popup before Firestore responds
+        termsAccepted: undefined,
+        registeredAt: new Date().toLocaleString('lo-LA'),
+        addresses: [],
+        bankAccounts: [],
+      };
+      const fallbackWorkspace = {
+        cart: cartRef.current,
+        welcomeCouponClaimed: welcomeCouponClaimedRef.current,
+        language: languageRef.current,
+        notifications: notificationsRef.current,
+      };
+
+      // Immediately hydrate fallbackProfile on mobile so slow 4G / Firestore latency NEVER bounces the user to Login!
+      if (!currentCustomerIdRef.current) {
+        isHydratingRemoteRef.current = true;
+        setRegisteredCustomers((prev) => {
+          const exists = prev.some((c) => c.customerId === fallbackProfile.customerId);
+          return exists ? prev : [fallbackProfile, ...prev];
+        });
+        setCurrentCustomerId(fallbackProfile.customerId);
+        setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
+        setIsRestoringSession(false);
+        window.setTimeout(() => {
+          isHydratingRemoteRef.current = false;
+        }, 60);
+      } else {
+        setIsRestoringSession(false);
+      }
+
+      void ensureAndLoadUserCloudAccount(
+        user,
+        { ...fallbackProfile, termsAccepted: false },
+        fallbackWorkspace
+      )
+        .then(({ profile, workspace }) => {
+          if (profile.blocked) {
+            forceLogoutBlockedCustomer(
+              BLOCKED_ACCOUNT_ERROR_LAO,
+              profile.customerId
+            );
+            return;
+          }
+
+          const acceptedAlready =
+            profile.termsAccepted === true ||
+            isCustomerTermsAcceptedLocally({ ...profile, firebaseUid: user.uid });
+          const resolvedProfile: CustomerProfile = acceptedAlready
+            ? {
+                ...profile,
+                firebaseUid: user.uid,
+                termsAccepted: true,
+                termsAcceptedAt:
+                  profile.termsAcceptedAt || new Date().toISOString(),
+              }
+            : { ...profile, firebaseUid: user.uid };
+
+          // Bind verified Firebase user to server HttpOnly cookie backup for mobile browsers
+          void establishServerCustomerBridge(user, resolvedProfile);
+
+          isHydratingRemoteRef.current = true;
+          setRegisteredCustomers((prev) => {
+            const exists = prev.some(
+              (c) => c.customerId === resolvedProfile.customerId
+            );
+            const cleaned = prev.filter(
+              (c) =>
+                c.customerId === resolvedProfile.customerId ||
+                c.customerId !== fallbackProfile.customerId ||
+                resolvedProfile.customerId === fallbackProfile.customerId
+            );
+            return exists
+              ? cleaned.map((c) =>
+                  c.customerId === resolvedProfile.customerId
+                    ? {
+                        ...c,
+                        ...resolvedProfile,
+                        termsAccepted: Boolean(
+                          c.termsAccepted === true ||
+                            resolvedProfile.termsAccepted === true
+                        ),
+                      }
+                    : c
+                )
+              : [resolvedProfile, ...cleaned];
+          });
+          setCurrentCustomerId(resolvedProfile.customerId);
+          setSessionExpiresAt(Date.now() + AUTH_SESSION_DURATION_MS);
+          setIsRestoringSession(false);
+          if (acceptedAlready) {
+            markCustomerTermsAcceptedLocally(resolvedProfile);
+            setShowPostLoginTerms(false);
+            if (profile.termsAccepted !== true) {
+              syncProfileMutation(resolvedProfile);
+            }
+          }
+          if (!isPushingLocalSyncRef.current) {
+            setCart(workspace.cart);
+            setWelcomeCouponClaimed(workspace.welcomeCouponClaimed);
+            setLanguage(
+              workspace.language === 'lo' ||
+                workspace.language === 'th' ||
+                workspace.language === 'en' ||
+                workspace.language === 'zh'
+                ? workspace.language
+                : 'lo'
+            );
+            setNotifications(workspace.notifications);
+          }
+          window.setTimeout(() => {
+            isHydratingRemoteRef.current = false;
+          }, 60);
+
+          if (isUserAdmin) {
+            try {
+              if (localStorage.getItem('minishop_orders_cutoff_purged_v1') !== 'done') {
+                void deleteTestOrdersBeforeCutoffFromCloud()
+                  .then(() => {
+                    try {
+                      localStorage.setItem('minishop_orders_cutoff_purged_v1', 'done');
+                    } catch {
+                      // ignore storage error
+                    }
+                  })
+                  .catch(() => {});
+              }
+            } catch {
+              // ignore storage error
+            }
+          }
+
+          attachCloudRealtime();
         })
         .catch(() => {
           // Firestore errors are logged by handleFirestoreError

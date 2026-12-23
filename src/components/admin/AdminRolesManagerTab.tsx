@@ -40,6 +40,7 @@ import { CUSTOMER_BANK_OPTIONS } from '../BankLogos';
 import { LAO_PROVINCE_DISTRICTS } from '../../data/laoShipping';
 import { compressImageFileToDataUrl } from '../../utils/safeImage';
 import { ImageLightboxModal } from '../ImageLightboxModal';
+import { AdminPasswordConfirmModal } from './AdminPasswordConfirmModal';
 import {
   approveManagedAdminAccount,
   createManagedAdminAccount,
@@ -170,8 +171,14 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // Confirm delete state
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Password-confirmed delete target state
+  const [passwordDeleteTarget, setPasswordDeleteTarget] = useState<{
+    id: string;
+    label: string;
+    storeId?: string;
+    isStore?: boolean;
+    closeInspectedAfter?: boolean;
+  } | null>(null);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -496,11 +503,18 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
         if (sid && onDeleteStore) {
           onDeleteStore(sid);
         }
-        setConfirmDeleteId(null);
         setFeedback('ລຶບຮ້ານຄ້າອອກຈາກລະບົບຮຽບຮ້ອຍແລ້ວ');
         return;
       }
-      await deleteManagedAdminAccount(id);
+      try {
+        await deleteManagedAdminAccount(id);
+      } catch (deleteErr) {
+        const msg = deleteErr instanceof Error ? deleteErr.message : '';
+        const isNotFound = /404|not found|ບໍ່ພົບ/i.test(msg);
+        if (!isNotFound || !resolvedStoreId) {
+          throw deleteErr;
+        }
+      }
       if (
         (targetAcc?.role === 'shop_owner' || Boolean(linkedStoreId)) &&
         resolvedStoreId &&
@@ -517,10 +531,11 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
         }
         return next;
       });
-      setConfirmDeleteId(null);
       setFeedback('ລົບບັນຊີອອກຈາກລະບົບຮຽບຮ້ອຍແລ້ວ');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ບໍ່ສາມາດລົບບັນຊີໄດ້');
+      const message = err instanceof Error ? err.message : 'ບໍ່ສາມາດລົບບັນຊີໄດ້';
+      setError(message);
+      throw err instanceof Error ? err : new Error(message);
     }
   };
 
@@ -1241,8 +1256,15 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeleteAccount(acc.id)}
-                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold"
+                        onClick={() =>
+                          setPasswordDeleteTarget({
+                            id: acc.id,
+                            label: `${acc.displayName} (${acc.adminId || acc.phone})`,
+                            storeId: acc.storeId,
+                            isStore: acc.role === 'shop_owner',
+                          })
+                        }
+                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
                       >
                         ປະຕິເສດ / ລົບ
                       </button>
@@ -1558,36 +1580,22 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>ແກ້ໄຂຂໍ້ມູນ / ລະຫັດຜ່ານ</span>
                   </button>
-                  {confirmDeleteId === inspectedAccount.id ? (
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await handleDeleteAccount(inspectedAccount.id, inspectedAccount.storeId);
-                          setInspectedAccount(null);
-                        }}
-                        className="px-3 py-2 rounded-xl bg-rose-600 text-white font-bold cursor-pointer"
-                      >
-                        ຢືນຢັນລົບ
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold cursor-pointer"
-                      >
-                        ຍົກເລີກ
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(inspectedAccount.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>ລົບບັນຊີ</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPasswordDeleteTarget({
+                        id: inspectedAccount.id,
+                        label: `${inspectedAccount.displayName} (${inspectedAccount.shopCode || inspectedAccount.adminId || inspectedAccount.phone})`,
+                        storeId: inspectedAccount.storeId,
+                        isStore: inspectedAccount.role === 'shop_owner',
+                        closeInspectedAfter: true,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>ລົບບັນຊີ</span>
+                  </button>
                 </div>
               )}
 
@@ -2022,6 +2030,29 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
         isOpen={Boolean(lightboxImage)}
         images={lightboxImage ? [lightboxImage] : []}
         onClose={() => setLightboxImage(null)}
+      />
+      <AdminPasswordConfirmModal
+        isOpen={Boolean(passwordDeleteTarget)}
+        title={
+          passwordDeleteTarget?.isStore
+            ? 'ຢືນຢັນລະຫັດຜ່ານແອັດມິນກ່ອນລຶບຮ້ານຄ້າ'
+            : 'ຢືນຢັນລະຫັດຜ່ານແອັດມິນກ່ອນລົບບັນຊີ'
+        }
+        description={
+          passwordDeleteTarget
+            ? `ທ່ານກຳລັງຈະລຶບ "${passwordDeleteTarget.label}" ອອກຈາກລະບົບຖາວອນ. ກະລຸນາປ້ອນລະຫັດຜ່ານແອັດມິນເພື່ອຢືນຢັນຄວາມປອດໄພ.`
+            : 'ກະລຸນາປ້ອນລະຫັດຜ່ານແອັດມິນເພື່ອຢືນຢັນຄວາມປອດໄພ'
+        }
+        confirmLabel="ຢືນຢັນລົບຖາວອນ"
+        onVerified={async () => {
+          if (!passwordDeleteTarget) return;
+          const target = passwordDeleteTarget;
+          await handleDeleteAccount(target.id, target.storeId);
+          if (target.closeInspectedAfter) {
+            setInspectedAccount(null);
+          }
+        }}
+        onClose={() => setPasswordDeleteTarget(null)}
       />
     </div>
   );
