@@ -46,6 +46,12 @@ import {
   sanitizeImageUrl,
 } from '../../utils/safeImage';
 import { verifyAdminPassword } from '../../services/adminAuthService';
+import {
+  getBoundAdminBankAccounts,
+  MAX_ADMIN_BANK_ACCOUNTS,
+  removeAdminBankAccount,
+  upsertAdminBankAccount,
+} from '../../utils/adminBankAccounts';
 import { resolveOrderStage } from '../CartOrderStatusPanels';
 import { ImageLightboxModal } from '../ImageLightboxModal';
 import { LiveCameraCaptureModal } from '../LiveCameraCaptureModal';
@@ -106,16 +112,7 @@ const LEGACY_SAMPLE_NAMES = new Set(['MINI SHOP LIFESTYLE', 'MINI SHOP']);
 const LEGACY_SAMPLE_NUMBERS = new Set(['010120001234567001']);
 
 function isRealBankConfigured(settings: BankAccountSettings): boolean {
-  const cleanName = (settings.accountName || '').trim();
-  const cleanNum = (settings.accountNumber || '').replace(/[^0-9]/g, '');
-  if (!cleanName || cleanNum.length < 6) return false;
-  if (
-    LEGACY_SAMPLE_NAMES.has(cleanName.toUpperCase()) ||
-    LEGACY_SAMPLE_NUMBERS.has(cleanNum)
-  ) {
-    return false;
-  }
-  return true;
+  return getBoundAdminBankAccounts(settings).length > 0;
 }
 
 export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
@@ -161,21 +158,31 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   const [reportPreset, setReportPreset] = useState<FinanceReportPreset | null>('all');
   const [reportCategory, setReportCategory] = useState<FinanceReportCategory>('all');
 
+  // Multi-bank Admin receiving accounts (max 4, 1 per bank)
+  const boundBanks = useMemo(
+    () => getBoundAdminBankAccounts(bankSettings),
+    [bankSettings]
+  );
+  const boundBankById = useMemo(() => {
+    const map = new Map<CustomerBankId, (typeof boundBanks)[number]>();
+    boundBanks.forEach((acc) => map.set(acc.bankId, acc));
+    return map;
+  }, [boundBanks]);
   const bankIsBound = isRealBankConfigured(bankSettings);
 
-  // Single primary Admin receiving account editor state
+  // Editor state
   const [editStep, setEditStep] = useState<BankEditStep>('view');
   const [selectedBankId, setSelectedBankId] = useState<CustomerBankId>(
-    bankSettings.bankId || 'bcel_one'
+    boundBanks[0]?.bankId || bankSettings.bankId || 'bcel_one'
   );
   const [accountName, setAccountName] = useState(
-    bankIsBound ? bankSettings.accountName : ''
+    boundBanks[0]?.accountName || ''
   );
   const [accountNumber, setAccountNumber] = useState(
-    bankIsBound ? bankSettings.accountNumber : ''
+    boundBanks[0]?.accountNumber || ''
   );
   const [qrCodeImageUrl, setQrCodeImageUrl] = useState(
-    sanitizeImageUrl(bankSettings.qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)
+    sanitizeImageUrl(boundBanks[0]?.qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)
   );
   const [adminPassword, setAdminPassword] = useState('');
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -183,6 +190,13 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   const [passwordVerified, setPasswordVerified] = useState(false);
   const [formError, setFormError] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+
+  // Inline password-verified remove/unbind state
+  const [removingBankId, setRemovingBankId] = useState<CustomerBankId | null>(null);
+  const [removePassword, setRemovePassword] = useState('');
+  const [showRemovePassword, setShowRemovePassword] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const [isRemovingBank, setIsRemovingBank] = useState(false);
 
   // Income / Expense Ledger state
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
@@ -202,12 +216,10 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   const [editExpAmount, setEditExpAmount] = useState('');
   const [editExpNote, setEditExpNote] = useState('');
 
-  const activeBankOption =
-    CUSTOMER_BANK_OPTIONS.find((b) => b.id === bankSettings.bankId) ||
-    CUSTOMER_BANK_OPTIONS[0];
   const editingBankOption =
     CUSTOMER_BANK_OPTIONS.find((b) => b.id === selectedBankId) ||
     CUSTOMER_BANK_OPTIONS[0];
+  const editingSavedAccount = boundBankById.get(selectedBankId) || null;
 
   const pendingOrders = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'ລໍຖ້າຊຳລະ'),
@@ -387,21 +399,29 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   };
 
   const openBankEditor = () => {
-    setSelectedBankId(bankSettings.bankId || 'bcel_one');
-    setAccountName(bankIsBound ? bankSettings.accountName : '');
-    setAccountNumber(bankIsBound ? bankSettings.accountNumber : '');
-    setQrCodeImageUrl(
-      sanitizeImageUrl(bankSettings.qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)
-    );
-    setAdminPassword('');
-    setPasswordVerified(false);
+    setRemovingBankId(null);
+    setRemovePassword('');
+    setRemoveError('');
     setFormError('');
     setSaveMessage('');
+    setAdminPassword('');
+    setPasswordVerified(false);
     setEditStep('pick-bank');
   };
 
   const handleChooseBank = (bankId: CustomerBankId) => {
+    const existing = boundBankById.get(bankId);
     setSelectedBankId(bankId);
+    setAccountName(existing?.accountName || '');
+    setAccountNumber(existing?.accountNumber || '');
+    setQrCodeImageUrl(
+      existing?.qrCodeImageUrl
+        ? sanitizeImageUrl(existing.qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)
+        : ''
+    );
+    setRemovingBankId(null);
+    setRemovePassword('');
+    setRemoveError('');
     setFormError('');
     setPasswordVerified(false);
     setAdminPassword('');
@@ -413,7 +433,8 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     if (!file) return;
     setFormError('');
     try {
-      const dataUrl = await compressImageFileToDataUrl(file, 900, 0.9);
+      // Compact 520px QR keeps up to 4 bank accounts safely within Firestore 1MB limit
+      const dataUrl = await compressImageFileToDataUrl(file, 520, 0.82);
       setQrCodeImageUrl(dataUrl);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t.qrUploadError);
@@ -440,6 +461,52 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       return false;
     } finally {
       setIsVerifyingPassword(false);
+    }
+  };
+
+  const handleConfirmRemoveBankAccount = async (bankId: CustomerBankId) => {
+    const cleanPass = removePassword.trim();
+    if (!cleanPass) {
+      setRemoveError(t.adminPasswordPlaceholder);
+      return;
+    }
+    setIsRemovingBank(true);
+    setRemoveError('');
+    try {
+      await verifyAdminPassword(cleanPass);
+      const locale =
+        language === 'th'
+          ? 'th-TH'
+          : language === 'en'
+          ? 'en-US'
+          : language === 'zh'
+          ? 'zh-CN'
+          : 'lo-LA';
+      const nextSettings = removeAdminBankAccount(
+        bankSettings,
+        bankId,
+        new Date().toLocaleString(locale)
+      );
+      onSaveBankSettings(nextSettings);
+      setRemovingBankId(null);
+      setRemovePassword('');
+      setRemoveError('');
+      setSaveMessage(
+        language === 'th'
+          ? 'ยกเลิกการผูกบัญชีธนาคารเรียบร้อยแล้ว'
+          : language === 'en'
+          ? 'Bank account unlinked successfully.'
+          : language === 'zh'
+          ? '已成功解绑该银行账户。'
+          : 'ຍົກເລີກການຜູກບັນຊີທະນາຄານສຳເລັດແລ້ວ'
+      );
+      window.setTimeout(() => setSaveMessage(''), 3500);
+    } catch (err) {
+      setRemoveError(
+        err instanceof Error ? err.message : t.adminPasswordPlaceholder
+      );
+    } finally {
+      setIsRemovingBank(false);
     }
   };
 
@@ -480,7 +547,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         ? 'zh-CN'
         : 'lo-LA';
 
-    onSaveBankSettings({
+    const nextSettings = upsertAdminBankAccount(bankSettings, {
       bankId: editingBankOption.id,
       bankName: editingBankOption.shortName,
       accountName: cleanName,
@@ -489,6 +556,8 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       isConfigured: true,
       updatedAt: new Date().toLocaleString(locale),
     });
+
+    onSaveBankSettings(nextSettings);
 
     setAdminPassword('');
     setPasswordVerified(false);
@@ -1219,7 +1288,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           SECTION 3: SINGLE PRIMARY ADMIN RECEIVING BANK (1/1) + PAID DELIVERY LIST
           ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Single Primary Admin Receiving Bank Account (1/1) + QR Upload (Admin ONLY) */}
+        {/* Left: Multi-Bank Admin Receiving Accounts (Max 4, 1 per Bank) + QR Upload (Admin ONLY) */}
         {!isShopOwnerView && (
         <div className="lg:col-span-5 bg-white border border-sky-200 rounded-2xl p-6 space-y-5">
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-sky-100">
@@ -1229,11 +1298,17 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                 <span>{t.bankConnectTitle}</span>
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                {t.bankConnectSubtitle}
+                {language === 'th'
+                  ? 'ผูกบัญชีธนาคารรับเงินได้สูงสุด 4 บัญชี (แยกธนาคารละ 1 บัญชี) — หน้าชำระเงินลูกค้าจะแสดงเฉพาะบัญชีที่ผูกไว้เท่านั้น'
+                  : language === 'en'
+                  ? 'Link up to 4 receiving bank accounts (1 per bank). Checkout displays only bound banks to customers.'
+                  : language === 'zh'
+                  ? '最多可绑定 4 个收款银行账户（每家银行 1 个）。结账页仅向客户展示已绑定的银行。'
+                  : 'ຜູກບັນຊີທະນາຄານຮັບເງິນໄດ້ສູງສຸດ 4 ບັນຊີ (ແຍກທະນາຄານລະ 1 ບັນຊີ) — ໜ້າຊຳລະເງິນລູກຄ້າຈະສະແດງສະເພາະບັນຊີທີ່ຜູກໄວ້ເທົ່ານັ້ນ'}
               </p>
             </div>
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg whitespace-nowrap shrink-0 border ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg whitespace-nowrap shrink-0 border font-mono-tabular ${
                 bankIsBound
                   ? 'bg-sky-50 text-sky-800 border-sky-200'
                   : 'bg-amber-50 text-amber-900 border-amber-300'
@@ -1241,7 +1316,13 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
             >
               <Lock className="w-3 h-3" />
               <span>
-                {bankIsBound ? t.singleAccountLimitBadge : t.bankNotBoundBadge}
+                {language === 'th'
+                  ? `ผูกแล้ว ${boundBanks.length}/${MAX_ADMIN_BANK_ACCOUNTS} ธนาคาร`
+                  : language === 'en'
+                  ? `${boundBanks.length}/${MAX_ADMIN_BANK_ACCOUNTS} Linked`
+                  : language === 'zh'
+                  ? `已绑定 ${boundBanks.length}/${MAX_ADMIN_BANK_ACCOUNTS} 家`
+                  : `ຜູກແລ້ວ ${boundBanks.length}/${MAX_ADMIN_BANK_ACCOUNTS} ທະນາຄານ`}
               </span>
             </span>
           </div>
@@ -1266,74 +1347,237 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl border border-sky-200 bg-gradient-to-b from-[#F4FAFF] to-white space-y-4">
-                  <div className="flex items-center gap-3">
-                    <BankLogo bankId={activeBankOption.id} className="w-12 h-12" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900">
-                        {bankSettings.bankName || activeBankOption.shortName}
-                      </p>
-                      <p className="text-xs text-slate-600 truncate">
-                        {activeBankOption.fullName[language]}
-                      </p>
-                    </div>
-                  </div>
+                <div className="space-y-3">
+                  {boundBanks.map((acc) => {
+                    const bankOpt =
+                      CUSTOMER_BANK_OPTIONS.find((b) => b.id === acc.bankId) ||
+                      CUSTOMER_BANK_OPTIONS[0];
+                    const isConfirmingRemove = removingBankId === acc.bankId;
+                    const qrSrc = sanitizeImageUrl(
+                      acc.qrCodeImageUrl,
+                      DEFAULT_ADMIN_QR_IMAGE
+                    );
 
-                  <div className="p-3 rounded-xl bg-white border border-sky-100 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500">
-                        {t.accountNameLabel.split('(')[0].trim()}
-                      </span>
-                      <span className="font-bold text-slate-900 text-right break-words">
-                        {bankSettings.accountName}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500">
-                        {t.accountNumberLabel.split('(')[0].trim()}
-                      </span>
-                      <span className="font-mono-tabular font-bold text-sky-900">
-                        {bankSettings.accountNumber}
-                      </span>
-                    </div>
-                  </div>
+                    return (
+                      <div
+                        key={acc.bankId}
+                        className="p-4 rounded-2xl border border-sky-200 bg-gradient-to-b from-[#F4FAFF] to-white space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <BankLogo bankId={bankOpt.id} className="w-11 h-11" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                <span>{acc.bankName || bankOpt.shortName}</span>
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                                  <CheckCircle2 className="w-2.5 h-2.5" />
+                                  <span>
+                                    {language === 'th'
+                                      ? 'ใช้งานอยู่'
+                                      : language === 'en'
+                                      ? 'Active'
+                                      : language === 'zh'
+                                      ? '生效中'
+                                      : 'ກຳລັງໃຊ້ງານ'}
+                                  </span>
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-slate-600 truncate">
+                                {bankOpt.fullName[language]}
+                              </p>
+                            </div>
+                          </div>
 
-                  {/* Active Receiving QR Code Preview */}
-                  <div className="space-y-2 text-center">
-                    <p className="text-[11px] font-semibold text-sky-900 flex items-center justify-center gap-1.5">
-                      <QrCode className="w-3.5 h-3.5 text-sky-600" />
-                      <span>{t.activeQrPreviewLabel}</span>
-                    </p>
-                    <div className="mx-auto w-44 h-44 bg-white p-2.5 rounded-2xl border border-sky-200 shadow-xs flex items-center justify-center">
-                      <img
-                        src={sanitizeImageUrl(
-                          bankSettings.qrCodeImageUrl,
-                          DEFAULT_ADMIN_QR_IMAGE
+                          <button
+                            type="button"
+                            onClick={() => setSlipLightboxUrl(qrSrc)}
+                            title={t.activeQrPreviewLabel}
+                            className="w-14 h-14 rounded-xl bg-white p-1 border border-sky-200 shadow-2xs shrink-0 hover:border-sky-400 transition-colors cursor-pointer"
+                          >
+                            <img
+                              src={qrSrc}
+                              alt={`${acc.bankName} QR`}
+                              className="w-full h-full object-contain rounded-lg"
+                            />
+                          </button>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-white border border-sky-100 space-y-1 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-500">
+                              {t.accountNameLabel.split('(')[0].trim()}
+                            </span>
+                            <span className="font-bold text-slate-900 text-right break-words">
+                              {acc.accountName}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-500">
+                              {t.accountNumberLabel.split('(')[0].trim()}
+                            </span>
+                            <span className="font-mono-tabular font-bold text-sky-900">
+                              {acc.accountNumber}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleChooseBank(acc.bankId)}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-800 bg-white hover:bg-sky-50 border border-sky-200 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {language === 'th'
+                                ? 'แก้ไขบัญชีนี้'
+                                : language === 'en'
+                                ? 'Edit'
+                                : language === 'zh'
+                                ? '编辑账户'
+                                : 'ແກ້ໄຂບັນຊີນີ້'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRemovingBankId(isConfirmingRemove ? null : acc.bankId);
+                              setRemovePassword('');
+                              setRemoveError('');
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {language === 'th'
+                                ? 'ยกเลิกผูก'
+                                : language === 'en'
+                                ? 'Remove'
+                                : language === 'zh'
+                                ? '解绑'
+                                : 'ລຶບບັນຊີ'}
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* Inline Password-Protected Remove Confirmation */}
+                        {isConfirmingRemove && (
+                          <div className="p-3 rounded-xl bg-rose-50/90 border border-rose-200 space-y-2">
+                            <p className="text-[11px] font-bold text-rose-900 flex items-center gap-1.5">
+                              <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {language === 'th'
+                                  ? `กรอกรหัสผ่านแอดมินเพื่อยกเลิกการผูก ${bankOpt.shortName}`
+                                  : language === 'en'
+                                  ? `Enter admin password to unlink ${bankOpt.shortName}`
+                                  : language === 'zh'
+                                  ? `请输入管理员密码以解绑 ${bankOpt.shortName}`
+                                  : `ປ້ອນລະຫັດຜ່ານແອັດມິນເພື່ອຍົກເລີກການຜູກ ${bankOpt.shortName}`}
+                              </span>
+                            </p>
+                            <div className="flex gap-2">
+                              <div className="relative flex-1">
+                                <input
+                                  type={showRemovePassword ? 'text' : 'password'}
+                                  value={removePassword}
+                                  onChange={(e) => {
+                                    setRemovePassword(e.target.value);
+                                    setRemoveError('');
+                                  }}
+                                  placeholder={t.adminPasswordPlaceholder}
+                                  className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-rose-300 rounded-lg focus:outline-none focus:border-rose-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowRemovePassword((p) => !p)}
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                                >
+                                  {showRemovePassword ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isRemovingBank || !removePassword.trim()}
+                                onClick={() => void handleConfirmRemoveBankAccount(acc.bankId)}
+                                className="px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg whitespace-nowrap cursor-pointer"
+                              >
+                                {isRemovingBank
+                                  ? '...'
+                                  : language === 'th'
+                                  ? 'ยืนยันลบ'
+                                  : language === 'en'
+                                  ? 'Confirm'
+                                  : language === 'zh'
+                                  ? '确认解绑'
+                                  : 'ຢືນຢັນລຶບ'}
+                              </button>
+                            </div>
+                            {removeError && (
+                              <p className="text-[11px] font-semibold text-rose-700">
+                                {removeError}
+                              </p>
+                            )}
+                          </div>
                         )}
-                        alt="Admin Receiving QR Code"
-                        className="w-full h-full object-contain rounded-lg"
-                      />
-                    </div>
-                  </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span>{t.singleAccountLimitNotice}</span>
+                <span>
+                  {language === 'th'
+                    ? 'รองรับสูงสุด 4 บัญชี (1 ธนาคารต่อ 1 บัญชี) โดยหน้าชำระเงินลูกค้าจะแสดงเฉพาะธนาคารที่ผูกข้อมูลไว้เท่านั้น'
+                    : language === 'en'
+                    ? 'Up to 4 accounts supported (1 per bank). Customers only see banks bound here during checkout.'
+                    : language === 'zh'
+                    ? '最多支持绑定 4 个银行账户（每家银行 1 个）。客户结账时仅显示已绑定的银行。'
+                    : 'ຮອງຮັບສູງສຸດ 4 ບັນຊີ (1 ທະນາຄານຕໍ່ 1 ບັນຊີ) ໂດຍໜ້າຊຳລະເງິນລູກຄ້າຈະສະແດງສະເພາະທະນາຄານທີ່ຜູກຂໍ້ມູນໄວ້ເທົ່ານັ້ນ'}
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={openBankEditor}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors cursor-pointer"
               >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span>{t.editReceivingAccountBtn}</span>
+                {boundBanks.length < MAX_ADMIN_BANK_ACCOUNTS ? (
+                  <>
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span>
+                      {language === 'th'
+                        ? 'เพิ่ม / จัดการบัญชีธนาคาร'
+                        : language === 'en'
+                        ? 'Add / Manage Bank Accounts'
+                        : language === 'zh'
+                        ? '添加 / 管理银行账户'
+                        : 'ເພີ່ມ / ຈັດການບັນຊີທະນາຄານ'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span>
+                      {language === 'th'
+                        ? 'จัดการ / แก้ไขบัญชีธนาคาร (4/4)'
+                        : language === 'en'
+                        ? 'Manage / Edit Bank Accounts (4/4)'
+                        : language === 'zh'
+                        ? '管理 / 编辑银行账户 (4/4)'
+                        : 'ຈັດການ / ແກ້ໄຂບັນຊີທະນາຄານ (4/4)'}
+                    </span>
+                  </>
+                )}
               </button>
             </div>
           ) : editStep === 'pick-bank' ? (
-            /* Step 1: Choose Bank to Link (Same 4 Lao Banks as Customer Profile) */
+            /* Step 1: Choose Bank to Add or Edit (4 Lao Banks — 1 slot per bank) */
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-sky-950">
@@ -1342,7 +1586,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditStep('view')}
-                  className="text-xs font-semibold text-slate-600 hover:text-sky-700"
+                  className="text-xs font-semibold text-slate-600 hover:text-sky-700 cursor-pointer"
                 >
                   {t.backBtn}
                 </button>
@@ -1350,26 +1594,54 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
 
               <div className="grid grid-cols-1 gap-2.5">
                 {CUSTOMER_BANK_OPTIONS.map((bank) => {
-                  const isCurrent = bank.id === bankSettings.bankId && bankIsBound;
+                  const boundAcc = boundBankById.get(bank.id);
+                  const isBound = Boolean(boundAcc);
                   return (
                     <button
                       key={bank.id}
                       type="button"
                       onClick={() => handleChooseBank(bank.id)}
-                      className={`w-full p-3.5 rounded-2xl border text-left transition-colors flex items-center justify-between gap-3 ${
-                        isCurrent
-                          ? 'border-sky-500 bg-sky-50/70'
+                      className={`w-full p-3.5 rounded-2xl border text-left transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                        isBound
+                          ? 'border-emerald-300 bg-emerald-50/50 hover:border-emerald-400'
                           : 'border-sky-200 bg-white hover:border-sky-400 hover:bg-sky-50/40'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <BankLogo bankId={bank.id} className="w-11 h-11" />
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900">
-                            {bank.shortName}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-sm font-bold text-slate-900">
+                              {bank.shortName}
+                            </p>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                isBound
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {isBound
+                                ? language === 'th'
+                                  ? 'ผูกแล้ว · แก้ไข'
+                                  : language === 'en'
+                                  ? 'Bound · Edit'
+                                  : language === 'zh'
+                                  ? '已绑定 · 编辑'
+                                  : 'ຜູກແລ້ວ · ແກ້ໄຂ'
+                                : language === 'th'
+                                ? 'ยังไม่ได้ผูก · เพิ่มใหม่'
+                                : language === 'en'
+                                ? 'Unbound · Add'
+                                : language === 'zh'
+                                ? '未绑定 · 新增'
+                                : 'ຍັງບໍ່ໄດ້ຜູກ · ເພີ່ມໃໝ່'}
+                            </span>
+                          </div>
                           <p className="text-xs text-slate-600 truncate">
-                            {bank.fullName[language]}
+                            {isBound
+                              ? `${boundAcc!.accountName} · ${boundAcc!.accountNumber}`
+                              : bank.fullName[language]}
                           </p>
                         </div>
                       </div>
@@ -1399,7 +1671,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditStep('pick-bank')}
-                  className="text-xs font-semibold text-sky-700 hover:text-sky-900 shrink-0"
+                  className="text-xs font-semibold text-sky-700 hover:text-sky-900 shrink-0 cursor-pointer"
                 >
                   {t.backBtn}
                 </button>
@@ -1474,17 +1746,21 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
 
                 <div className="flex flex-col sm:flex-row items-center gap-3">
                   <div className="w-28 h-28 rounded-xl bg-white border border-sky-200 p-1.5 flex items-center justify-center shrink-0">
-                    <img
-                      src={sanitizeImageUrl(qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)}
-                      alt="Uploaded QR Preview"
-                      className="w-full h-full object-contain rounded-lg"
-                    />
+                    {qrCodeImageUrl ? (
+                      <img
+                        src={sanitizeImageUrl(qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE)}
+                        alt="Uploaded QR Preview"
+                        className="w-full h-full object-contain rounded-lg"
+                      />
+                    ) : (
+                      <QrCode className="w-10 h-10 text-sky-300" />
+                    )}
                   </div>
                   <div className="flex-1 w-full space-y-2">
                     <button
                       type="button"
                       onClick={() => qrInputRef.current?.click()}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-800 bg-white hover:bg-sky-50 border border-sky-300 rounded-xl transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-800 bg-white hover:bg-sky-50 border border-sky-300 rounded-xl transition-colors cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5 shrink-0" />
                       <span>{t.uploadQrBtn}</span>
@@ -1492,7 +1768,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setQrCodeImageUrl(DEFAULT_ADMIN_QR_IMAGE)}
-                      className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-sky-800 bg-slate-50 hover:bg-sky-50 border border-slate-200 rounded-lg transition-colors"
+                      className="w-full px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-sky-800 bg-slate-50 hover:bg-sky-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
                     >
                       {t.useDefaultQrBtn}
                     </button>
@@ -1549,7 +1825,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                     onClick={() => {
                       void handleVerifyAdminPassword();
                     }}
-                    className="px-3.5 py-2 text-xs font-bold text-amber-950 bg-amber-200 hover:bg-amber-300 disabled:opacity-50 rounded-xl whitespace-nowrap transition-colors"
+                    className="px-3.5 py-2 text-xs font-bold text-amber-950 bg-amber-200 hover:bg-amber-300 disabled:opacity-50 rounded-xl whitespace-nowrap transition-colors cursor-pointer"
                   >
                     {isVerifyingPassword
                       ? t.verifyingPasswordBtn
@@ -1575,7 +1851,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditStep('view')}
-                  className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                  className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                 >
                   {t.cancelBtn}
                 </button>
@@ -1584,18 +1860,17 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                   data-save-guard="true"
                   disabled={
                     isVerifyingPassword ||
-                    (bankIsBound &&
-                      selectedBankId === (bankSettings.bankId || 'bcel_one') &&
-                      accountName.trim() === (bankSettings.accountName || '').trim() &&
+                    (Boolean(editingSavedAccount) &&
+                      accountName.trim() === (editingSavedAccount?.accountName || '').trim() &&
                       accountNumber.replace(/[^0-9]/g, '') ===
-                        (bankSettings.accountNumber || '').replace(/[^0-9]/g, '') &&
+                        (editingSavedAccount?.accountNumber || '').replace(/[^0-9]/g, '') &&
                       sanitizeImageUrl(qrCodeImageUrl, DEFAULT_ADMIN_QR_IMAGE) ===
                         sanitizeImageUrl(
-                          bankSettings.qrCodeImageUrl,
+                          editingSavedAccount?.qrCodeImageUrl,
                           DEFAULT_ADMIN_QR_IMAGE
                         ))
                   }
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl transition-colors"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
                 >
                   <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span>{t.confirmSaveAccountBtn}</span>

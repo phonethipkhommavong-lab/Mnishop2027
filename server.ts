@@ -5717,28 +5717,95 @@ export function createApiApp(): express.Express {
     if (body.bankSettings && typeof body.bankSettings === 'object') {
       const rawBank = body.bankSettings as Record<string, unknown>;
       const validBankIds = new Set(['bcel_one', 'ldb', 'jdb', 'indochina']);
-      const bankId =
-        typeof rawBank.bankId === 'string' && validBankIds.has(rawBank.bankId)
-          ? rawBank.bankId
-          : 'bcel_one';
-      const accountName = sanitizeShortString(rawBank.accountName, 120);
-      const accountNumber = sanitizeShortString(rawBank.accountNumber, 64).replace(
-        /[^0-9]/g,
-        ''
-      );
-      const bankName = sanitizeShortString(rawBank.bankName, 80);
-      const qrCodeImageUrl = sanitizeSafeMediaUrl(rawBank.qrCodeImageUrl, 800000);
-      persistentDb.shared.bankSettings = {
-        bankId,
-        bankName: bankName || 'BCEL One',
-        accountName,
-        accountNumber,
-        ...(qrCodeImageUrl ? { qrCodeImageUrl } : {}),
-        isConfigured: Boolean(accountName && accountNumber.length >= 6),
-        updatedAt:
-          sanitizeShortString(rawBank.updatedAt, 64) ||
-          new Date().toLocaleString('lo-LA'),
+      const defaultBankNames: Record<string, string> = {
+        bcel_one: 'BCEL One',
+        ldb: 'LDB',
+        jdb: 'JDB',
+        indochina: 'INDOCHINA',
       };
+      const updatedAtLabel =
+        sanitizeShortString(rawBank.updatedAt, 64) ||
+        new Date().toLocaleString('lo-LA');
+
+      if (Array.isArray(rawBank.accounts)) {
+        const seen = new Set<string>();
+        const cleanAccounts: Array<Record<string, unknown>> = [];
+        for (const entry of rawBank.accounts) {
+          if (!entry || typeof entry !== 'object') continue;
+          const item = entry as Record<string, unknown>;
+          const id =
+            typeof item.bankId === 'string' && validBankIds.has(item.bankId)
+              ? item.bankId
+              : '';
+          if (!id || seen.has(id)) continue;
+          const accName = sanitizeShortString(item.accountName, 120);
+          const accNum = sanitizeShortString(item.accountNumber, 64).replace(
+            /[^0-9]/g,
+            ''
+          );
+          if (!accName || accNum.length < 6) continue;
+          const bName = sanitizeShortString(item.bankName, 80);
+          const qrUrl = sanitizeSafeMediaUrl(item.qrCodeImageUrl, 280000);
+          seen.add(id);
+          cleanAccounts.push({
+            bankId: id,
+            bankName: bName || defaultBankNames[id] || 'BCEL One',
+            accountName: accName,
+            accountNumber: accNum,
+            ...(qrUrl ? { qrCodeImageUrl: qrUrl } : { qrCodeImageUrl: '' }),
+            isConfigured: true,
+            updatedAt:
+              sanitizeShortString(item.updatedAt, 64) || updatedAtLabel,
+          });
+          if (cleanAccounts.length >= 4) break;
+        }
+        const primary = cleanAccounts[0];
+        persistentDb.shared.bankSettings = {
+          bankId: primary ? primary.bankId : 'bcel_one',
+          bankName: primary ? primary.bankName : 'BCEL One',
+          accountName: primary ? primary.accountName : '',
+          accountNumber: primary ? primary.accountNumber : '',
+          qrCodeImageUrl: primary ? primary.qrCodeImageUrl : '',
+          isConfigured: Boolean(primary),
+          accounts: cleanAccounts,
+          updatedAt: updatedAtLabel,
+        };
+      } else {
+        const bankId =
+          typeof rawBank.bankId === 'string' && validBankIds.has(rawBank.bankId)
+            ? rawBank.bankId
+            : 'bcel_one';
+        const accountName = sanitizeShortString(rawBank.accountName, 120);
+        const accountNumber = sanitizeShortString(rawBank.accountNumber, 64).replace(
+          /[^0-9]/g,
+          ''
+        );
+        const bankName = sanitizeShortString(rawBank.bankName, 80);
+        const qrCodeImageUrl = sanitizeSafeMediaUrl(rawBank.qrCodeImageUrl, 800000);
+        const isConfigured = Boolean(accountName && accountNumber.length >= 6);
+        persistentDb.shared.bankSettings = {
+          bankId,
+          bankName: bankName || defaultBankNames[bankId] || 'BCEL One',
+          accountName,
+          accountNumber,
+          ...(qrCodeImageUrl ? { qrCodeImageUrl } : {}),
+          isConfigured,
+          accounts: isConfigured
+            ? [
+                {
+                  bankId,
+                  bankName: bankName || defaultBankNames[bankId] || 'BCEL One',
+                  accountName,
+                  accountNumber,
+                  qrCodeImageUrl: qrCodeImageUrl || '',
+                  isConfigured: true,
+                  updatedAt: updatedAtLabel,
+                },
+              ]
+            : [],
+          updatedAt: updatedAtLabel,
+        };
+      }
     }
     if (body.chats && typeof body.chats === 'object') {
       persistentDb.shared.chats = body.chats;

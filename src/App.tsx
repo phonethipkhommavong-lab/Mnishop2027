@@ -296,6 +296,10 @@ import { SwipeableToast } from './components/SwipeableToast';
 import { WishlistProvider } from './context/WishlistContext';
 import { DEFAULT_ADMIN_QR_IMAGE } from './components/admin/AdminPaymentsTab';
 import { sanitizeImageUrl } from './utils/safeImage';
+import {
+  findAdminBankAccountById,
+  normalizeBankSettingsData,
+} from './utils/adminBankAccounts';
 
 type PostLoginView =
   | 'home'
@@ -343,47 +347,7 @@ const AUTH_SESSION_DURATION_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 function normalizeBankSettings(
   raw: Partial<BankAccountSettings> | null | undefined
 ): BankAccountSettings {
-  const validBankIds = new Set(['bcel_one', 'ldb', 'jdb', 'indochina']);
-  const bankId =
-    raw?.bankId && validBankIds.has(raw.bankId) ? raw.bankId : 'bcel_one';
-  const defaultBankName =
-    bankId === 'ldb'
-      ? 'LDB'
-      : bankId === 'jdb'
-      ? 'JDB'
-      : bankId === 'indochina'
-      ? 'INDOCHINA'
-      : 'BCEL One';
-
-  const rawName = (raw?.accountName || raw?.bcelAccountName || '').trim();
-  const rawNum = (raw?.accountNumber || raw?.bcelAccountNumber || '').replace(
-    /[^0-9]/g,
-    ''
-  );
-  const isLegacySample =
-    rawName.toUpperCase() === 'MINI SHOP LIFESTYLE' ||
-    rawName.toUpperCase() === 'MINI SHOP' ||
-    rawNum === '010120001234567001';
-
-  const accountName =
-    !isLegacySample && rawName ? rawName : OFFICIAL_RECEIVING_ACCOUNT_NAME;
-  const accountNumber =
-    !isLegacySample && rawNum.length >= 6
-      ? rawNum
-      : OFFICIAL_RECEIVING_ACCOUNT_NUMBER;
-
-  return {
-    bankId,
-    bankName: raw?.bankName || defaultBankName,
-    accountName,
-    accountNumber,
-    isConfigured: true,
-    qrCodeImageUrl: sanitizeImageUrl(
-      raw?.qrCodeImageUrl,
-      DEFAULT_ADMIN_QR_IMAGE
-    ),
-    updatedAt: raw?.updatedAt,
-  };
+  return normalizeBankSettingsData(raw);
 }
 
 function formatNowTimeLabel(): string {
@@ -1488,7 +1452,7 @@ export default function App() {
   }, [currentCustomerId, sessionExpiresAt, language]);
 
   useEffect(() => {
-    safeWriteStorage(STORAGE_KEYS.BANK_SETTINGS, bankSettings, 400_000);
+    safeWriteStorage(STORAGE_KEYS.BANK_SETTINGS, bankSettings, 1_200_000);
   }, [bankSettings]);
 
   useEffect(() => {
@@ -4070,7 +4034,8 @@ export default function App() {
           : language === 'zh'
           ? 'zh-CN'
           : 'lo-LA';
-      const paidAt = new Date().toLocaleString(locale);
+      const nowPaidTs = Date.now();
+      const paidAt = new Date(nowPaidTs).toLocaleString(locale);
       const nextStatus: OrderTrackingStatus = 'ກຳລັງກຽມອໍເດີ້';
       const updatedOrder: OrderRecord | null = targetOrder
         ? {
@@ -4080,6 +4045,7 @@ export default function App() {
             paymentRejectedAt: undefined,
             fulfillmentStage: 'paid',
             paidAt,
+            paidAtTimestamp: nowPaidTs,
             trackingStatus: nextStatus,
           }
         : null;
@@ -4094,6 +4060,7 @@ export default function App() {
                 paymentRejectedAt: undefined,
                 fulfillmentStage: 'paid' as const,
                 paidAt,
+                paidAtTimestamp: nowPaidTs,
                 trackingStatus: nextStatus,
               }
             : o
@@ -9361,10 +9328,19 @@ export default function App() {
           })
           .join(', ');
 
+        const selectedAdminBank = findAdminBankAccountById(
+          bankSettings,
+          draft.paymentMethod
+        );
+        const resolvedBankId = selectedAdminBank?.bankId || draft.paymentMethod;
+        const resolvedBankName =
+          selectedAdminBank?.bankName || bankSettings.bankName || 'BCEL One';
         const paymentAccountUsed =
-          bankSettings.accountName && bankSettings.accountNumber
+          selectedAdminBank?.accountName && selectedAdminBank?.accountNumber
+            ? `${resolvedBankName} · ${selectedAdminBank.accountName} (${selectedAdminBank.accountNumber})`
+            : bankSettings.accountName && bankSettings.accountNumber
             ? `${bankSettings.bankName} · ${bankSettings.accountName} (${bankSettings.accountNumber})`
-            : `${bankSettings.bankName} · ${OFFICIAL_RECEIVING_ACCOUNT_NAME} (${OFFICIAL_RECEIVING_ACCOUNT_NUMBER})`;
+            : `${resolvedBankName} · ${OFFICIAL_RECEIVING_ACCOUNT_NAME} (${OFFICIAL_RECEIVING_ACCOUNT_NUMBER})`;
 
         const noteParts: string[] = [];
         if (draft.note) noteParts.push(draft.note);
@@ -9420,11 +9396,12 @@ export default function App() {
           0
         );
         const orderNetProfit = finalTotal - orderTotalCost - totals.shippingFee;
+        const orderNowTs = Date.now();
 
         const newOrder: OrderRecord = {
           orderId,
           orderDate,
-          orderTimestamp: Date.now(),
+          orderTimestamp: orderNowTs,
           customerId: currentCustomer?.customerId || 'GUEST',
           customerName: draft.customerName,
           customerPhone: draft.customerPhone,
@@ -9449,8 +9426,8 @@ export default function App() {
             voucherDiscount > 0 ? voucherDiscount : undefined,
           total: finalTotal,
           cartItemKeys: cartKeysForOrder,
-          paymentMethod: bankSettings.bankId,
-          paymentMethodLabel: getPaymentMethodLabel(bankSettings.bankId),
+          paymentMethod: resolvedBankId,
+          paymentMethodLabel: getPaymentMethodLabel(resolvedBankId),
           paymentAccountUsed,
           paymentStatus: isFullyCoveredByCreditOrVoucher
             ? 'ຈ່າຍແລ້ວ'
@@ -9459,9 +9436,12 @@ export default function App() {
             ? 'approved'
             : 'waiting',
           paidAt: isFullyCoveredByCreditOrVoucher ? orderDate : undefined,
+          paidAtTimestamp: isFullyCoveredByCreditOrVoucher
+            ? orderNowTs
+            : undefined,
           paymentExpiresAt: isFullyCoveredByCreditOrVoucher
             ? undefined
-            : Date.now() + UNPAID_EXPIRE_MS,
+            : orderNowTs + UNPAID_EXPIRE_MS,
           fulfillmentStage: isFullyCoveredByCreditOrVoucher
             ? 'paid'
             : 'pending_payment',

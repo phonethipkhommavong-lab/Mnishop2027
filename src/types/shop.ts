@@ -443,6 +443,7 @@ export interface OrderRecord {
   paymentExpiresAt?: number;
   fulfillmentStage?: OrderFulfillmentStage;
   paidAt?: string;
+  paidAtTimestamp?: number;
   deliveredAt?: string;
   cancelledAt?: string;
   adminStatusNote?: string;
@@ -541,6 +542,16 @@ export interface AppNotification {
   history?: AppNotificationHistoryEntry[];
 }
 
+export interface AdminReceivingBankAccount {
+  bankId: CustomerBankId;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  qrCodeImageUrl: string;
+  isConfigured: boolean;
+  updatedAt?: string;
+}
+
 export interface BankAccountSettings {
   bankId: CustomerBankId;
   bankName: string;
@@ -549,6 +560,7 @@ export interface BankAccountSettings {
   qrCodeImageUrl: string;
   isConfigured?: boolean;
   updatedAt?: string;
+  accounts?: AdminReceivingBankAccount[];
   bcelAccountName?: string;
   bcelAccountNumber?: string;
   ldbAccountName?: string;

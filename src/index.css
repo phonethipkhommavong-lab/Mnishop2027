@@ -3811,6 +3811,45 @@ html[data-theme="dark"] [data-admin-dashboard="true"] .glass-card::before {
   box-shadow: 0 0 0 3px rgba(34, 184, 207, 0.2);
 }
 
+/* Official Store Receipt Paper Preservation (always crisp white paper + black scannable barcode in Dark Mode) */
+html[data-theme="dark"] [data-receipt-paper="true"],
+html[data-theme="dark"] [data-admin-dashboard="true"] [data-receipt-paper="true"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #75d5e3 !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#0F172A\],
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#1E293B\] {
+  color: #0f172a !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#334155\] {
+  color: #334155 !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#18C4E5\] {
+  color: #18c4e5 !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#14B8D4\] {
+  color: #14b8d4 !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#0E7490\] {
+  color: #0e7490 !important;
+}
+
+html[data-theme="dark"] [data-receipt-paper="true"] .text-\[\#DC2626\] {
+  color: #dc2626 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .admin-aqua-cta::after,
   .admin-shimmer-item::after,

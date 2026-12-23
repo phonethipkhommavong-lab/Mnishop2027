@@ -12,6 +12,7 @@ import {
   PackageX,
   ReceiptText,
   RotateCcw,
+  ScanBarcode,
   Search,
   Store,
   Trash2,
@@ -42,6 +43,7 @@ import {
 import { compressImageFileToDataUrl } from '../../utils/safeImage';
 import { ImageLightboxModal, LightboxImageItem } from '../ImageLightboxModal';
 import { LiveCameraCaptureModal } from '../LiveCameraCaptureModal';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 import {
   AdminCancelModalMode,
   AdminCancelOrderModal,
@@ -111,6 +113,8 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
   const { formatPrice } = useCurrency();
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
+  const [scannedFeedback, setScannedFeedback] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(
     initialFocusOrderId || null
   );
@@ -270,6 +274,7 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const normalizedQ = q.replace(/^#+/, '');
     return [...orders]
       .sort((a, b) => (b.orderTimestamp || 0) - (a.orderTimestamp || 0))
       .filter((order) => {
@@ -286,21 +291,22 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
         if (statusFilter === 'completed' && stage !== 'delivered') return false;
         if (statusFilter === 'cancelled' && stage !== 'cancelled') return false;
 
-        if (!q) return true;
+        if (!normalizedQ) return true;
+        const cleanOrderId = order.orderId.replace(/^#+/, '').toLowerCase();
         const storeNames = resolveOrderStoreNames(order).join(' ').toLowerCase();
         const itemMatch = order.items.some(
           (item) =>
-            item.sku.toLowerCase().includes(q) ||
-            item.productId.toLowerCase().includes(q) ||
-            item.name.toLowerCase().includes(q)
+            item.sku.toLowerCase().includes(normalizedQ) ||
+            item.productId.toLowerCase().includes(normalizedQ) ||
+            item.name.toLowerCase().includes(normalizedQ)
         );
         return (
           itemMatch ||
-          order.orderId.toLowerCase().includes(q) ||
-          order.customerName.toLowerCase().includes(q) ||
-          order.customerPhone.toLowerCase().includes(q) ||
-          order.customerId.toLowerCase().includes(q) ||
-          storeNames.includes(q)
+          cleanOrderId.includes(normalizedQ) ||
+          order.customerName.toLowerCase().includes(normalizedQ) ||
+          order.customerPhone.toLowerCase().includes(normalizedQ) ||
+          order.customerId.toLowerCase().includes(normalizedQ) ||
+          storeNames.includes(normalizedQ)
         );
       });
   }, [orders, searchQuery, statusFilter, products, stores, language]);
@@ -431,24 +437,59 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
         </div>
 
         <div className="flex flex-col lg:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ຄົ້ນຫາດ້ວຍເລກບິນ, ຊື່ລູກຄ້າ, ເບີໂທ, ລະຫັດ CUS-, SKU ຫຼື ຊື່ຮ້ານ..."
-              className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#F8FCFF] border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
-            />
-            {searchQuery && (
+          <div className="flex-1 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ຄົ້ນຫາດ້ວຍເລກບິນ, ຊື່ລູກຄ້າ, ເບີໂທ, ລະຫັດ CUS-, SKU ຫຼື ຊື່ຮ້ານ..."
+                  className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#F8FCFF] border border-sky-200 rounded-xl focus:outline-none focus:bg-white focus:border-sky-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="ລ້າງຄຳຄົ້ນຫາ"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="ລ້າງຄຳຄົ້ນຫາ"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                onClick={() => setIsBarcodeScannerOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 shadow-xs transition-colors cursor-pointer"
+                title={
+                  language === 'th'
+                    ? 'สแกนบาร์โค้ดค้นหาบิล'
+                    : language === 'en'
+                    ? 'Scan Barcode'
+                    : language === 'zh'
+                    ? '扫描条码'
+                    : 'ສະແກນບາໂຄດ'
+                }
               >
-                <X className="w-4 h-4" />
+                <ScanBarcode className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">
+                  {language === 'th'
+                    ? 'สแกนบาร์โค้ด'
+                    : language === 'en'
+                    ? 'Scan Barcode'
+                    : language === 'zh'
+                    ? '扫描条码'
+                    : 'ສະແກນບາໂຄດ'}
+                </span>
               </button>
+            </div>
+            {scannedFeedback && (
+              <p className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{scannedFeedback}</span>
+              </p>
             )}
           </div>
 
@@ -1527,6 +1568,47 @@ export const AdminOrderLookupTab: React.FC<AdminOrderLookupTabProps> = ({
               note: cancelModalState?.note,
             });
           }
+        }}
+      />
+
+      <BarcodeScannerModal
+        open={isBarcodeScannerOpen}
+        language={language}
+        onClose={() => setIsBarcodeScannerOpen(false)}
+        onDetected={(rawCode) => {
+          const cleanCode = rawCode.replace(/^#+/, '').trim();
+          setIsBarcodeScannerOpen(false);
+          if (!cleanCode) return;
+          setSearchQuery(cleanCode);
+          setStatusFilter('all');
+          const matched = orders.find(
+            (o) =>
+              o.orderId.replace(/^#+/, '').toLowerCase() ===
+              cleanCode.toLowerCase()
+          );
+          if (matched) {
+            setSelectedOrderId(matched.orderId);
+            setScannedFeedback(
+              language === 'th'
+                ? `พบบิล ${cleanCode} แล้ว`
+                : language === 'en'
+                ? `Found order ${cleanCode}`
+                : language === 'zh'
+                ? `已找到订单 ${cleanCode}`
+                : `ພົບບິນ ${cleanCode} ແລ້ວ`
+            );
+          } else {
+            setScannedFeedback(
+              language === 'th'
+                ? `สแกนแล้ว: ${cleanCode}`
+                : language === 'en'
+                ? `Scanned: ${cleanCode}`
+                : language === 'zh'
+                ? `已扫描: ${cleanCode}`
+                : `ສະແກນແລ້ວ: ${cleanCode}`
+            );
+          }
+          window.setTimeout(() => setScannedFeedback(null), 3500);
         }}
       />
     </div>

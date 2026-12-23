@@ -1316,22 +1316,66 @@ export async function deleteProductFromCloud(productId: string): Promise<void> {
 export async function saveBankSettingsToCloud(
   settings: BankAccountSettings
 ): Promise<void> {
-  const cleanName = trimMax(settings.accountName, 120);
-  const cleanNumber = trimMax(settings.accountNumber, 64).replace(/[^0-9]/g, '');
-  if (!cleanName || cleanNumber.length < 6) {
-    return;
+  const validIds = new Set(['bcel_one', 'ldb', 'jdb', 'indochina']);
+  const seen = new Set<string>();
+  const rawList = Array.isArray(settings.accounts)
+    ? settings.accounts
+    : settings.accountName && settings.accountNumber
+    ? [
+        {
+          bankId: settings.bankId,
+          bankName: settings.bankName,
+          accountName: settings.accountName,
+          accountNumber: settings.accountNumber,
+          qrCodeImageUrl: settings.qrCodeImageUrl,
+          isConfigured: true,
+          updatedAt: settings.updatedAt,
+        },
+      ]
+    : [];
+
+  const cleanAccounts: Array<{
+    bankId: string;
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+    qrCodeImageUrl: string;
+    isConfigured: boolean;
+    updatedAt?: string;
+  }> = [];
+
+  for (const acc of rawList) {
+    if (!acc || !validIds.has(acc.bankId) || seen.has(acc.bankId)) continue;
+    const accName = trimMax(acc.accountName, 120);
+    const accNum = trimMax(acc.accountNumber, 64).replace(/[^0-9]/g, '');
+    if (!accName || accNum.length < 6) continue;
+    seen.add(acc.bankId);
+    cleanAccounts.push({
+      bankId: acc.bankId,
+      bankName: trimMax(acc.bankName, 120, 'BCEL One'),
+      accountName: accName,
+      accountNumber: accNum,
+      qrCodeImageUrl: trimMax(acc.qrCodeImageUrl, 200000),
+      isConfigured: true,
+      ...(acc.updatedAt ? { updatedAt: trimMax(acc.updatedAt, 64) } : {}),
+    });
+    if (cleanAccounts.length >= 4) break;
   }
+
+  const primary = cleanAccounts[0];
   const settingPath = 'settings/receiving_bank';
   const ref = doc(db, 'settings', 'receiving_bank');
   try {
     const snap = await getDoc(ref);
     const existing = snap.exists() ? snap.data() : null;
     await setDoc(ref, {
-      bankId: settings.bankId,
-      bankName: trimMax(settings.bankName, 120, 'BCEL One'),
-      accountName: cleanName,
-      accountNumber: cleanNumber,
-      qrCodeImageUrl: trimMax(settings.qrCodeImageUrl, 350000),
+      bankId: primary ? primary.bankId : 'bcel_one',
+      bankName: primary ? primary.bankName : 'BCEL One',
+      accountName: primary ? primary.accountName : '',
+      accountNumber: primary ? primary.accountNumber : '',
+      qrCodeImageUrl: primary ? primary.qrCodeImageUrl : '',
+      isConfigured: cleanAccounts.length > 0,
+      accounts: cleanAccounts,
       createdAt: existing?.createdAt || serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -1705,6 +1749,9 @@ export function subscribeCloudRealtime(
           accountName: d.accountName,
           accountNumber: d.accountNumber,
           qrCodeImageUrl: d.qrCodeImageUrl,
+          isConfigured:
+            typeof d.isConfigured === 'boolean' ? d.isConfigured : undefined,
+          accounts: Array.isArray(d.accounts) ? d.accounts : undefined,
         });
       },
       (error) => {

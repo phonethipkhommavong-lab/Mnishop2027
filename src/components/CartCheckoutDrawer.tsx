@@ -73,6 +73,10 @@ import {
 } from '../utils/safeImage';
 import { LOGO_STORE_CREDIT_URL, LOGO_VOUCHER_URL } from '../data/brandLogos';
 import { notifyQrPaymentOpenedWebhook } from '../services/gmailWebhookService';
+import {
+  findAdminBankAccountById,
+  getBoundAdminBankAccounts,
+} from '../utils/adminBankAccounts';
 
 export const OFFICIAL_RECEIVING_ACCOUNT_NAME = 'PHONETHIP KHAMMAVONG MR';
 export const OFFICIAL_RECEIVING_ACCOUNT_NUMBER = '0191213197000';
@@ -480,36 +484,51 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     }
   }, [pendingOrder, onPaymentCompletedRedirect]);
 
+  const boundAdminBanks = useMemo(
+    () => getBoundAdminBankAccounts(bankSettings),
+    [bankSettings]
+  );
+
+  useEffect(() => {
+    if (
+      boundAdminBanks.length > 0 &&
+      !boundAdminBanks.some((acc) => acc.bankId === paymentMethod)
+    ) {
+      setPaymentMethod(boundAdminBanks[0].bankId);
+    }
+  }, [boundAdminBanks, paymentMethod]);
+
   const adminReceivingBank = useMemo(() => {
+    const targetBankId = pendingOrder?.paymentMethod || paymentMethod;
+    const matchedBound = findAdminBankAccountById(bankSettings, targetBankId);
+    if (!matchedBound) {
+      const opt = CUSTOMER_BANK_OPTIONS[0];
+      return {
+        bankId: opt.id,
+        bankShortName: opt.shortName,
+        bankFullName: opt.fullName[language],
+        accountName: '',
+        accountNumber: '',
+        isConfigured: false,
+        qrImageUrl: '',
+      };
+    }
     const opt =
-      CUSTOMER_BANK_OPTIONS.find((b) => b.id === bankSettings.bankId) ||
+      CUSTOMER_BANK_OPTIONS.find((b) => b.id === matchedBound.bankId) ||
       CUSTOMER_BANK_OPTIONS[0];
-    const cleanName = (bankSettings.accountName || '').trim();
-    const cleanNumber = (bankSettings.accountNumber || '').replace(/[^0-9]/g, '');
-    const isLegacySample =
-      !cleanName ||
-      cleanName.toUpperCase() === 'MINI SHOP LIFESTYLE' ||
-      cleanName.toUpperCase() === 'MINI SHOP' ||
-      !cleanNumber ||
-      cleanNumber === '010120001234567001';
-    // Always display official account PHONETHIP KHAMMAVONG MR / 0191213197000
-    const accountName = isLegacySample ? OFFICIAL_RECEIVING_ACCOUNT_NAME : cleanName;
-    const accountNumber = isLegacySample
-      ? OFFICIAL_RECEIVING_ACCOUNT_NUMBER
-      : cleanNumber;
     return {
       bankId: opt.id,
-      bankShortName: bankSettings.bankName || opt.shortName,
+      bankShortName: matchedBound.bankName || opt.shortName,
       bankFullName: opt.fullName[language],
-      accountName,
-      accountNumber,
+      accountName: matchedBound.accountName,
+      accountNumber: matchedBound.accountNumber,
       isConfigured: true,
       qrImageUrl: sanitizeImageUrl(
-        bankSettings.qrCodeImageUrl,
+        matchedBound.qrCodeImageUrl,
         DEFAULT_ADMIN_QR_IMAGE
       ),
     };
-  }, [bankSettings, language]);
+  }, [bankSettings, language, paymentMethod, pendingOrder?.paymentMethod]);
 
   const selectedItems = useMemo(
     () => cart.filter((item) => selectedKeys.includes(getCartItemKey(item))),
@@ -665,6 +684,19 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           : language === 'zh'
           ? '请填写收件人姓名和手机号码。'
           : 'ກະລຸນາປ້ອນຊື່ຜູ້ຮັບ ແລະ ເບີໂທລະສັບໃຫ້ຄົບຖ້ວນ'
+      );
+      return;
+    }
+
+    if (finalPayableTotal > 0 && boundAdminBanks.length === 0) {
+      setFormError(
+        language === 'th'
+          ? 'แอดมินยังไม่ได้ผูกบัญชีธนาคารรับเงิน กรุณาติดต่อร้านค้าก่อนชำระเงิน'
+          : language === 'en'
+          ? 'No receiving bank account is bound yet. Please contact the store.'
+          : language === 'zh'
+          ? '管理员尚未绑定收款银行账户，请联系客服后再付款。'
+          : 'ແອັດມິນຍັງບໍ່ໄດ້ຜູກບັນຊີທະນາຄານຮັບເງິນ ກະລຸນາຕິດຕໍ່ຮ້ານຄ້າກ່ອນຊຳລະເງິນ'
       );
       return;
     }
@@ -3037,65 +3069,115 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                     </div>
                   </div>
 
-                  {/* 4 Customer Banks Grid: 2×2 compact tiles on Mobile & Tablet, 4-col on Desktop */}
-                  <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-1.5 lg:gap-2">
-                    {CUSTOMER_BANK_OPTIONS.map((bank) => {
-                      const isSelected = paymentMethod === bank.id;
-                      const linkedAcc = currentCustomer?.bankAccounts?.find(
-                        (b) => b.bankId === bank.id
-                      );
+                  {/* Show ONLY Admin-bound receiving banks (max 4, clean layout with zero unbound clutter) */}
+                  {boundAdminBanks.length === 0 ? (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 text-center space-y-1">
+                      <p className="font-bold">
+                        {language === 'th'
+                          ? 'แอดมินยังไม่ได้ผูกบัญชีธนาคารรับเงิน'
+                          : language === 'en'
+                          ? 'No Receiving Bank Account Configured'
+                          : language === 'zh'
+                          ? '管理员尚未绑定收款银行账户'
+                          : 'ແອັດມິນຍັງບໍ່ໄດ້ຜູກບັນຊີທະນາຄານຮັບເງິນ'}
+                      </p>
+                      <p className="text-[11px] text-amber-800">
+                        {language === 'th'
+                          ? 'กรุณาให้แอดมินผูกบัญชีธนาคารในหลังบ้านก่อน จึงจะแสดงช่องทางชำระเงินที่นี่'
+                          : language === 'en'
+                          ? 'Admin must bind a receiving bank account in the backend before checkout payment options appear.'
+                          : language === 'zh'
+                          ? '请先在管理员后台绑定收款银行账户后再进行支付。'
+                          : 'ກະລຸນາໃຫ້ແອັດມິນຜູກບັນຊີທະນາຄານໃນຫຼັງບ້ານກ່ອນ ຈຶ່ງຈະສະແດງຊ່ອງທາງຊຳລະເງິນຢູ່ບ່ອນນີ້'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      className={`grid gap-2 md:gap-1.5 lg:gap-2 ${
+                        boundAdminBanks.length === 1
+                          ? 'grid-cols-1'
+                          : boundAdminBanks.length === 2
+                          ? 'grid-cols-2'
+                          : boundAdminBanks.length === 3
+                          ? 'grid-cols-2 lg:grid-cols-3'
+                          : 'grid-cols-2 lg:grid-cols-4'
+                      }`}
+                    >
+                      {boundAdminBanks.map((boundAcc) => {
+                        const bank =
+                          CUSTOMER_BANK_OPTIONS.find(
+                            (b) => b.id === boundAcc.bankId
+                          ) || CUSTOMER_BANK_OPTIONS[0];
+                        const isSelected = paymentMethod === bank.id;
+                        const linkedAcc = currentCustomer?.bankAccounts?.find(
+                          (b) => b.bankId === bank.id
+                        );
 
-                      return (
-                        <button
-                          key={bank.id}
-                          type="button"
-                          onClick={() => setPaymentMethod(bank.id)}
-                          className={`relative w-full p-2.5 md:p-2 rounded-xl border-2 text-left lg:text-center transition-colors flex lg:flex-col items-center justify-start lg:justify-center gap-2 md:gap-1.5 lg:gap-1 cursor-pointer min-w-0 ${
-                            isSelected
-                              ? 'border-[#0284C7] bg-sky-100/80'
-                              : 'border-sky-200 bg-white hover:border-[#0284C7]/60'
-                          }`}
-                        >
-                          <div className="flex lg:flex-col items-center gap-2 md:gap-1.5 lg:gap-1 min-w-0 lg:w-full pr-4 md:pr-5 lg:pr-0">
-                            <BankLogo
-                              bankId={bank.id}
-                              className="w-8 h-8 md:w-8 md:h-8 lg:w-9 lg:h-9 shrink-0"
-                            />
-                            <div className="min-w-0 lg:w-full">
-                              <div className="flex flex-wrap lg:justify-center items-center gap-1">
-                                <p className="text-[11.5px] sm:text-xs font-bold text-slate-900 truncate max-w-full">
-                                  {bank.shortName}
-                                </p>
-                                {linkedAcc && (
-                                  <span className="hidden sm:inline-flex lg:hidden text-[9.5px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
-                                    {t.linkedAccountBadge}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="hidden sm:block lg:hidden text-[10.5px] text-slate-600 truncate mt-0.5">
-                                {bank.fullName[language]}
-                              </p>
-                              {linkedAcc && (
-                                <p className="hidden sm:block lg:hidden text-[10px] text-slate-500 font-mono-tabular truncate mt-0.5">
-                                  {linkedAcc.accountName} · {linkedAcc.accountNumber}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <span
-                            className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        return (
+                          <button
+                            key={bank.id}
+                            type="button"
+                            onClick={() => setPaymentMethod(bank.id)}
+                            className={`relative w-full p-2.5 md:p-2 rounded-xl border-2 text-left ${
+                              boundAdminBanks.length >= 3 ? 'lg:text-center' : ''
+                            } transition-colors flex ${
+                              boundAdminBanks.length >= 3 ? 'lg:flex-col lg:justify-center' : 'justify-start'
+                            } items-center gap-2 md:gap-1.5 lg:gap-1 cursor-pointer min-w-0 ${
                               isSelected
-                                ? 'border-[#0284C7] bg-[#0284C7] text-white'
-                                : 'border-slate-300 bg-white'
+                                ? 'border-[#0284C7] bg-sky-100/80'
+                                : 'border-sky-200 bg-white hover:border-[#0284C7]/60'
                             }`}
                           >
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            <div
+                              className={`flex ${
+                                boundAdminBanks.length >= 3 ? 'lg:flex-col lg:w-full lg:pr-0' : ''
+                              } items-center gap-2 md:gap-1.5 lg:gap-1 min-w-0 pr-5`}
+                            >
+                              <BankLogo
+                                bankId={bank.id}
+                                className="w-8 h-8 md:w-8 md:h-8 lg:w-9 lg:h-9 shrink-0"
+                              />
+                              <div className={`min-w-0 ${boundAdminBanks.length >= 3 ? 'lg:w-full' : ''}`}>
+                                <div
+                                  className={`flex flex-wrap ${
+                                    boundAdminBanks.length >= 3 ? 'lg:justify-center' : ''
+                                  } items-center gap-1`}
+                                >
+                                  <p className="text-[11.5px] sm:text-xs font-bold text-slate-900 truncate max-w-full">
+                                    {boundAcc.bankName || bank.shortName}
+                                  </p>
+                                  {linkedAcc && (
+                                    <span className="hidden sm:inline-flex lg:hidden text-[9.5px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                      {t.linkedAccountBadge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className={`text-[10.5px] text-slate-600 truncate mt-0.5 ${
+                                    boundAdminBanks.length === 1
+                                      ? 'block'
+                                      : 'hidden sm:block lg:hidden'
+                                  }`}
+                                >
+                                  {boundAcc.accountName} · {boundAcc.accountNumber}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                isSelected
+                                  ? 'border-[#0284C7] bg-[#0284C7] text-white'
+                                  : 'border-slate-300 bg-white'
+                              }`}
+                            >
+                              {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* On-demand toggle for Store Receiving Bank Account (hidden by default) */}
                   <div className="space-y-2">
