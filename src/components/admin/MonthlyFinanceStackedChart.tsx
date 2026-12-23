@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import { AdminExpenseRecord, OrderRecord, Product } from '../../types/shop';
 import {
+  buildProductSalesSummary,
   computeOrderCost,
+  getOrderCancelReason,
   GoogleSheetsExportPayload,
+  isCancelledOrder,
+  resolvePublicImageUrlForSheets,
 } from './FinanceReportFullscreenModal';
 
 interface MonthlyFinanceStackedChartProps {
@@ -98,6 +102,7 @@ interface MonthFinanceDatum {
   expensePct: number; // e.g. -10
   growthPct: number | null; // vs previous month sales
   orders: OrderRecord[];
+  cancelledOrders: OrderRecord[];
   expenseItems: AdminExpenseRecord[];
 }
 
@@ -129,7 +134,15 @@ export const MonthlyFinanceStackedChart: React.FC<
   );
 
   const paidOrders = useMemo(
-    () => orders.filter((o) => o.paymentStatus === 'ຈ່າຍແລ້ວ'),
+    () =>
+      orders.filter(
+        (o) => !isCancelledOrder(o) && o.paymentStatus === 'ຈ່າຍແລ້ວ'
+      ),
+    [orders]
+  );
+
+  const cancelledOrdersAll = useMemo(
+    () => orders.filter(isCancelledOrder),
     [orders]
   );
 
@@ -140,6 +153,7 @@ export const MonthlyFinanceStackedChart: React.FC<
       expenses: number;
       shipping: number;
       orders: OrderRecord[];
+      cancelledOrders: OrderRecord[];
       expenseItems: AdminExpenseRecord[];
     }> = Array.from({ length: 12 }, () => ({
       sales: 0,
@@ -147,6 +161,7 @@ export const MonthlyFinanceStackedChart: React.FC<
       expenses: 0,
       shipping: 0,
       orders: [],
+      cancelledOrders: [],
       expenseItems: [],
     }));
 
@@ -163,6 +178,18 @@ export const MonthlyFinanceStackedChart: React.FC<
       buckets[m].cost += computeOrderCost(order, productById);
       buckets[m].shipping += Math.round(Number(order.shippingFee || 0));
       buckets[m].orders.push(order);
+    });
+
+    cancelledOrdersAll.forEach((order) => {
+      const ms = parseDateMs(
+        order.orderTimestamp,
+        order.cancelledAt || order.paidAt || order.orderDate
+      );
+      if (ms === null) return;
+      const d = new Date(ms);
+      if (d.getFullYear() !== selectedYear) return;
+      const m = d.getMonth();
+      buckets[m].cancelledOrders.push(order);
     });
 
     adminExpenses.forEach((exp) => {
@@ -211,10 +238,11 @@ export const MonthlyFinanceStackedChart: React.FC<
         expensePct,
         growthPct,
         orders: b.orders,
+        cancelledOrders: b.cancelledOrders,
         expenseItems: b.expenseItems,
       };
     });
-  }, [paidOrders, adminExpenses, productById, selectedYear]);
+  }, [paidOrders, cancelledOrdersAll, adminExpenses, productById, selectedYear]);
 
   const maxStackTotal = useMemo(() => {
     let max = 0;
@@ -239,15 +267,18 @@ export const MonthlyFinanceStackedChart: React.FC<
     const headers = [
       'ວັນທີ / ເວລາ',
       'ປະເພດ',
+      'ສະຖານະ',
       'ລະຫັດອ້າງອີງ',
       'ລາຍລະອຽດ',
+      'ເຫດຜົນ / ໝາຍເຫດ',
       'ຍອດຂາຍ/ລາຍຮັບ (ກີບ)',
       'ຕົ້ນທຶນ (ກີບ)',
       'ລາຍຈ່າຍ (ກີບ)',
+      'ຍອດຍົກເລີກ (ກີບ)',
       'ກຳໄລສຸດທິ (ກີບ)',
     ];
 
-    const orderRows: string[][] = activeMonth.orders.map((order) => {
+    const orderRows: (string | number)[][] = activeMonth.orders.map((order) => {
       const cost = computeOrderCost(order, productById);
       const income = Math.round(Number(order.total || 0));
       const shipping = Math.round(Number(order.shippingFee || 0));
@@ -255,34 +286,75 @@ export const MonthlyFinanceStackedChart: React.FC<
       return [
         order.paidAt || order.orderDate || dateRangeLabel,
         'ລາຍຮັບ (ອໍເດີ້)',
-        order.orderId,
+        'ສຳເລັດ',
+        `#${order.orderId}`,
         `${order.customerName} (${(order.items || []).length} ລາຍການ)`,
-        String(income),
-        String(cost),
-        String(shipping),
-        String(profit),
+        order.adminStatusNote || order.note || '-',
+        income,
+        cost,
+        shipping,
+        0,
+        profit,
       ];
     });
 
-    const expenseRows: string[][] = activeMonth.expenseItems.map((exp) => [
-      exp.createdAt || dateRangeLabel,
-      'ລາຍຈ່າຍ',
-      exp.id,
-      exp.note ? `${exp.title} — ${exp.note}` : exp.title,
-      '0',
-      '0',
-      String(Math.round(Number(exp.amount || 0))),
-      String(-Math.round(Number(exp.amount || 0))),
+    const cancelledRows: (string | number)[][] = activeMonth.cancelledOrders.map((order) => [
+      order.cancelledAt || order.orderDate || dateRangeLabel,
+      'ອໍເດີ້ຍົກເລີກ',
+      'ຍົກເລີກ',
+      `#${order.orderId}`,
+      `${order.customerName} (${(order.items || []).length} ລາຍການ)`,
+      getOrderCancelReason(order),
+      0,
+      0,
+      0,
+      Math.round(Number(order.total || 0)),
+      0,
     ]);
 
-    const rows = [...orderRows, ...expenseRows];
-    const summaryRows: string[][] = [
+    const expenseRows: (string | number)[][] = activeMonth.expenseItems.map((exp) => [
+      exp.createdAt || dateRangeLabel,
+      'ລາຍຈ່າຍ',
+      'ລາຍຈ່າຍ',
+      exp.id,
+      exp.title,
+      exp.note || '-',
+      0,
+      0,
+      Math.round(Number(exp.amount || 0)),
+      0,
+      -Math.round(Number(exp.amount || 0)),
+    ]);
+
+    const rows = [...orderRows, ...cancelledRows, ...expenseRows];
+    const rowStatuses: Array<'completed' | 'cancelled' | 'expense'> = [
+      ...orderRows.map(() => 'completed' as const),
+      ...cancelledRows.map(() => 'cancelled' as const),
+      ...expenseRows.map(() => 'expense' as const),
+    ];
+
+    const monthCancelledTotal = activeMonth.cancelledOrders.reduce(
+      (sum, o) => sum + Math.round(Number(o.total || 0)),
+      0
+    );
+
+    const monthProductSales = buildProductSalesSummary(
+      activeMonth.orders,
+      activeMonth.cancelledOrders,
+      products
+    );
+
+    const summaryRows: (string | number)[][] = [
       ['ເດືອນ / ປີ', `${activeMonth.fullLabel} ${selectedYear}`],
-      ['ຍອດຂາຍລວມ (ກີບ)', String(activeMonth.sales)],
-      ['ຕົ້ນທຶນສິນຄ້າ (ກີບ)', String(activeMonth.cost)],
-      ['ລາຍຈ່າຍລວມ (ກີບ)', String(activeMonth.expenses)],
-      ['ຄ່າຈັດສົ່ງ (ກີບ)', String(activeMonth.shipping)],
-      ['ກຳໄລ / ຂາດທຶນສຸດທິ (ກີບ)', String(activeMonth.netProfit)],
+      ['ຍອດຂາຍລວມ (ກີບ)', activeMonth.sales],
+      ['ຕົ້ນທຶນສິນຄ້າ (ກີບ)', activeMonth.cost],
+      ['ລາຍຈ່າຍລວມ (ກີບ)', activeMonth.expenses],
+      ['ຄ່າຈັດສົ່ງ (ກີບ)', activeMonth.shipping],
+      [
+        `ຍອດຍົກເລີກ (${activeMonth.cancelledOrders.length} ບິນ)`,
+        monthCancelledTotal,
+      ],
+      ['ກຳໄລ / ຂາດທຶນສຸດທິ (ກີບ)', activeMonth.netProfit],
       [
         'ອັດຕາກຳໄລ / ຂາດທຶນ (%)',
         `${activeMonth.profitPct >= 0 ? '+' : ''}${activeMonth.profitPct}%`,
@@ -297,8 +369,18 @@ export const MonthlyFinanceStackedChart: React.FC<
       rows:
         rows.length > 0
           ? rows
-          : [[dateRangeLabel, '-', '-', 'ບໍ່ມີລາຍການໃນເດືອນນີ້', '0', '0', '0', '0']],
+          : [[dateRangeLabel, '-', '-', '-', 'ບໍ່ມີລາຍການໃນເດືອນນີ້', '-', 0, 0, 0, 0, 0]],
       summaryRows,
+      spreadsheetTitle: `ລະບົບໄຟແນນ - ລາຍງານການເງິນ ${titlePrefix} (${selectedYear}-${monthNum})`,
+      sheetTabName: `ລາຍງານການເງິນ_${selectedYear}-${monthNum}`,
+      rowStatuses: rows.length > 0 ? rowStatuses : [],
+      productSalesRows: monthProductSales.map((p) => ({
+        imageUrl: resolvePublicImageUrlForSheets(p.image),
+        name: p.name,
+        qtySold: p.qtySold,
+        cancelledQty: p.cancelledQty,
+        revenue: p.totalRevenue,
+      })),
     };
 
     try {
@@ -321,7 +403,7 @@ export const MonthlyFinanceStackedChart: React.FC<
     // Guaranteed 1-click fallback: Download Google Sheets-ready .xlsx workbook + direct sheets.new open link
     try {
       const wb = XLSX.utils.book_new();
-      const sheetMatrix: string[][] = [
+      const sheetMatrix: (string | number)[][] = [
         [reportTitle],
         [`ປະຈຳເດືອນ: ${activeMonth.fullLabel} ${selectedYear}`],
         [],
@@ -332,14 +414,50 @@ export const MonthlyFinanceStackedChart: React.FC<
         ...summaryRows,
       ];
       const ws = XLSX.utils.aoa_to_sheet(sheetMatrix);
+      ws['!cols'] = [
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 18 },
+        { wch: 36 },
+        { wch: 32 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 18 },
+      ];
       XLSX.utils.book_append_sheet(
         wb,
         ws,
-        `${selectedYear}-${monthNum}`
+        `ລາຍງານການເງິນ_${selectedYear}-${monthNum}`
       );
+      if (monthProductSales.length > 0) {
+        const wsProd = XLSX.utils.aoa_to_sheet([
+          ['ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ (Product Sales Summary)'],
+          [`ປະຈຳເດືອນ: ${activeMonth.fullLabel} ${selectedYear}`],
+          [],
+          ['ຊື່ສິນຄ້າ', 'ຈຳນວນຂາຍໄດ້ (ຊິ້ນ)', 'ຈຳນວນຍົກເລີກ (ຊິ້ນ)', 'ຍອດຂາຍລວມ (ກີບ)', 'ລິ້ງຮູບສິນຄ້າ'],
+          ...monthProductSales.map((p) => [
+            p.name,
+            p.qtySold,
+            p.cancelledQty,
+            p.totalRevenue,
+            resolvePublicImageUrlForSheets(p.image) || '-',
+          ]),
+        ]);
+        wsProd['!cols'] = [
+          { wch: 36 },
+          { wch: 20 },
+          { wch: 20 },
+          { wch: 20 },
+          { wch: 46 },
+        ];
+        XLSX.utils.book_append_sheet(wb, wsProd, 'ສະຫຼຸບຍອດຂາຍສິນຄ້າ');
+      }
       XLSX.writeFile(
         wb,
-        `minishop-finance-${selectedYear}-${monthNum}.xlsx`
+        `MiniShop_Finance_${selectedYear}-${monthNum}.xlsx`
       );
       setExportStatus({
         type: 'info',

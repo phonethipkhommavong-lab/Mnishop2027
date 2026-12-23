@@ -81,6 +81,7 @@ import {
   initAuth,
   isAdminPhoneNumber,
   isEligibleFirebaseCustomer,
+  isPrimaryOwnerCustomer,
   getAccessToken,
   googleCustomerSignIn,
   googleSignIn,
@@ -959,9 +960,13 @@ export default function App() {
       const idxById = new Map<string, number>();
       const idxByPhone = new Map<string, number>();
 
-      for (const item of list) {
-        if (!item || !item.customerId) continue;
-        if (deletedIds?.has(item.customerId)) continue;
+      for (const rawItem of list) {
+        if (!rawItem || !rawItem.customerId) continue;
+        const isOwner = isPrimaryOwnerCustomer(rawItem);
+        const item: CustomerProfile = isOwner
+          ? { ...rawItem, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
+          : rawItem;
+        if (!isOwner && deletedIds?.has(item.customerId)) continue;
         const idKey = item.customerId.trim();
         const phoneKey = normalizePhoneForAuth(item.phone || '');
         const existingIdxById = idxById.get(idKey);
@@ -970,9 +975,14 @@ export default function App() {
 
         if (targetIdx !== undefined) {
           const prev = result[targetIdx];
+          const mergedIsOwner = isOwner || isPrimaryOwnerCustomer(prev);
           result[targetIdx] = {
             ...prev,
             ...item,
+            customerId: mergedIsOwner
+              ? PRIMARY_ADMIN_MEMBER_ID
+              : item.customerId,
+            blocked: mergedIsOwner ? false : item.blocked,
             firebaseUid: item.firebaseUid || prev.firebaseUid,
             kyc: item.kyc || prev.kyc,
             addresses: item.addresses?.length ? item.addresses : prev.addresses,
@@ -1607,7 +1617,7 @@ export default function App() {
           setVouchers(shared.vouchers);
         }
       }
-      if (Array.isArray(shared.gameTopUps) && shared.gameTopUps.length > 0) {
+      if (Array.isArray(shared.gameTopUps)) {
         const normalizedGames = normalizeGameTopUpList(shared.gameTopUps);
         if (shouldUpdate('gameTopUps', normalizedGames)) {
           setGameTopUps(normalizedGames);
@@ -3209,9 +3219,19 @@ export default function App() {
                 }
 
                 const byId = new Map<string, CustomerProfile>();
-                cloudCustomers.forEach((c) => byId.set(c.customerId, c));
+                cloudCustomers.forEach((raw) => {
+                  const isOwner = isPrimaryOwnerCustomer(raw);
+                  const c = isOwner
+                    ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
+                    : raw;
+                  byId.set(c.customerId, c);
+                });
                 // Keep richer local details for currently active profile
-                prev.forEach((c) => {
+                prev.forEach((raw) => {
+                  const isOwner = isPrimaryOwnerCustomer(raw);
+                  const c = isOwner
+                    ? { ...raw, customerId: PRIMARY_ADMIN_MEMBER_ID, blocked: false }
+                    : raw;
                   const existing = byId.get(c.customerId);
                   if (!existing) {
                     byId.set(c.customerId, c);
@@ -5545,6 +5565,14 @@ export default function App() {
       const targetCustomer = registeredCustomersRef.current.find(
         (c) => c.customerId === customerId
       );
+      if (
+        blocked &&
+        (customerId === PRIMARY_ADMIN_MEMBER_ID ||
+          isPrimaryOwnerCustomer(targetCustomer))
+      ) {
+        showToast('ບັນຊີຫຼັກ Admin-2005 ຖືກລັອກ ບໍ່ສາມາດລຶບ ຫຼື ບລັອກໄດ້');
+        return;
+      }
       let updated: CustomerProfile | null = null;
       let serverError: unknown = null;
       try {
@@ -5609,6 +5637,13 @@ export default function App() {
       const targetCustomer = registeredCustomersRef.current.find(
         (c) => c.customerId === customerId
       );
+      if (
+        customerId === PRIMARY_ADMIN_MEMBER_ID ||
+        isPrimaryOwnerCustomer(targetCustomer)
+      ) {
+        showToast('ບັນຊີຫຼັກ Admin-2005 ຖືກລັອກ ບໍ່ສາມາດລຶບ ຫຼື ບລັອກໄດ້');
+        return;
+      }
       try {
         await adminDeleteCustomerOnServer(customerId);
       } catch {
@@ -5657,6 +5692,10 @@ export default function App() {
           headers: payload.headers,
           rows: payload.rows,
           summaryRows: payload.summaryRows,
+          spreadsheetTitle: payload.spreadsheetTitle,
+          sheetTabName: payload.sheetTabName,
+          rowStatuses: payload.rowStatuses,
+          productSalesRows: payload.productSalesRows,
         }
       );
       showToast('ສົ່ງອອກລາຍງານໄປ Google Sheets ສຳເລັດແລ້ວ');

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Calendar,
   Check,
   Edit3,
+  Eye,
   Film,
   Gamepad2,
   Gem,
@@ -1080,6 +1082,9 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
   const [selectedStoreId, setSelectedStoreId] = useState<string>(
     (isShopOwnerView && scopedStoreId) || stores[0]?.id || ''
   );
+  const [isStoreDetailOpen, setIsStoreDetailOpen] = useState<boolean>(
+    Boolean(isShopOwnerView || scopedStoreId)
+  );
   const [showCreateStoreForm, setShowCreateStoreForm] = useState(false);
   const [newStoreName, setNewStoreName] = useState('');
   const [newStoreCity, setNewStoreCity] = useState('ນະຄອນຫຼວງວຽງຈັນ');
@@ -1090,6 +1095,7 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
   React.useEffect(() => {
     if (isShopOwnerView && scopedStoreId) {
       setSelectedStoreId(scopedStoreId);
+      setIsStoreDetailOpen(true);
     }
   }, [isShopOwnerView, scopedStoreId]);
 
@@ -1604,6 +1610,9 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
     if (remaining[0]) {
       selectStoreForEdit(remaining[0]);
     }
+    if (!isShopOwnerView) {
+      setIsStoreDetailOpen(false);
+    }
     setStoreFeedback(`ລຶບຮ້ານຄ້າ "${target?.name || storeId}" ຮຽບຮ້ອຍແລ້ວ`);
     window.setTimeout(() => setStoreFeedback(null), 3500);
   };
@@ -2113,10 +2122,19 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
   const parsedPromoDiscount = Number(promoDiscount) || 0;
   const parsedNewProdDiscount = Number(newProdDiscount) || 0;
 
+  const showListPanel = !isShopOwnerView && !isStoreDetailOpen;
+  const showDetailPanel = Boolean(selectedStore && (isShopOwnerView || isStoreDetailOpen));
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* LEFT SIDEBAR: Store Search & Directory */}
-      <div className="lg:col-span-4 bg-white border border-sky-200 rounded-2xl p-4 space-y-4">
+    <div className="space-y-6">
+      {/* COMPACT STORE DIRECTORY VIEW (Admin only, non-scrolling rows with Details button) */}
+      <div
+        className={
+          showListPanel
+            ? 'bg-white border border-sky-200 rounded-2xl p-4 sm:p-5 space-y-4'
+            : 'hidden'
+        }
+      >
         <div className="flex flex-col gap-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -2402,82 +2420,165 @@ export const AdminStoreManagerTab: React.FC<AdminStoreManagerTabProps> = ({
           </div>
         )}
 
-        <div className="max-h-[540px] overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+        <div className="w-full overflow-x-hidden rounded-xl border border-sky-100">
           {filteredStores.length === 0 ? (
-            <p className="p-5 text-xs text-slate-500 text-center">
+            <p className="p-6 text-xs text-slate-500 text-center">
               {t.noStoreMatched} "{storeQuery}"
             </p>
           ) : (
-            filteredStores.map((store) => {
-              const isSelected = store.id === selectedStore?.id;
-              const isBulkChecked = selectedStoreIdsBulk.includes(store.id);
-              const prodCount = productCountByStore[store.id] || 0;
-              return (
-                <div
-                  key={store.id}
-                  onClick={() => selectStoreForEdit(store)}
-                  className={`w-full text-left px-3 py-3 flex items-center gap-2.5 transition-colors cursor-pointer ${
-                    isSelected ? 'bg-sky-50' : 'bg-white hover:bg-slate-50'
-                  }`}
-                >
+            <table className="w-full text-left text-xs border-collapse table-fixed">
+              <thead className="bg-[#F2F9FE] text-sky-950 border-b border-sky-200">
+                <tr>
                   {!isShopOwnerView && (
-                    <input
-                      type="checkbox"
-                      checked={isBulkChecked}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => {
-                        setSelectedStoreIdsBulk((prev) =>
-                          e.target.checked
-                            ? Array.from(new Set([...prev, store.id]))
-                            : prev.filter((id) => id !== store.id)
-                        );
-                      }}
-                      className="w-4 h-4 rounded border-sky-300 text-sky-600 shrink-0 cursor-pointer"
-                    />
+                    <th className="px-2.5 py-2.5 w-10 text-center">#</th>
                   )}
-                  <StoreLogoAvatar store={store} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p
-                        className={`text-xs font-bold truncate ${
-                          isSelected ? 'text-sky-950' : 'text-slate-900'
-                        }`}
+                  <th className="px-2.5 py-2.5 font-bold">ຊື່ຮ້ານຄ້າ / ID</th>
+                  <th className="px-2.5 py-2.5 font-bold hidden sm:table-cell">ຂໍ້ມູນເບື້ອງຕົ້ນ</th>
+                  <th className="px-2 py-2.5 font-bold w-24 sm:w-28 text-center">ສະຖານະ</th>
+                  <th className="px-2.5 py-2.5 font-bold w-24 sm:w-28 text-right">ລາຍລະອຽດ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredStores.map((store) => {
+                  const isBulkChecked = selectedStoreIdsBulk.includes(store.id);
+                  const prodCount = productCountByStore[store.id] || 0;
+                  return (
+                    <tr
+                      key={store.id}
+                      onClick={() => {
+                        selectStoreForEdit(store);
+                        setIsStoreDetailOpen(true);
+                      }}
+                      className={`transition-colors cursor-pointer ${
+                        isBulkChecked ? 'bg-sky-50/90' : 'bg-white hover:bg-sky-50/70'
+                      }`}
+                    >
+                      {!isShopOwnerView && (
+                        <td
+                          className="px-2.5 py-2.5 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isBulkChecked}
+                            onChange={(e) => {
+                              setSelectedStoreIdsBulk((prev) =>
+                                e.target.checked
+                                  ? Array.from(new Set([...prev, store.id]))
+                                  : prev.filter((id) => id !== store.id)
+                              );
+                            }}
+                            className="w-4 h-4 rounded border-sky-300 text-sky-600 cursor-pointer"
+                          />
+                        </td>
+                      )}
+                      <td className="px-2.5 py-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <StoreLogoAvatar store={store} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="font-bold text-slate-900 truncate">
+                                {store.name}
+                              </p>
+                              {store.shopType === 'game_topup' && (
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-extrabold shrink-0">
+                                  ເກມ
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] font-mono-tabular text-sky-800 truncate">
+                              {store.shopCode || store.id}
+                              <span className="sm:hidden text-slate-500 font-sans">
+                                {' '}· {prodCount} {t.productsCountUnit}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-2.5 py-2.5 hidden sm:table-cell min-w-0">
+                        <p className="text-slate-700 font-medium truncate">
+                          {store.city[language]}
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-mono-tabular truncate">
+                          {prodCount} {t.productsCountUnit}
+                          {store.promotion?.discountPercent && store.promotion.discountPercent >= 30
+                            ? ` · -${store.promotion.discountPercent}%`
+                            : store.promotion?.title
+                            ? ` · ${t.hasPromoShort}`
+                            : ''}
+                        </p>
+                      </td>
+                      <td className="px-2 py-2.5 text-center">
+                        {store.paused ? (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold whitespace-nowrap">
+                            ພັກຊົ່ວຄາວ
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold whitespace-nowrap">
+                            ເປີດຂາຍ
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className="px-2.5 py-2.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        {store.name}
-                      </p>
-                      {store.shopType === 'game_topup' && (
-                        <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-extrabold shrink-0">
-                          ເກມ
-                        </span>
-                      )}
-                      {store.paused && (
-                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold shrink-0">
-                          ພັກ
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {store.city[language]} ·{' '}
-                      <span className="font-mono-tabular">
-                        {prodCount} {t.productsCountUnit}
-                      </span>
-                      {store.promotion?.discountPercent && store.promotion.discountPercent >= 30
-                        ? ` · -${store.promotion.discountPercent}%`
-                        : store.promotion?.title
-                        ? ` · ${t.hasPromoShort}`
-                        : ''}
-                    </p>
-                  </div>
-                </div>
-              );
-            })
+                        <button
+                          type="button"
+                          onClick={() => {
+                            selectStoreForEdit(store);
+                            setIsStoreDetailOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" />
+                          <span>ລາຍລະອຽດ</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
       </div>
 
-      {/* RIGHT WORKSPACE: Store Profile + Promotion + Store Products Editor */}
-      {selectedStore && (
-        <div className="lg:col-span-8 space-y-6">
+      {/* FULL STORE DETAIL & EDITOR WORKSPACE */}
+      {showDetailPanel && selectedStore && (
+        <div className="space-y-6">
+          {!isShopOwnerView && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white border border-sky-200 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setIsStoreDetailOpen(false)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-950 border border-sky-200 text-xs font-extrabold cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>ກັບໄປລາຍຊື່ຮ້ານຄ້າ</span>
+              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <StoreLogoAvatar store={selectedStore} size="sm" />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-900 truncate">
+                    {selectedStore.name}
+                  </p>
+                  <p className="text-[10px] font-mono-tabular text-sky-800 truncate">
+                    {selectedStore.shopCode || selectedStore.id}
+                  </p>
+                </div>
+                {selectedStore.paused ? (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold shrink-0">
+                    ພັກຊົ່ວຄາວ
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-extrabold shrink-0">
+                    ເປີດຂາຍ
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
           {storeFeedback && (
             <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-2">
               <Check className="w-4 h-4 shrink-0" />

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
+  Ban,
   BellRing,
   Calendar,
   Camera,
@@ -17,6 +18,7 @@ import {
   Landmark,
   Lock,
   Maximize2,
+  Package,
   Plus,
   QrCode,
   Save,
@@ -64,12 +66,15 @@ import {
   isOrderStageOptionSelectable,
 } from '../../utils/orderStageRules';
 import {
+  buildProductSalesSummary,
   computeOrderCost,
   FinanceReportCategory,
   FinanceReportFullscreenModal,
   FinanceReportPreset,
+  getOrderCancelReason,
   getPresetDateRange,
   GoogleSheetsExportPayload,
+  isCancelledOrder,
 } from './FinanceReportFullscreenModal';
 import { MonthlyFinanceStackedChart } from './MonthlyFinanceStackedChart';
 
@@ -106,7 +111,7 @@ interface AdminPaymentsTabProps {
 }
 
 type BankEditStep = 'view' | 'pick-bank' | 'enter-details';
-type LedgerFilter = 'all' | 'income' | 'expense';
+type LedgerFilter = 'all' | 'income' | 'expense' | 'cancelled';
 
 const LEGACY_SAMPLE_NAMES = new Set(['MINI SHOP LIFESTYLE', 'MINI SHOP']);
 const LEGACY_SAMPLE_NUMBERS = new Set(['010120001234567001']);
@@ -230,7 +235,15 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     [pendingOrders]
   );
   const paidOrders = useMemo(
-    () => orders.filter((o) => o.paymentStatus === 'ຈ່າຍແລ້ວ'),
+    () =>
+      orders.filter(
+        (o) => !isCancelledOrder(o) && o.paymentStatus === 'ຈ່າຍແລ້ວ'
+      ),
+    [orders]
+  );
+
+  const cancelledOrders = useMemo(
+    () => orders.filter(isCancelledOrder),
     [orders]
   );
 
@@ -239,7 +252,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
     [products]
   );
 
-  // Automatic Real-Time Financial Summary (Income from Approved Orders vs Cost & Expenses)
+  const productSalesSummary = useMemo(
+    () => buildProductSalesSummary(paidOrders, cancelledOrders, products),
+    [paidOrders, cancelledOrders, products]
+  );
+
+  // Automatic Real-Time Financial Summary (Income from Approved Orders vs Cost, Expenses & Cancelled)
   const financialTotals = useMemo(() => {
     let totalIncome = 0;
     let totalProductSales = 0;
@@ -254,6 +272,11 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       totalSystemFee += Number(order.systemFee || 0);
       totalShippingFee += Number(order.shippingFee || 0);
     });
+
+    const cancelledTotal = cancelledOrders.reduce(
+      (sum, o) => sum + Number(o.total || 0),
+      0
+    );
 
     const totalExpenses = adminExpenses.reduce(
       (sum, item) => sum + Number(item.amount || 0),
@@ -270,10 +293,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       totalSystemFee,
       totalShippingFee,
       totalExpenses,
+      cancelledTotal,
+      cancelledCount: cancelledOrders.length,
       netBalance,
       netProfit,
     };
-  }, [paidOrders, adminExpenses, productById]);
+  }, [paidOrders, cancelledOrders, adminExpenses, productById]);
 
   const categoryLabels: Record<AdminExpenseCategory, string> = {
     shipping: t.expenseCatShipping,
@@ -286,6 +311,14 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
   type LedgerRow =
     | {
         kind: 'income';
+        id: string;
+        timestamp: number;
+        dateLabel: string;
+        amount: number;
+        order: OrderRecord;
+      }
+    | {
+        kind: 'cancelled';
         id: string;
         timestamp: number;
         dateLabel: string;
@@ -311,6 +344,15 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
       order,
     }));
 
+    const cancelledRows: LedgerRow[] = cancelledOrders.map((order) => ({
+      kind: 'cancelled',
+      id: `cnl-${order.orderId}`,
+      timestamp: order.orderTimestamp || 0,
+      dateLabel: order.cancelledAt || order.orderDate,
+      amount: Number(order.total || 0),
+      order,
+    }));
+
     const expenseRows: LedgerRow[] = adminExpenses.map((expense) => ({
       kind: 'expense',
       id: `exp-${expense.id}`,
@@ -325,10 +367,12 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
         ? incomeRows
         : ledgerFilter === 'expense'
         ? expenseRows
-        : [...incomeRows, ...expenseRows];
+        : ledgerFilter === 'cancelled'
+        ? cancelledRows
+        : [...incomeRows, ...cancelledRows, ...expenseRows];
 
     return combined.sort((a, b) => b.timestamp - a.timestamp);
-  }, [paidOrders, adminExpenses, ledgerFilter]);
+  }, [paidOrders, cancelledOrders, adminExpenses, ledgerFilter]);
 
   const handleAddExpenseSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -865,6 +909,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                 <option value="income">ຍອດລາຍຮັບ</option>
                 <option value="expense">ຍອດລາຍຈ່າຍ</option>
                 <option value="profit">ກຳໄລສຸດທິ</option>
+                <option value="cancelled">ຍອດຍົກເລີກ</option>
               </select>
             </div>
 
@@ -881,25 +926,38 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
           </div>
         </div>
 
-        {/* 4 Financial KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        {/* 5 Financial KPI Cards (incl. Cancelled Orders) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
             <div className="flex items-center justify-between text-emerald-800">
               <span className="text-xs font-bold">{t.totalIncomeLabel}</span>
               <TrendingUp className="w-4 h-4 shrink-0" />
             </div>
-            <p className="font-mono-tabular text-2xl font-extrabold text-emerald-950">
+            <p className="font-mono-tabular text-xl font-extrabold text-emerald-950">
               +₭{financialTotals.totalIncome.toLocaleString('en-US')}
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1.5">
-            <div className="flex items-center justify-between text-rose-800">
+          <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-1.5">
+            <div className="flex items-center justify-between text-orange-800">
               <span className="text-xs font-bold">{t.totalExpenseLabel}</span>
               <TrendingDown className="w-4 h-4 shrink-0" />
             </div>
-            <p className="font-mono-tabular text-2xl font-extrabold text-rose-950">
+            <p className="font-mono-tabular text-xl font-extrabold text-orange-950">
               -₭{financialTotals.totalExpenses.toLocaleString('en-US')}
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 space-y-1.5">
+            <div className="flex items-center justify-between text-rose-800">
+              <span className="text-xs font-bold">ຍອດຍົກເລີກ</span>
+              <Ban className="w-4 h-4 shrink-0" />
+            </div>
+            <p className="font-mono-tabular text-xl font-extrabold text-rose-950">
+              ₭{financialTotals.cancelledTotal.toLocaleString('en-US')}
+            </p>
+            <p className="text-[10px] font-bold text-rose-700">
+              {financialTotals.cancelledCount} {t.billsUnit} (ບໍ່ລວມກຳໄລ)
             </p>
           </div>
 
@@ -909,7 +967,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               <Wallet className="w-4 h-4 shrink-0" />
             </div>
             <p
-              className={`font-mono-tabular text-2xl font-extrabold ${
+              className={`font-mono-tabular text-xl font-extrabold ${
                 financialTotals.netProfit >= 0 ? 'text-indigo-950' : 'text-rose-700'
               }`}
             >
@@ -923,7 +981,7 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               <span className="text-xs font-bold">{t.approvedBillsCountLabel}</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             </div>
-            <p className="font-mono-tabular text-2xl font-extrabold text-slate-900">
+            <p className="font-mono-tabular text-xl font-extrabold text-slate-900">
               {paidOrders.length}{' '}
               <span className="text-sm font-semibold text-slate-500">
                 {t.billsUnit}
@@ -975,6 +1033,64 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               {Math.abs(financialTotals.netBalance).toLocaleString('en-US')}
             </p>
           </div>
+        </div>
+
+        {/* Per-Product Sales Summary with Small Product Thumbnails */}
+        <div className="rounded-2xl border border-sky-200 bg-white overflow-hidden">
+          <div className="px-4 py-2.5 bg-gradient-to-r from-[#083344] to-[#0284C7] text-white flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-display text-xs sm:text-sm font-extrabold flex items-center gap-2">
+              <Package className="w-4 h-4 text-cyan-200 shrink-0" />
+              <span>ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ ({productSalesSummary.length} ລາຍການ)</span>
+            </h4>
+            <span className="text-[11px] text-cyan-100">
+              ຮູບສິນຄ້າ · ຈຳນວນຂາຍ · ຍອດຂາຍລວມ
+            </span>
+          </div>
+          {productSalesSummary.length === 0 ? (
+            <p className="px-4 py-5 text-center text-xs text-slate-500 font-semibold">
+              ຍັງບໍ່ມີຍອດຂາຍສິນຄ້າ
+            </p>
+          ) : (
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[250px] overflow-y-auto">
+              {productSalesSummary.map((item) => (
+                <div
+                  key={item.productId}
+                  className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F8FCFF] border border-sky-100"
+                >
+                  <div className="w-10 h-10 rounded-xl border border-sky-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Package className="w-4 h-4 text-sky-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {item.name}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
+                      <span className="font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
+                        ຂາຍ {item.qtySold} ຊິ້ນ
+                      </span>
+                      {item.cancelledQty > 0 && (
+                        <span className="font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded">
+                          ຍົກເລີກ {item.cancelledQty}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="font-mono-tabular text-xs font-extrabold text-emerald-700 shrink-0">
+                    ₭{item.totalRevenue.toLocaleString('en-US')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* 12-Month 3-Color Stacked Bar Chart (Admin, Store, and Game Top-Up) + Monthly Export to Google Sheets */}
@@ -1062,21 +1178,24 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
               {t.ledgerTitle} ({ledgerRows.length})
             </h4>
 
-            <div className="inline-flex items-center gap-1 p-1 bg-sky-50 border border-sky-200 rounded-xl self-start sm:self-auto">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-sky-50 border border-sky-200 rounded-xl self-start sm:self-auto">
               {(
                 [
                   { id: 'all', label: t.ledgerFilterAll },
                   { id: 'income', label: t.ledgerFilterIncome },
                   { id: 'expense', label: t.ledgerFilterExpense },
+                  { id: 'cancelled', label: `ຍົກເລີກ (${cancelledOrders.length})` },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setLedgerFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                     ledgerFilter === tab.id
-                      ? 'bg-white text-sky-950 shadow-xs border border-sky-200'
+                      ? tab.id === 'cancelled'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'bg-white text-sky-950 shadow-xs border border-sky-200'
                       : 'text-slate-600 hover:text-sky-950'
                   }`}
                 >
@@ -1135,7 +1254,51 @@ export const AdminPaymentsTab: React.FC<AdminPaymentsTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenReceipt(row.order)}
-                        className="p-1.5 text-sky-700 bg-white hover:bg-sky-50 border border-sky-200 rounded-lg transition-colors"
+                        className="p-1.5 text-sky-700 bg-white hover:bg-sky-50 border border-sky-200 rounded-lg transition-colors cursor-pointer"
+                        title={t.viewReceiptBtn}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : row.kind === 'cancelled' ? (
+                  <div
+                    key={row.id}
+                    className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <Ban className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white">
+                            ຍົກເລີກ
+                          </span>
+                          <span className="font-mono-tabular text-xs font-extrabold text-rose-950">
+                            #{row.order.orderId}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900">
+                            · {row.order.customerName}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 line-clamp-1">
+                          {row.order.itemsSummary}
+                        </p>
+                        <p className="text-[11px] font-semibold text-rose-700">
+                          {row.dateLabel} · ເຫດຜົນ: {getOrderCancelReason(row.order)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                      <span className="font-mono-tabular text-base font-extrabold text-rose-700 line-through whitespace-nowrap">
+                        ₭{row.amount.toLocaleString('en-US')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenReceipt(row.order)}
+                        className="p-1.5 text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg transition-colors cursor-pointer"
                         title={t.viewReceiptBtn}
                       >
                         <FileText className="w-3.5 h-3.5" />

@@ -39,7 +39,9 @@ import {
 } from '../data/brandLogos';
 import {
   isAdminPhoneNumber,
+  isPrimaryOwnerCustomer,
   PRIMARY_ADMIN_MEMBER_ID,
+  resolveDisplayCustomerId,
 } from '../services/firebaseAuth';
 
 const MAX_SAVED_ADDRESSES = 3;
@@ -138,11 +140,13 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
   const KYC_LOCKED_EXACT_MSG =
     'ທ່ານບໍ່ສາມາດປ່ຽນຂໍ້ມູນໄດ້ດ້ວຍຕົນເອງ ກະລຸນາຕິດຕໍ່ຫາແອັດມິນເພື່ອທຳການປ່ຽນແປງຂໍ້ມູນໃໝ່';
   const isAdmin = Boolean(
-    isAdminAccount || isAdminPhoneNumber(currentCustomer?.phone)
+    isAdminAccount ||
+      isAdminPhoneNumber(currentCustomer?.phone) ||
+      isPrimaryOwnerCustomer(currentCustomer)
   );
   const displayMemberId = isAdmin
     ? PRIMARY_ADMIN_MEMBER_ID
-    : currentCustomer?.customerId || '';
+    : resolveDisplayCustomerId(currentCustomer);
 
   // Unified "ແກ້ໄຂໂປຣໄຟລ໌" modal state (includes Address & Wallet/Payment Methods)
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);

@@ -10,6 +10,7 @@ import {
   Edit3,
   Eye,
   KeyRound,
+  Lock,
   MapPin,
   Monitor,
   Phone,
@@ -43,6 +44,12 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { LOGO_KYC_URL } from '../../data/brandLogos';
 import { CUSTOMER_BANK_OPTIONS } from '../BankLogos';
 import { compressImageFileToDataUrl } from '../../utils/safeImage';
+import {
+  isPrimaryOwnerCustomer,
+  normalizePhoneForAuth,
+  PRIMARY_ADMIN_MEMBER_ID,
+  resolveDisplayCustomerId,
+} from '../../services/firebaseAuth';
 import { ImageLightboxModal } from '../ImageLightboxModal';
 import { AdminPasswordConfirmModal } from './AdminPasswordConfirmModal';
 import { adminBulkCustomersActionOnServer } from '../../services/accountSyncService';
@@ -649,12 +656,27 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
 
   const orderStatsByCustomer = useMemo(() => {
     const stats: Record<string, { count: number; totalSpent: number }> = {};
-    orders.forEach((o) => {
-      const key = o.customerId;
+    const addStat = (key: string, total: number, isPaid: boolean) => {
+      if (!key) return;
       if (!stats[key]) stats[key] = { count: 0, totalSpent: 0 };
       stats[key].count += 1;
-      if (o.paymentStatus === 'ຈ່າຍແລ້ວ') {
-        stats[key].totalSpent += o.total;
+      if (isPaid) stats[key].totalSpent += total;
+    };
+    orders.forEach((o) => {
+      const isPaid = o.paymentStatus === 'ຈ່າຍແລ້ວ';
+      const total = Number(o.total || 0);
+      const isOwnerOrder = isPrimaryOwnerCustomer({
+        customerId: o.customerId,
+        phone: o.customerPhone,
+      });
+      if (isOwnerOrder) {
+        addStat(PRIMARY_ADMIN_MEMBER_ID, total, isPaid);
+      } else {
+        addStat(o.customerId, total, isPaid);
+        const normPhone = normalizePhoneForAuth(o.customerPhone || '');
+        if (normPhone) {
+          addStat(`phone:${normPhone}`, total, isPaid);
+        }
       }
     });
     return stats;
@@ -969,21 +991,32 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-xs border-collapse">
+          <div className="w-full overflow-x-hidden">
+            <table className="w-full text-left text-xs border-collapse table-fixed">
               <thead className="bg-[#F2F9FE] text-sky-950 border-b border-sky-200">
                 <tr>
-                  <th className="px-3 py-3 w-10">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <th className="px-2.5 py-3 w-10 text-center">
+                    <label className="inline-flex items-center justify-center cursor-pointer select-none">
                       <input
                         type="checkbox"
-                        checked={
-                          filteredCustomers.length > 0 &&
-                          filteredCustomers.every((c) => selectedCustomerIds.includes(c.customerId))
-                        }
+                        checked={(() => {
+                          const selectable = filteredCustomers.filter(
+                            (c) => !isPrimaryOwnerCustomer(c)
+                          );
+                          return (
+                            selectable.length > 0 &&
+                            selectable.every((c) =>
+                              selectedCustomerIds.includes(c.customerId)
+                            )
+                          );
+                        })()}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedCustomerIds(filteredCustomers.map((c) => c.customerId));
+                            setSelectedCustomerIds(
+                              filteredCustomers
+                                .filter((c) => !isPrimaryOwnerCustomer(c))
+                                .map((c) => c.customerId)
+                            );
                           } else {
                             setSelectedCustomerIds([]);
                           }
@@ -993,24 +1026,19 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                       />
                     </label>
                   </th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ລູກຄ້າ</th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ສະຖານະອອນລາຍ / ອຸປະກອນ</th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ລະຫັດ ID</th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ເບີໂທ</th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ສະຖານະ KYC</th>
-                  <th className="px-3.5 py-3 font-bold whitespace-nowrap">ທະນາຄານ</th>
-                  <th className="px-3.5 py-3 font-bold text-right whitespace-nowrap">ອໍເດີ້ / ຍອດຊື້</th>
-                  <th className="px-3.5 py-3 font-bold text-right whitespace-nowrap">ຈັດການ</th>
+                  <th className="px-2.5 py-3 font-bold">ຊື່ / ລະຫັດ</th>
+                  <th className="px-2.5 py-3 font-bold">ເບີໂທ / ເລກບັນຊີ</th>
+                  <th className="px-2 py-3 font-bold w-24 sm:w-28 text-center">ສະຖານະ</th>
+                  <th className="px-2.5 py-3 font-bold w-24 sm:w-28 text-right">ລາຍລະອຽດ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredCustomers.map((customer) => {
-                  const stats = orderStatsByCustomer[customer.customerId] || {
-                    count: 0,
-                    totalSpent: 0,
-                  };
+                  const isOwner = isPrimaryOwnerCustomer(customer);
+                  const displayId = resolveDisplayCustomerId(customer);
                   const banks = customer.bankAccounts || [];
-                  const isChecked = selectedCustomerIds.includes(customer.customerId);
+                  const isChecked =
+                    !isOwner && selectedCustomerIds.includes(customer.customerId);
                   const isCustomerOnline = Boolean(
                     customer.isOnline ||
                       (customer.lastActiveAt && nowTs - customer.lastActiveAt < 90_000)
@@ -1020,28 +1048,42 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                       key={customer.customerId}
                       onClick={() => setInspectedCustomerId(customer.customerId)}
                       className={`transition-colors cursor-pointer ${
-                        isChecked ? 'bg-sky-50/90' : 'hover:bg-sky-50/70'
+                        isOwner
+                          ? 'bg-sky-50/50 hover:bg-sky-50'
+                          : isChecked
+                          ? 'bg-sky-50/90'
+                          : 'hover:bg-sky-50/70'
                       }`}
                     >
                       <td
-                        className="px-3 py-2.5"
+                        className="px-2.5 py-2.5 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            setSelectedCustomerIds((prev) =>
-                              e.target.checked
-                                ? Array.from(new Set([...prev, customer.customerId]))
-                                : prev.filter((id) => id !== customer.customerId)
-                            );
-                          }}
-                          className="w-4 h-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                        />
+                        {isOwner ? (
+                          <span
+                            title="ບັນຊີຫຼັກ Admin-2005 ຖືກລັອກ ບໍ່ສາມາດລຶບໄດ້"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-100 text-amber-800 border border-amber-300"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              setSelectedCustomerIds((prev) =>
+                                e.target.checked
+                                  ? Array.from(new Set([...prev, customer.customerId]))
+                                  : prev.filter((id) => id !== customer.customerId)
+                              );
+                            }}
+                            className="w-4 h-4 rounded border-sky-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                          />
+                        )}
                       </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+
+                      <td className="px-2.5 py-2.5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
                           <div className="w-8 h-8 rounded-xl border border-sky-200 bg-sky-50 overflow-hidden flex items-center justify-center shrink-0">
                             {customer.avatarUrl ? (
                               <img
@@ -1054,151 +1096,66 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                               <User className="w-4 h-4 text-sky-600" />
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`w-2 h-2 rounded-full shrink-0 ${
-                                  customer.kyc?.status === 'verified'
-                                    ? 'bg-emerald-500'
-                                    : customer.kyc?.status === 'pending'
-                                    ? 'bg-amber-500 animate-pulse'
-                                    : 'bg-rose-500'
-                                }`}
-                              />
-                              <span className="font-bold text-slate-900 max-w-[150px] truncate">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span className="font-bold text-slate-900 truncate">
                                 {customer.fullName}
                               </span>
-                              {customer.blocked && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold">
-                                  <Ban className="w-2.5 h-2.5" />
-                                  <span>ບລັອກ</span>
+                              {isOwner && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-extrabold shrink-0">
+                                  ຫຼັກ
+                                </span>
+                              )}
+                              {!isOwner && customer.blocked && (
+                                <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-rose-600 text-white text-[9px] font-extrabold shrink-0">
+                                  ບລັອກ
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-slate-400 font-mono-tabular">
-                              {customer.registeredAt || '-'}
+                            <p className="text-[10px] font-mono-tabular font-bold text-sky-800 truncate">
+                              {displayId}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      {/* Real-time Online / Offline Status + Device */}
-                      <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <div className="space-y-1">
-                          {isCustomerOnline ? (
-                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                              <span>ອອນລາຍ</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                              <span>{formatOfflineDurationLao(customer.lastActiveAt, nowTs)}</span>
-                            </span>
-                          )}
-                          <div className="flex items-center gap-1 text-[10px] text-slate-500 font-semibold">
-                            {renderDeviceIcon(customer.lastDevice)}
-                            <span>{customer.lastDevice || 'PC / ມືຖື'}</span>
-                          </div>
-                        </div>
+                      <td className="px-2.5 py-2.5 min-w-0">
+                        <p className="font-mono-tabular font-semibold text-slate-800 truncate">
+                          {customer.phone || '-'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-mono-tabular truncate">
+                          {banks.length > 0
+                            ? `${banks[0].bankName} · ${banks[0].accountNumber}`
+                            : 'ຍັງບໍ່ຜູກບັນຊີ'}
+                        </p>
                       </td>
 
-                      <td className="px-3.5 py-2.5 whitespace-nowrap font-mono-tabular font-bold text-sky-900">
-                        {customer.customerId}
-                      </td>
-
-                      <td className="px-3.5 py-2.5 whitespace-nowrap font-mono-tabular font-semibold text-slate-800">
-                        {customer.phone}
-                      </td>
-
-                      <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
-                            customer.kyc?.status === 'verified'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : customer.kyc?.status === 'pending'
-                              ? 'bg-amber-50 text-amber-800 border-amber-300'
-                              : customer.kyc?.status === 'rejected'
-                              ? 'bg-rose-100 text-rose-800 border-rose-300'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {customer.kyc?.status === 'verified'
-                            ? kycUi.verifiedBadge
-                            : customer.kyc?.status === 'pending'
-                            ? kycUi.pendingBadge
-                            : customer.kyc?.status === 'rejected'
-                            ? kycUi.rejectedBadge
-                            : kycUi.unverifiedBadge}
-                        </span>
-                      </td>
-
-                      <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-600 max-w-[160px] truncate">
-                        {banks.length > 0
-                          ? `${banks[0].bankName} · ${banks[0].accountNumber}`
-                          : '-'}
-                      </td>
-
-                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                        <span className="font-mono-tabular font-bold text-slate-900">
-                          {stats.count} {t.ordersUnit}
-                        </span>
-                        <span className="block text-[10px] font-mono-tabular text-sky-800">
-                          {formatPrice(stats.totalSpent)}
-                        </span>
+                      <td className="px-2 py-2.5 text-center">
+                        {isCustomerOnline ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            <span>ອອນລາຍ</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold max-w-full truncate">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                            <span className="truncate">ອອບລາຍ</span>
+                          </span>
+                        )}
                       </td>
 
                       <td
                         onClick={(e) => e.stopPropagation()}
-                        className="px-3.5 py-2.5 text-right whitespace-nowrap"
+                        className="px-2.5 py-2.5 text-right"
                       >
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setInspectedCustomerId(customer.customerId)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>ລາຍລະອຽດ</span>
-                          </button>
-                          {onAdminUpdateCustomer && (
-                            <button
-                              type="button"
-                              onClick={() => openEditCustomerModal(customer)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold cursor-pointer"
-                            >
-                              <Edit3 className="w-3 h-3" />
-                              <span>ແກ້ໄຂ</span>
-                            </button>
-                          )}
-                          {customer.kyc && onAdminUpdateCustomerKyc && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setKycModalCustomer(customer);
-                                setKycDraft({ ...customer.kyc! });
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer"
-                            >
-                              <ShieldCheck className="w-3 h-3" />
-                              <span>KYC</span>
-                            </button>
-                          )}
-                          {onDeleteCustomer && (
-                            <button
-                              type="button"
-                              disabled={busyCustomerActionId === customer.customerId}
-                              onClick={() => {
-                                setDeleteError(null);
-                                setDeleteModalCustomer(customer);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>ລຶບ</span>
-                            </button>
-                          )}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setInspectedCustomerId(customer.customerId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" />
+                          <span>ລາຍລະອຽດ</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1214,10 +1171,15 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
         (() => {
           const customer = mergedCustomers.find((c) => c.customerId === inspectedCustomerId);
           if (!customer) return null;
-          const stats = orderStatsByCustomer[customer.customerId] || {
-            count: 0,
-            totalSpent: 0,
-          };
+          const isOwner = isPrimaryOwnerCustomer(customer);
+          const displayId = resolveDisplayCustomerId(customer);
+          const stats =
+            (isOwner
+              ? orderStatsByCustomer[PRIMARY_ADMIN_MEMBER_ID]
+              : orderStatsByCustomer[customer.customerId]) || {
+              count: 0,
+              totalSpent: 0,
+            };
           const banks = customer.bankAccounts || [];
           const isResetting = resetTargetId === customer.customerId;
           const wasReset = resetSuccessId === customer.customerId;
@@ -1249,7 +1211,7 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                         {customer.fullName}
                       </h4>
                       <p className="text-xs text-sky-100 font-mono-tabular truncate">
-                        {customer.customerId} · {customer.phone} · ສະໝັກເມື່ອ {customer.registeredAt || '-'}
+                        {displayId} · {customer.phone} · ສະໝັກເມື່ອ {customer.registeredAt || '-'}
                       </p>
                     </div>
                   </div>
@@ -1263,6 +1225,15 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                 </div>
 
                 <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                  {isOwner && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold flex items-center gap-2">
+                      <Lock className="w-4 h-4 shrink-0" />
+                      <span>
+                        ບັນຊີຫຼັກ ({PRIMARY_ADMIN_MEMBER_ID}) ຖືກລັອກໄວ້ຖາວອນ — ບໍ່ສາມາດລຶບ ຫຼື ບລັອກໄດ້
+                      </span>
+                    </div>
+                  )}
+
                   {/* Quick Action Toolbar */}
                   <div className="flex flex-wrap items-center gap-2">
                     {onAdminUpdateCustomer && (
@@ -1305,7 +1276,7 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                         <span>ປະຫວັດຄຳສັ່ງຊື້ ({stats.count})</span>
                       </button>
                     )}
-                    {onToggleBlockCustomer && (
+                    {!isOwner && onToggleBlockCustomer && (
                       <button
                         type="button"
                         disabled={busyCustomerActionId === customer.customerId}
@@ -1329,7 +1300,7 @@ export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({
                         )}
                       </button>
                     )}
-                    {onDeleteCustomer && (
+                    {!isOwner && onDeleteCustomer && (
                       <button
                         type="button"
                         disabled={busyCustomerActionId === customer.customerId}

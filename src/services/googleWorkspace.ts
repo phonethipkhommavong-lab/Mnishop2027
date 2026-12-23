@@ -861,6 +861,14 @@ export async function sendAdminApprovedConfirmationGmail(
   await handleApiResponse(res);
 }
 
+function sanitizeSheetTabName(raw: string, fallback: string): string {
+  const cleaned = String(raw || '')
+    .replace(/[\[\]:*?/\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (cleaned || fallback).slice(0, 95);
+}
+
 export async function exportFinanceReportToSheet(
   accessToken: string,
   spreadsheetId: string,
@@ -871,21 +879,92 @@ export async function exportFinanceReportToSheet(
     headers: string[];
     rows: (string | number)[][];
     summaryRows: (string | number)[][];
+    spreadsheetTitle?: string;
+    sheetTabName?: string;
+    rowStatuses?: Array<'completed' | 'cancelled' | 'expense'>;
+    productSalesRows?: Array<{
+      imageUrl: string;
+      name: string;
+      qtySold: number;
+      cancelledQty: number;
+      revenue: number;
+    }>;
   }
 ): Promise<{ tabName: string; spreadsheetUrl: string }> {
-  const tabName = 'FinanceReport';
+  const tabName = sanitizeSheetTabName(
+    payload.sheetTabName || 'ລາຍງານການເງິນ',
+    'ລາຍງານການເງິນ'
+  );
+  const hasProducts =
+    Array.isArray(payload.productSalesRows) && payload.productSalesRows.length > 0;
+  const productTabName = 'ສະຫຼຸບຍອດຂາຍສິນຄ້າ';
+
   const inspectRes = await fetch(
-    `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`,
+    `${SHEETS_BASE}/${encodeURIComponent(
+      spreadsheetId
+    )}?fields=properties.title,sheets.properties(sheetId,title)`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }
   );
   const inspected = (await handleApiResponse(inspectRes)) as {
-    sheets?: Array<{ properties?: { title?: string } }>;
+    properties?: { title?: string };
+    sheets?: Array<{ properties?: { sheetId?: number; title?: string } }>;
   };
-  const titles = (inspected.sheets || []).map((s) => s.properties?.title || '');
-  if (!titles.includes(tabName)) {
-    const addTabRes = await fetch(
+
+  const sheetMap = new Map<string, number>();
+  (inspected.sheets || []).forEach((s) => {
+    const title = s.properties?.title;
+    const sheetId = s.properties?.sheetId;
+    if (typeof title === 'string' && typeof sheetId === 'number') {
+      sheetMap.set(title, sheetId);
+    }
+  });
+
+  const setupRequests: Array<Record<string, unknown>> = [];
+
+  // Auto-name spreadsheet file if empty or untitled (or default placeholder)
+  const currentTitle = String(inspected.properties?.title || '').trim();
+  const desiredFileTitle = String(
+    payload.spreadsheetTitle || 'ລະບົບໄຟແນນ - ລາຍງານການເງິນ Mini Shop'
+  ).trim();
+  if (
+    desiredFileTitle &&
+    (!currentTitle ||
+      /^untitled/i.test(currentTitle) ||
+      currentTitle.toLowerCase() === 'spreadsheet')
+  ) {
+    setupRequests.push({
+      updateSpreadsheetProperties: {
+        properties: { title: desiredFileTitle },
+        fields: 'title',
+      },
+    });
+  }
+
+  if (!sheetMap.has(tabName)) {
+    setupRequests.push({
+      addSheet: {
+        properties: {
+          title: tabName,
+          gridProperties: { frozenRowCount: 4 },
+        },
+      },
+    });
+  }
+  if (hasProducts && !sheetMap.has(productTabName)) {
+    setupRequests.push({
+      addSheet: {
+        properties: {
+          title: productTabName,
+          gridProperties: { frozenRowCount: 4 },
+        },
+      },
+    });
+  }
+
+  if (setupRequests.length > 0) {
+    const setupRes = await fetch(
       `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
       {
         method: 'POST',
@@ -893,15 +972,26 @@ export async function exportFinanceReportToSheet(
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          requests: [{ addSheet: { properties: { title: tabName } } }],
-        }),
+        body: JSON.stringify({ requests: setupRequests }),
       }
     );
-    await handleApiResponse(addTabRes);
+    const setupData = (await handleApiResponse(setupRes)) as {
+      replies?: Array<{
+        addSheet?: { properties?: { sheetId?: number; title?: string } };
+      }>;
+    };
+    (setupData.replies || []).forEach((rep) => {
+      const p = rep?.addSheet?.properties;
+      if (typeof p?.title === 'string' && typeof p?.sheetId === 'number') {
+        sheetMap.set(p.title, p.sheetId);
+      }
+    });
   }
 
-  // Clear existing contents in FinanceReport tab before writing fresh report
+  const mainSheetId = sheetMap.get(tabName);
+  const productSheetId = sheetMap.get(productTabName);
+
+  // Clear existing contents in both tabs before writing fresh styled report
   await fetch(
     `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
       `${tabName}!A1:Z2000`
@@ -912,9 +1002,28 @@ export async function exportFinanceReportToSheet(
     }
   ).catch(() => {});
 
+  if (hasProducts) {
+    await fetch(
+      `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+        `${productTabName}!A1:H2000`
+      )}:clear`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    ).catch(() => {});
+  }
+
+  const colCount = Math.max(payload.headers.length, 6);
+  const exportedAtLabel = new Date().toLocaleString('lo-LA');
+
   const values: (string | number)[][] = [
-    [payload.reportTitle, '', '', '', '', '', '', '', ''],
-    [`ຊ່ວງເວລາ: ${payload.dateRangeLabel}`, `ໝວດລາຍງານ: ${payload.categoryLabel}`, `ສົ່ງອອກເມື່ອ: ${new Date().toLocaleString('lo-LA')}`],
+    [payload.reportTitle],
+    [
+      `ຊ່ວງເວລາ: ${payload.dateRangeLabel}`,
+      `ໝວດລາຍງານ: ${payload.categoryLabel}`,
+      `ສົ່ງອອກເມື່ອ: ${exportedAtLabel}`,
+    ],
     [],
     payload.headers,
     ...payload.rows,
@@ -937,9 +1046,501 @@ export async function exportFinanceReportToSheet(
   );
   await handleApiResponse(writeRes);
 
+  if (hasProducts) {
+    const productValues: (string | number)[][] = [
+      ['ສະຫຼຸບຍອດຂາຍລາຍສິນຄ້າ (Product Sales Summary)'],
+      [
+        `ຊ່ວງເວລາ: ${payload.dateRangeLabel}`,
+        `ຈຳນວນສິນຄ້າ: ${payload.productSalesRows!.length} ລາຍການ`,
+        `ສົ່ງອອກເມື່ອ: ${exportedAtLabel}`,
+      ],
+      [],
+      ['ຮູບສິນຄ້າ', 'ຊື່ສິນຄ້າ', 'ຈຳນວນຂາຍໄດ້ (ຊິ້ນ)', 'ຈຳນວນຍົກເລີກ (ຊິ້ນ)', 'ຍອດຂາຍລວມ (ກີບ)'],
+      ...payload.productSalesRows!.map((item) => {
+        const cleanUrl = String(item.imageUrl || '').trim();
+        const imgFormula = /^https?:\/\//i.test(cleanUrl)
+          ? `=IMAGE("${cleanUrl.replace(/"/g, '""')}", 1)`
+          : '—';
+        return [
+          imgFormula,
+          item.name,
+          item.qtySold,
+          item.cancelledQty,
+          item.revenue,
+        ];
+      }),
+    ];
+
+    const writeProdRes = await fetch(
+      `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+        `${productTabName}!A1`
+      )}?valueInputOption=USER_ENTERED`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ values: productValues }),
+      }
+    );
+    await handleApiResponse(writeProdRes);
+  }
+
+  // Professional styling via Google Sheets batchUpdate
+  const styleRequests: Array<Record<string, unknown>> = [];
+  const color = (r: number, g: number, b: number) => ({
+    red: r / 255,
+    green: g / 255,
+    blue: b / 255,
+  });
+  const thinBorder = {
+    style: 'SOLID',
+    color: color(203, 213, 225), // #CBD5E1
+  };
+  const headerBorder = {
+    style: 'SOLID_MEDIUM',
+    color: color(12, 74, 110), // #0C4A6E
+  };
+
+  const addGridBorders = (
+    sheetId: number,
+    startRow: number,
+    endRow: number,
+    startCol: number,
+    endCol: number
+  ) => {
+    styleRequests.push({
+      updateBorders: {
+        range: {
+          sheetId,
+          startRowIndex: startRow,
+          endRowIndex: endRow,
+          startColumnIndex: startCol,
+          endColumnIndex: endCol,
+        },
+        top: headerBorder,
+        bottom: headerBorder,
+        left: thinBorder,
+        right: thinBorder,
+        innerHorizontal: thinBorder,
+        innerVertical: thinBorder,
+      },
+    });
+  };
+
+  if (typeof mainSheetId === 'number') {
+    const dataStartRow = 4; // 0-indexed Row 5
+    const dataEndRow = dataStartRow + payload.rows.length;
+    const summaryStartRow = dataEndRow + 1;
+    const summaryEndRow = summaryStartRow + payload.summaryRows.length;
+
+    // Reset old merges and freeze top 4 rows
+    styleRequests.push({
+      unmergeCells: {
+        range: { sheetId: mainSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 15 },
+      },
+    });
+    styleRequests.push({
+      updateSheetProperties: {
+        properties: {
+          sheetId: mainSheetId,
+          gridProperties: { frozenRowCount: 4 },
+        },
+        fields: 'gridProperties.frozenRowCount',
+      },
+    });
+    // Merge title banner row
+    styleRequests.push({
+      mergeCells: {
+        range: { sheetId: mainSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: colCount },
+        mergeType: 'MERGE_ALL',
+      },
+    });
+    // Title banner style (#083344 deep cyan-navy)
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: mainSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: colCount },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(8, 51, 68),
+            horizontalAlignment: 'LEFT',
+            verticalAlignment: 'MIDDLE',
+            textFormat: {
+              foregroundColor: color(255, 255, 255),
+              bold: true,
+              fontSize: 13,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,textFormat)',
+      },
+    });
+    // Metadata row 2 style (#ECFEFF ice cyan)
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: mainSheetId, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: colCount },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(236, 254, 255),
+            verticalAlignment: 'MIDDLE',
+            textFormat: {
+              foregroundColor: color(12, 74, 110),
+              bold: true,
+              fontSize: 10,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,verticalAlignment,textFormat)',
+      },
+    });
+    // Table Header row 4 style (#0284C7 aqua cyan)
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: mainSheetId, startRowIndex: 3, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: colCount },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(2, 132, 199),
+            horizontalAlignment: 'CENTER',
+            verticalAlignment: 'MIDDLE',
+            wrapStrategy: 'WRAP',
+            textFormat: {
+              foregroundColor: color(255, 255, 255),
+              bold: true,
+              fontSize: 10,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,wrapStrategy,textFormat)',
+      },
+    });
+
+    // Clear previous row background fills in data area then apply zebra & status tints
+    if (payload.rows.length > 0) {
+      styleRequests.push({
+        repeatCell: {
+          range: { sheetId: mainSheetId, startRowIndex: dataStartRow, endRowIndex: dataEndRow, startColumnIndex: 0, endColumnIndex: colCount },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: color(255, 255, 255),
+              verticalAlignment: 'MIDDLE',
+              wrapStrategy: 'WRAP',
+              textFormat: {
+                foregroundColor: color(15, 23, 42),
+                bold: false,
+                fontSize: 10,
+                fontFamily: 'Noto Sans Lao',
+              },
+            },
+          },
+          fields: 'userEnteredFormat(backgroundColor,verticalAlignment,wrapStrategy,textFormat)',
+        },
+      });
+
+      payload.rows.forEach((_row, idx) => {
+        const status = payload.rowStatuses?.[idx];
+        const rowIdx = dataStartRow + idx;
+        if (status === 'cancelled') {
+          styleRequests.push({
+            repeatCell: {
+              range: { sheetId: mainSheetId, startRowIndex: rowIdx, endRowIndex: rowIdx + 1, startColumnIndex: 0, endColumnIndex: colCount },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: color(255, 241, 242), // #FFF1F2
+                  textFormat: {
+                    foregroundColor: color(159, 18, 57), // #9F1239
+                    fontFamily: 'Noto Sans Lao',
+                    fontSize: 10,
+                  },
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat)',
+            },
+          });
+        } else if (status === 'expense') {
+          styleRequests.push({
+            repeatCell: {
+              range: { sheetId: mainSheetId, startRowIndex: rowIdx, endRowIndex: rowIdx + 1, startColumnIndex: 0, endColumnIndex: colCount },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: color(255, 247, 237), // warm amber-rose tint
+                },
+              },
+              fields: 'userEnteredFormat.backgroundColor',
+            },
+          });
+        } else if (idx % 2 === 1) {
+          styleRequests.push({
+            repeatCell: {
+              range: { sheetId: mainSheetId, startRowIndex: rowIdx, endRowIndex: rowIdx + 1, startColumnIndex: 0, endColumnIndex: colCount },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: color(248, 250, 252), // #F8FAFC zebra
+                },
+              },
+              fields: 'userEnteredFormat.backgroundColor',
+            },
+          });
+        }
+      });
+
+      addGridBorders(mainSheetId, 3, dataEndRow, 0, colCount);
+    }
+
+    // Summary block styling (#E0F2FE soft sky fill)
+    if (payload.summaryRows.length > 0) {
+      styleRequests.push({
+        repeatCell: {
+          range: { sheetId: mainSheetId, startRowIndex: summaryStartRow, endRowIndex: summaryEndRow, startColumnIndex: 0, endColumnIndex: Math.min(colCount, 4) },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: color(224, 242, 254),
+              verticalAlignment: 'MIDDLE',
+              textFormat: {
+                foregroundColor: color(12, 74, 110),
+                bold: true,
+                fontSize: 10,
+                fontFamily: 'Noto Sans Lao',
+              },
+            },
+          },
+          fields: 'userEnteredFormat(backgroundColor,verticalAlignment,textFormat)',
+        },
+      });
+      addGridBorders(mainSheetId, summaryStartRow, summaryEndRow, 0, Math.min(colCount, 4));
+    }
+
+    // Row heights
+    styleRequests.push({
+      updateDimensionProperties: {
+        range: { sheetId: mainSheetId, dimension: 'ROWS', startIndex: 0, endIndex: 1 },
+        properties: { pixelSize: 38 },
+        fields: 'pixelSize',
+      },
+    });
+    styleRequests.push({
+      updateDimensionProperties: {
+        range: { sheetId: mainSheetId, dimension: 'ROWS', startIndex: 1, endIndex: 2 },
+        properties: { pixelSize: 26 },
+        fields: 'pixelSize',
+      },
+    });
+    styleRequests.push({
+      updateDimensionProperties: {
+        range: { sheetId: mainSheetId, dimension: 'ROWS', startIndex: 3, endIndex: 4 },
+        properties: { pixelSize: 34 },
+        fields: 'pixelSize',
+      },
+    });
+    if (payload.rows.length > 0) {
+      styleRequests.push({
+        updateDimensionProperties: {
+          range: { sheetId: mainSheetId, dimension: 'ROWS', startIndex: dataStartRow, endIndex: dataEndRow },
+          properties: { pixelSize: 28 },
+          fields: 'pixelSize',
+        },
+      });
+    }
+
+    // Column widths tailored to headers
+    const widths = [155, 130, 105, 145, 250, 230, 125, 125, 125, 125, 135];
+    for (let c = 0; c < colCount; c += 1) {
+      styleRequests.push({
+        updateDimensionProperties: {
+          range: { sheetId: mainSheetId, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 },
+          properties: { pixelSize: widths[c] || 130 },
+          fields: 'pixelSize',
+        },
+      });
+    }
+  }
+
+  // Product Sales Summary Tab Styling (taller 56px rows for =IMAGE thumbnails!)
+  if (hasProducts && typeof productSheetId === 'number') {
+    const pCount = payload.productSalesRows!.length;
+    const pCols = 5;
+    styleRequests.push({
+      unmergeCells: {
+        range: { sheetId: productSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: pCols },
+      },
+    });
+    styleRequests.push({
+      updateSheetProperties: {
+        properties: { sheetId: productSheetId, gridProperties: { frozenRowCount: 4 } },
+        fields: 'gridProperties.frozenRowCount',
+      },
+    });
+    styleRequests.push({
+      mergeCells: {
+        range: { sheetId: productSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: pCols },
+        mergeType: 'MERGE_ALL',
+      },
+    });
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: productSheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: pCols },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(8, 51, 68),
+            horizontalAlignment: 'LEFT',
+            verticalAlignment: 'MIDDLE',
+            textFormat: {
+              foregroundColor: color(255, 255, 255),
+              bold: true,
+              fontSize: 13,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,textFormat)',
+      },
+    });
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: productSheetId, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: pCols },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(236, 254, 255),
+            verticalAlignment: 'MIDDLE',
+            textFormat: {
+              foregroundColor: color(12, 74, 110),
+              bold: true,
+              fontSize: 10,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,verticalAlignment,textFormat)',
+      },
+    });
+    styleRequests.push({
+      repeatCell: {
+        range: { sheetId: productSheetId, startRowIndex: 3, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: pCols },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: color(2, 132, 199),
+            horizontalAlignment: 'CENTER',
+            verticalAlignment: 'MIDDLE',
+            wrapStrategy: 'WRAP',
+            textFormat: {
+              foregroundColor: color(255, 255, 255),
+              bold: true,
+              fontSize: 10,
+              fontFamily: 'Noto Sans Lao',
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,wrapStrategy,textFormat)',
+      },
+    });
+
+    if (pCount > 0) {
+      styleRequests.push({
+        repeatCell: {
+          range: { sheetId: productSheetId, startRowIndex: 4, endRowIndex: 4 + pCount, startColumnIndex: 0, endColumnIndex: pCols },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: color(255, 255, 255),
+              verticalAlignment: 'MIDDLE',
+              wrapStrategy: 'WRAP',
+              textFormat: {
+                foregroundColor: color(15, 23, 42),
+                fontSize: 10,
+                fontFamily: 'Noto Sans Lao',
+              },
+            },
+          },
+          fields: 'userEnteredFormat(backgroundColor,verticalAlignment,wrapStrategy,textFormat)',
+        },
+      });
+      // Center image column & format revenue column as currency number
+      styleRequests.push({
+        repeatCell: {
+          range: { sheetId: productSheetId, startRowIndex: 4, endRowIndex: 4 + pCount, startColumnIndex: 0, endColumnIndex: 1 },
+          cell: { userEnteredFormat: { horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE' } },
+          fields: 'userEnteredFormat(horizontalAlignment,verticalAlignment)',
+        },
+      });
+      styleRequests.push({
+        repeatCell: {
+          range: { sheetId: productSheetId, startRowIndex: 4, endRowIndex: 4 + pCount, startColumnIndex: 4, endColumnIndex: 5 },
+          cell: {
+            userEnteredFormat: {
+              horizontalAlignment: 'RIGHT',
+              numberFormat: { type: 'NUMBER', pattern: '#,##0' },
+              textFormat: { bold: true, foregroundColor: color(6, 95, 70), fontFamily: 'Noto Sans Lao', fontSize: 10 },
+            },
+          },
+          fields: 'userEnteredFormat(horizontalAlignment,numberFormat,textFormat)',
+        },
+      });
+      for (let i = 1; i < pCount; i += 2) {
+        styleRequests.push({
+          repeatCell: {
+            range: { sheetId: productSheetId, startRowIndex: 4 + i, endRowIndex: 5 + i, startColumnIndex: 0, endColumnIndex: pCols },
+            cell: { userEnteredFormat: { backgroundColor: color(248, 250, 252) } },
+            fields: 'userEnteredFormat.backgroundColor',
+          },
+        });
+      }
+      addGridBorders(productSheetId, 3, 4 + pCount, 0, pCols);
+      styleRequests.push({
+        updateDimensionProperties: {
+          range: { sheetId: productSheetId, dimension: 'ROWS', startIndex: 4, endIndex: 4 + pCount },
+          properties: { pixelSize: 56 },
+          fields: 'pixelSize',
+        },
+      });
+    }
+
+    const pWidths = [78, 290, 140, 140, 170];
+    pWidths.forEach((px, ci) => {
+      styleRequests.push({
+        updateDimensionProperties: {
+          range: { sheetId: productSheetId, dimension: 'COLUMNS', startIndex: ci, endIndex: ci + 1 },
+          properties: { pixelSize: px },
+          fields: 'pixelSize',
+        },
+      });
+    });
+    styleRequests.push({
+      updateDimensionProperties: {
+        range: { sheetId: productSheetId, dimension: 'ROWS', startIndex: 0, endIndex: 1 },
+        properties: { pixelSize: 38 },
+        fields: 'pixelSize',
+      },
+    });
+    styleRequests.push({
+      updateDimensionProperties: {
+        range: { sheetId: productSheetId, dimension: 'ROWS', startIndex: 3, endIndex: 4 },
+        properties: { pixelSize: 34 },
+        fields: 'pixelSize',
+      },
+    });
+  }
+
+  if (styleRequests.length > 0) {
+    await fetch(
+      `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: styleRequests }),
+      }
+    ).catch(() => {});
+  }
+
+  const gidSuffix = typeof mainSheetId === 'number' ? `#gid=${mainSheetId}` : '';
   return {
     tabName,
-    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`,
+    spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${gidSuffix}`,
   };
 }
+
 

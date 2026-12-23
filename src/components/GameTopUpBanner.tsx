@@ -35,6 +35,7 @@ import {
 } from '../data/brandLogos';
 import {
   DEFAULT_GAME_PAYMENT_FIELDS,
+  isRemovedSampleGameTopUpItem,
   SAMPLE_GAME_TOPUP_ITEMS,
 } from '../data/gameTopUpSamples';
 import { useCurrency } from '../context/CurrencyContext';
@@ -92,7 +93,7 @@ export function normalizeGameTopUpList(
   incoming?: GameTopUpItem[] | null
 ): GameTopUpItem[] {
   if (!Array.isArray(incoming) || incoming.length === 0) {
-    return GAME_TOPUP_LIST;
+    return [];
   }
 
   const normalized: GameTopUpItem[] = [];
@@ -100,6 +101,7 @@ export function normalizeGameTopUpList(
 
   for (const raw of incoming) {
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') continue;
+    if (isRemovedSampleGameTopUpItem(raw)) continue;
     const mappedId = raw.id === 'pubg' ? 'pubg-mobile' : raw.id;
     if (seenIds.has(mappedId)) continue;
     seenIds.add(mappedId);
@@ -141,7 +143,7 @@ export function normalizeGameTopUpList(
     }
   }
 
-  return normalized.length > 0 ? normalized : GAME_TOPUP_LIST;
+  return normalized;
 }
 
 interface GameTopUpBannerProps {

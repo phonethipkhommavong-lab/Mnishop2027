@@ -1,5 +1,8 @@
 import { AppLanguage, OrderRecord, Product, StoreProfile } from '../types/shop';
-import { SAMPLE_GAME_TOPUP_STORES } from './gameTopUpSamples';
+import {
+  REMOVED_SAMPLE_GAME_STORE_IDS,
+  SAMPLE_GAME_TOPUP_STORES,
+} from './gameTopUpSamples';
 import {
   getCachedOrdersSnapshot,
   getRealProductReviewStats,
@@ -32,8 +35,7 @@ export interface ProductStoreMeta {
   reviews: ProductReview[];
 }
 
-// All built-in sample general stores (st-01..st-36) are removed so only real user/admin-created
-// stores and Game Top-Up stores (SAMPLE_GAME_TOPUP_STORES) remain active.
+// All built-in sample general & game top-up stores are removed so only real user/admin-created stores remain active.
 export const SAMPLE_STORES: SampleStore[] = [];
 
 const FALLBACK_VIRTUAL_STORE: StoreProfile = {
@@ -48,9 +50,10 @@ const FALLBACK_VIRTUAL_STORE: StoreProfile = {
   },
 };
 
-export const REMOVED_SAMPLE_STORE_IDS: ReadonlySet<string> = new Set(
-  Array.from({ length: 36 }, (_, i) => `st-${String(i + 1).padStart(2, '0')}`)
-);
+export const REMOVED_SAMPLE_STORE_IDS: ReadonlySet<string> = new Set([
+  ...Array.from({ length: 36 }, (_, i) => `st-${String(i + 1).padStart(2, '0')}`),
+  ...REMOVED_SAMPLE_GAME_STORE_IDS,
+]);
 
 function hashString(input: string): number {
   let hash = 2166136261;
@@ -196,7 +199,7 @@ export function getAllStores(): StoreProfile[] {
     (s) =>
       !baseIds.has(s.id) &&
       !deletedIds.has(s.id) &&
-      (s.shopType === 'game_topup' || !REMOVED_SAMPLE_STORE_IDS.has(s.id))
+      !REMOVED_SAMPLE_STORE_IDS.has(s.id)
   );
   return [...extraStores, ...mergedBase];
 }
@@ -247,7 +250,7 @@ export function applyRemoteStores(remoteStores: StoreProfile[]): StoreProfile[] 
       store &&
       typeof store.id === 'string' &&
       store.id &&
-      (store.shopType === 'game_topup' || !REMOVED_SAMPLE_STORE_IDS.has(store.id))
+      !REMOVED_SAMPLE_STORE_IDS.has(store.id)
     ) {
       const prev = overrides[store.id];
       // Non-destructive merge so minimal Firestore docs never erase bannerUrl/shopType/shopCode/isCustom

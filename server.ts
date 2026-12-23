@@ -2329,9 +2329,43 @@ function buildCustomerCookieHeader(
   )}; Path=/; Max-Age=${maxAgeSeconds}; ${attrs}`;
 }
 
+function isPrimaryOwnerCustomerRecord(
+  record?: {
+    customerId?: string | null;
+    phoneNormalized?: string | null;
+    phone?: string | null;
+  } | null
+): boolean {
+  if (!record) return false;
+  const cid = String(record.customerId || '').trim();
+  if (cid === DEFAULT_SINGLE_ADMIN_ID || cid === 'super_admin') return true;
+  return phonesMatch(
+    String(record.phoneNormalized || record.phone || ''),
+    DEFAULT_SINGLE_ADMIN_PHONE
+  );
+}
+
+function isProtectedAdminAccount(
+  id: string,
+  record?: Partial<ManagedAdminRecord> | null
+): boolean {
+  const cleanId = String(id || '').trim();
+  if (cleanId === 'super_admin' || cleanId === DEFAULT_SINGLE_ADMIN_ID) {
+    return true;
+  }
+  if (!record) return false;
+  if (String(record.adminId || '').trim() === DEFAULT_SINGLE_ADMIN_ID) return true;
+  return phonesMatch(
+    String(record.phoneNormalized || record.phone || ''),
+    DEFAULT_SINGLE_ADMIN_PHONE
+  );
+}
+
 function toPublicCustomerProfile(record: StoredCustomerRecord) {
   return {
-    customerId: record.customerId,
+    customerId: isPrimaryOwnerCustomerRecord(record)
+      ? DEFAULT_SINGLE_ADMIN_ID
+      : record.customerId,
     fullName: record.fullName,
     phone: record.phone,
     password: '',
@@ -2469,20 +2503,44 @@ function findCustomerByNormalizedPhone(
   return null;
 }
 
+function findCustomerRecordByIdOrOwner(
+  customerId: string
+): StoredCustomerRecord | null {
+  const clean = String(customerId || '').trim();
+  if (!clean) return null;
+  if (persistentDb.customers[clean]) return persistentDb.customers[clean];
+  if (clean === DEFAULT_SINGLE_ADMIN_ID || clean === 'super_admin') {
+    return findCustomerByNormalizedPhone(normalizePhoneDigits(DEFAULT_SINGLE_ADMIN_PHONE));
+  }
+  return null;
+}
+
 function isPhoneBlocked(phoneNormalized: string): boolean {
   if (!phoneNormalized) return false;
+  if (phonesMatch(phoneNormalized, DEFAULT_SINGLE_ADMIN_PHONE)) return false;
   for (const entry of Object.values(persistentDb.blockedPhones || {})) {
     if (entry && phonesMatch(entry.phoneNormalized, phoneNormalized)) {
       return true;
     }
   }
   const existing = findCustomerByNormalizedPhone(phoneNormalized);
+  if (existing && isPrimaryOwnerCustomerRecord(existing)) return false;
   return Boolean(existing?.blocked);
 }
 
 function getCustomerOrdersSorted(customerId: string): Record<string, unknown>[] {
+  const isOwner = customerId === DEFAULT_SINGLE_ADMIN_ID;
+  const ownerNorm = normalizePhoneDigits(DEFAULT_SINGLE_ADMIN_PHONE);
   return Object.values(persistentDb.orders)
-    .filter((o) => o && o.customerId === customerId)
+    .filter((o) => {
+      if (!o) return false;
+      if (o.customerId === customerId) return true;
+      if (isOwner) {
+        const orderPhone = normalizePhoneDigits(String(o.phone || o.customerPhone || ''));
+        if (orderPhone && phonesMatch(orderPhone, ownerNorm)) return true;
+      }
+      return false;
+    })
     .sort((a, b) => Number(b.orderTimestamp || 0) - Number(a.orderTimestamp || 0));
 }
 
@@ -2689,12 +2747,60 @@ function sanitizeVouchersForViewer(
   });
 }
 
+const REMOVED_SAMPLE_GAME_STORE_IDS_SERVER = new Set([
+  'store_game_vip_01',
+  'store_game_pro_02',
+  'store_game_hub_03',
+]);
+
+function isRemovedSampleGameStoreServer(storeId: unknown): boolean {
+  const clean = typeof storeId === 'string' ? storeId.trim() : '';
+  return Boolean(clean && REMOVED_SAMPLE_GAME_STORE_IDS_SERVER.has(clean));
+}
+
+function isRemovedSampleGameItemServer(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  if (isRemovedSampleGameStoreServer(obj.storeId)) return true;
+  const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+  return (
+    id.startsWith('store_game_vip_01-') ||
+    id.startsWith('store_game_pro_02-') ||
+    id.startsWith('store_game_hub_03-') ||
+    id.startsWith('game_vip_') ||
+    id.startsWith('game_pro_') ||
+    id.startsWith('game_hub_')
+  );
+}
+
+function filterOutRemovedSampleGameStores(stores?: unknown[]): unknown[] {
+  if (!Array.isArray(stores)) return [];
+  return stores.filter(
+    (s) =>
+      s &&
+      typeof s === 'object' &&
+      !isRemovedSampleGameStoreServer((s as Record<string, unknown>).id)
+  );
+}
+
+function filterOutRemovedSampleGameItems(items?: unknown[]): unknown[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((g) => !isRemovedSampleGameItemServer(g));
+}
+
 function sanitizeSharedForViewer(
   shared: SharedStorefrontDb,
   viewer: SharedViewerContext
 ): SharedStorefrontDb {
+  const cleanStores = filterOutRemovedSampleGameStores(shared.stores);
+  const cleanGameTopUps = filterOutRemovedSampleGameItems(shared.gameTopUps);
+
   if (viewer.viewerType === 'admin') {
-    return shared;
+    return {
+      ...shared,
+      stores: cleanStores,
+      gameTopUps: cleanGameTopUps,
+    };
   }
 
   let scopedChats: Record<string, unknown[]> | undefined = undefined;
@@ -2723,12 +2829,12 @@ function sanitizeSharedForViewer(
   }
 
   return {
-    stores: shared.stores || [],
+    stores: cleanStores,
     products: shared.products || [],
     bankSettings: shared.bankSettings,
     chats: scopedChats,
     vouchers: sanitizeVouchersForViewer(shared.vouchers, viewer),
-    gameTopUps: shared.gameTopUps || [],
+    gameTopUps: cleanGameTopUps,
     ads: shared.ads || [],
   };
 }
@@ -2951,7 +3057,7 @@ export function createApiApp(): express.Express {
 
   function isServerSampleStoreId(storeId: unknown): boolean {
     const clean = typeof storeId === 'string' ? storeId.trim() : '';
-    if (!clean || clean === 'minishop-official' || clean === 'store_game_vip_01') {
+    if (!clean || clean === 'minishop-official' || REMOVED_SAMPLE_GAME_STORE_IDS_SERVER.has(clean)) {
       return true;
     }
     return /^st-(?:0[1-9]|[12][0-9]|3[0-6])$/i.test(clean);
@@ -4325,6 +4431,12 @@ export function createApiApp(): express.Express {
     }
 
     if (body.status === 'active' || body.status === 'suspended') {
+      if (body.status === 'suspended' && isProtectedAdminAccount(record.id, record)) {
+        res.status(403).json({
+          error: 'ບໍ່ສາມາດລະງັບບັນຊີແອັດມິນຫຼັກ (Admin-2005) ໄດ້',
+        });
+        return;
+      }
       if (body.status === 'active' && record.status === 'pending_approval') {
         // Pending accounts must go through explicit /approve endpoint
         res.status(400).json({ error: 'ກະລຸນາກົດຢືນຢັນອະນຸມັດສິດດ້ວຍລະຫັດຜ່ານແອັດມິນຫຼັກກ່ອນເປີດໃຊ້ງານ' });
@@ -4367,8 +4479,11 @@ export function createApiApp(): express.Express {
     }
 
     const id = sanitizeShortString(req.params.id, 80);
-    if (!id || id === 'super_admin') {
-      res.status(400).json({ error: 'ບໍ່ສາມາດລົບບັນຊີແອັດມິນຫຼັກໄດ້' });
+    const existingAdmin = id ? persistentDb.managedAdmins[id] : null;
+    if (!id || isProtectedAdminAccount(id, existingAdmin)) {
+      res.status(403).json({
+        error: 'ບໍ່ສາມາດລຶບບັນຊີແອັດມິນຫຼັກ (Admin-2005) ໄດ້ — ບັນຊີນີ້ຖືກລັອກໄວ້ຖາວອນ',
+      });
       return;
     }
     delete persistentDb.managedAdmins[id];
@@ -4402,7 +4517,7 @@ export function createApiApp(): express.Express {
       });
       return;
     }
-    const record = persistentDb.customers[session.customerId];
+    const record = findCustomerRecordByIdOrOwner(session.customerId);
     if (!record) {
       res.json({
         authenticated: false,
@@ -4535,7 +4650,9 @@ export function createApiApp(): express.Express {
     }
 
     if (!record) {
-      const customerId = generateServerCustomerId();
+      const customerId = phonesMatch(verifiedPhone, DEFAULT_SINGLE_ADMIN_PHONE)
+        ? DEFAULT_SINGLE_ADMIN_ID
+        : generateServerCustomerId();
       const salt = crypto.randomBytes(16).toString('hex');
       const randomSecret = crypto.randomBytes(24).toString('hex');
       record = {
@@ -4654,7 +4771,9 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    const customerId = generateServerCustomerId();
+    const customerId = phonesMatch(phoneNormalized, DEFAULT_SINGLE_ADMIN_PHONE)
+      ? DEFAULT_SINGLE_ADMIN_ID
+      : generateServerCustomerId();
     const salt = crypto.randomBytes(16).toString('hex');
     const passwordHashHex = hashPasswordScrypt(password, salt);
 
@@ -5500,6 +5619,7 @@ export function createApiApp(): express.Express {
     return rawList
       .slice(0, 200)
       .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .filter((raw) => !isRemovedSampleGameItemServer(raw))
       .map((raw, idx) => {
         const id =
           sanitizeShortString(raw.id, 80).replace(/[^a-zA-Z0-9_-]/g, '') ||
@@ -6081,7 +6201,9 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    const customerId = generateServerCustomerId();
+    const customerId = phonesMatch(phoneNormalized, DEFAULT_SINGLE_ADMIN_PHONE)
+      ? DEFAULT_SINGLE_ADMIN_ID
+      : generateServerCustomerId();
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = hashPasswordScrypt(cleanPass, salt);
     const now = Date.now();
@@ -6149,7 +6271,7 @@ export function createApiApp(): express.Express {
       notification?: unknown;
     };
 
-    let record = persistentDb.customers[customerId];
+    let record = findCustomerRecordByIdOrOwner(customerId) || undefined;
     if (!record) {
       // Allow upserting local-only legacy customer into persistentDb when edited by Admin (no strict field blocking)
       const fullName = sanitizeShortString(body.fullName, 120) || 'ລູກຄ້າ Mini Shop';
@@ -6289,9 +6411,21 @@ export function createApiApp(): express.Express {
     const nextBlocked = Boolean(blocked);
     const incomingPhoneNorm = normalizePhoneDigits(sanitizeShortString(phone, 32));
     let record: StoredCustomerRecord | undefined =
-      persistentDb.customers[customerId];
+      findCustomerRecordByIdOrOwner(customerId) || undefined;
     if (!record && incomingPhoneNorm) {
       record = findCustomerByNormalizedPhone(incomingPhoneNorm) || undefined;
+    }
+    if (
+      nextBlocked &&
+      (customerId === DEFAULT_SINGLE_ADMIN_ID ||
+        customerId === 'super_admin' ||
+        isPrimaryOwnerCustomerRecord(record) ||
+        phonesMatch(incomingPhoneNorm, DEFAULT_SINGLE_ADMIN_PHONE))
+    ) {
+      res.status(403).json({
+        error: 'ບໍ່ສາມາດບລັອກບັນຊີຫຼັກ (Admin-2005) ໄດ້ — ບັນຊີນີ້ຖືກລັອກໄວ້ຖາວອນ',
+      });
+      return;
     }
     if (!record) {
       if (!incomingPhoneNorm) {
@@ -6370,7 +6504,17 @@ export function createApiApp(): express.Express {
     }
 
     const customerId = sanitizeShortString(req.params.customerId, 64);
-    const existing = persistentDb.customers[customerId];
+    const existing = findCustomerRecordByIdOrOwner(customerId);
+    if (
+      customerId === DEFAULT_SINGLE_ADMIN_ID ||
+      customerId === 'super_admin' ||
+      isPrimaryOwnerCustomerRecord(existing)
+    ) {
+      res.status(403).json({
+        error: 'ບໍ່ສາມາດລຶບບັນຊີຫຼັກ (Admin-2005) ໄດ້ — ບັນຊີນີ້ຖືກລັອກໄວ້ຖາວອນ',
+      });
+      return;
+    }
     if (existing) {
       // Remove any block entries on this phone so customer can register again normally
       if (persistentDb.blockedPhones) {
@@ -6380,7 +6524,7 @@ export function createApiApp(): express.Express {
           }
         }
       }
-      delete persistentDb.customers[customerId];
+      delete persistentDb.customers[existing.customerId];
       savePersistentDb();
     }
     broadcastRealtimeEvent('customer_deleted', { customerId });
@@ -6419,7 +6563,7 @@ export function createApiApp(): express.Express {
     const customerId = customerSession.customerId;
     const now = Date.now();
     const detectedDevice = detectDeviceFromUserAgent(req.headers['user-agent']);
-    const record = persistentDb.customers[customerId];
+    const record = findCustomerRecordByIdOrOwner(customerId);
     if (
       (record && (record.blocked || isPhoneBlocked(record.phoneNormalized))) ||
       (customerSession.phoneNormalized && isPhoneBlocked(customerSession.phoneNormalized))
@@ -6508,10 +6652,21 @@ export function createApiApp(): express.Express {
         res.status(401).json({ error: 'ລະຫັດຜ່ານແອັດມິນບໍ່ຖືກຕ້ອງ ກະລຸນາລອງໃໝ່' });
         return;
       }
+      const deletableIds = ids.filter((cid) => {
+        if (cid === DEFAULT_SINGLE_ADMIN_ID || cid === 'super_admin') return false;
+        const rec = findCustomerRecordByIdOrOwner(cid);
+        return !isPrimaryOwnerCustomerRecord(rec);
+      });
+      if (deletableIds.length === 0) {
+        res.status(403).json({
+          error: 'ບໍ່ສາມາດລຶບບັນຊີຫຼັກ (Admin-2005) ໄດ້ — ບັນຊີນີ້ຖືກລັອກໄວ້ຖາວອນ',
+        });
+        return;
+      }
       let deletedCount = 0;
-      for (const cid of ids) {
+      for (const cid of deletableIds) {
         const existing = persistentDb.customers[cid];
-        if (existing) {
+        if (existing && !isPrimaryOwnerCustomerRecord(existing)) {
           if (persistentDb.blockedPhones) {
             for (const [k, entry] of Object.entries(persistentDb.blockedPhones)) {
               if (entry && phonesMatch(entry.phoneNormalized, existing.phoneNormalized)) {
@@ -6536,8 +6691,9 @@ export function createApiApp(): express.Express {
       }
       let affected = 0;
       for (const cid of ids) {
-        const record = persistentDb.customers[cid];
+        const record = findCustomerRecordByIdOrOwner(cid);
         if (!record) continue;
+        if (nextBlocked && isPrimaryOwnerCustomerRecord(record)) continue;
         record.blocked = nextBlocked;
         record.blockedAt = nextBlocked ? new Date().toLocaleString('lo-LA') : undefined;
         record.updatedAt = Date.now();
@@ -7279,7 +7435,7 @@ export function createApiApp(): express.Express {
     }
 
     const customerId = sanitizeShortString(req.params.customerId, 64);
-    const record = persistentDb.customers[customerId];
+    const record = findCustomerRecordByIdOrOwner(customerId);
     if (!record) {
       res.status(404).json({ error: 'ບໍ່ພົບບັນຊີລູກຄ້າ' });
       return;

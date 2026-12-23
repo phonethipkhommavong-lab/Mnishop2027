@@ -125,6 +125,42 @@ export function isPhoneAdminUser(user: User | null | undefined): boolean {
   return user.email.trim().toLowerCase() === PRIMARY_ADMIN_AUTH_EMAIL;
 }
 
+export const PRIMARY_OWNER_EMAILS = new Set([
+  'phonethipkhommavong@gmail.com',
+  PRIMARY_ADMIN_AUTH_EMAIL.toLowerCase(),
+]);
+
+/**
+ * Returns true for BOTH the primary Admin account and the owner's primary Customer account
+ * (locked against deletion/blocking and always displayed as Admin-2005).
+ */
+export function isPrimaryOwnerCustomer(
+  customer?: {
+    customerId?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  } | null
+): boolean {
+  if (!customer) return false;
+  const cid = String(customer.customerId || '').trim();
+  if (cid === PRIMARY_ADMIN_MEMBER_ID || cid === 'super_admin') return true;
+  if (isAdminPhoneNumber(customer.phone)) return true;
+  const email = String(customer.email || '').trim().toLowerCase();
+  return Boolean(email && PRIMARY_OWNER_EMAILS.has(email));
+}
+
+export function resolveDisplayCustomerId(
+  customer?: {
+    customerId?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  } | null
+): string {
+  if (!customer) return '';
+  if (isPrimaryOwnerCustomer(customer)) return PRIMARY_ADMIN_MEMBER_ID;
+  return String(customer.customerId || '').trim();
+}
+
 /**
  * Generates a unique Customer ID formatted as CUS- + 7 random digits (e.g. CUS-9816329).
  */

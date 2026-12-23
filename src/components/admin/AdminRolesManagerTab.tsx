@@ -49,6 +49,20 @@ import {
   updateManagedAdminAccount,
 } from '../../services/adminAuthService';
 import { adminCreateFullShopOwnerOnServer } from '../../services/accountSyncService';
+import {
+  isAdminPhoneNumber,
+  PRIMARY_ADMIN_MEMBER_ID,
+} from '../../services/firebaseAuth';
+
+function isPrimaryAdminRow(acc: Partial<ManagedAdminAccount> | null | undefined): boolean {
+  if (!acc) return false;
+  return Boolean(
+    acc.isSuperAdmin ||
+      acc.id === 'super_admin' ||
+      acc.adminId === PRIMARY_ADMIN_MEMBER_ID ||
+      isAdminPhoneNumber(acc.phone)
+  );
+}
 
 const MANAGED_ADMINS_CACHE_KEY = 'minishop_managed_admins_cache_v1';
 
@@ -1298,23 +1312,20 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] text-left text-xs border-collapse">
+        <div className="w-full overflow-x-hidden">
+          <table className="w-full text-left text-xs border-collapse table-fixed">
             <thead className="bg-[#F8FCFF] text-slate-600 border-b border-sky-100">
               <tr>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ຊື່ / ຕຳແໜ່ງ</th>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ID / ລະຫັດຮ້ານ</th>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ເບີໂທ</th>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ຮ້ານຄ້າ (ຄລິກເພື່ອເຂົ້າຫຼັງບ້ານ)</th>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ທະນາຄານ</th>
-                <th className="px-3.5 py-2.5 font-bold whitespace-nowrap">ສະຖານະ</th>
-                <th className="px-3.5 py-2.5 font-bold text-right whitespace-nowrap">ຈັດການ</th>
+                <th className="px-3 py-2.5 font-bold">ຊື່ / ຕຳແໜ່ງ</th>
+                <th className="px-2.5 py-2.5 font-bold">ເບີໂທ / ຮ້ານຄ້າ</th>
+                <th className="px-2 py-2.5 font-bold w-24 sm:w-28 text-center">ສະຖານະ</th>
+                <th className="px-3 py-2.5 font-bold w-24 sm:w-28 text-right">ລາຍລະອຽດ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {unifiedDirectoryRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={4} className="px-5 py-8 text-center text-xs text-slate-500">
                     ບໍ່ພົບລາຍຊື່ແອັດມິນ ຫຼື ຮ້ານຄ້າທີ່ຄົ້ນຫາ
                   </td>
                 </tr>
@@ -1322,21 +1333,22 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                 unifiedDirectoryRows.map((row) => {
                   const acc = row.account;
                   const isOwnerRole = row.kind === 'store';
-                  const canImpersonate = Boolean(isSuperAdmin && isOwnerRole && acc.storeId);
+                  const isPrimary = isPrimaryAdminRow(acc);
+                  const displayId = isPrimary
+                    ? PRIMARY_ADMIN_MEMBER_ID
+                    : acc.shopCode || acc.adminId;
                   return (
                     <tr
                       key={row.rowKey}
-                      onClick={() => {
-                        if (canImpersonate) {
-                          handleEnterStoreBackend(acc);
-                        } else if (row.hasServerAccount) {
-                          setInspectedAccount(acc);
-                        }
-                      }}
-                      className="hover:bg-sky-50/70 transition-colors cursor-pointer"
+                      onClick={() => setInspectedAccount(acc)}
+                      className={`transition-colors cursor-pointer ${
+                        isPrimary
+                          ? 'bg-sky-50/50 hover:bg-sky-50'
+                          : 'hover:bg-sky-50/70'
+                      }`}
                     >
-                      <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td className="px-3 py-2.5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
                           {acc.logoUrl ? (
                             <img
                               src={acc.logoUrl}
@@ -1352,113 +1364,84 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
                               )}
                             </div>
                           )}
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 max-w-[170px] truncate">
-                              {acc.displayName}
-                            </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <p className="font-bold text-slate-900 truncate">
+                                {acc.displayName}
+                              </p>
+                              {isPrimary && (
+                                <Lock
+                                  className="w-3 h-3 text-amber-600 shrink-0"
+                                  aria-label="ບັນຊີຫຼັກຖືກລັອກ"
+                                />
+                              )}
+                            </div>
                             <div className="flex items-center gap-1 flex-wrap mt-0.5">
                               <span
-                                className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  acc.isSuperAdmin
+                                className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                  isPrimary
                                     ? 'bg-indigo-100 text-indigo-800'
                                     : isOwnerRole
                                     ? 'bg-amber-100 text-amber-800'
                                     : 'bg-sky-100 text-sky-800'
                                 }`}
                               >
-                                {acc.isSuperAdmin
-                                  ? 'ແອັດມິນຫຼັກ (Super Admin)'
+                                {isPrimary
+                                  ? 'ແອັດມິນຫຼັກ'
                                   : isOwnerRole
-                                  ? 'ຮ້ານຄ້າ'
+                                  ? acc.shopType === 'game_topup'
+                                    ? 'ຮ້ານເຕີມເກມ'
+                                    : 'ຮ້ານຄ້າ'
                                   : 'ແອັດມິນ'}
                               </span>
-                              {isOwnerRole && (
-                                <span
-                                  className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                    acc.shopType === 'game_topup'
-                                      ? 'bg-indigo-100 text-indigo-800'
-                                      : 'bg-sky-50 text-sky-700'
-                                  }`}
-                                >
-                                  {acc.shopType === 'game_topup' ? 'ຮ້ານເຕີມເກມ' : 'ຮ້ານທົ່ວໄປ'}
-                                </span>
-                              )}
+                              <span className="font-mono-tabular text-[10px] font-bold text-sky-900 truncate">
+                                {displayId}
+                              </span>
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap font-mono-tabular font-bold text-sky-900">
-                        {acc.shopCode || acc.adminId}
+
+                      <td className="px-2.5 py-2.5 min-w-0">
+                        <p className="font-mono-tabular font-semibold text-slate-800 truncate">
+                          {acc.phone || '-'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {isOwnerRole
+                            ? acc.storeName || acc.storeId || '-'
+                            : 'ທັງລະບົບ'}
+                        </p>
                       </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap font-mono-tabular text-slate-700">
-                        {acc.phone || '-'}
-                      </td>
-                      <td
-                        className="px-3.5 py-2.5 whitespace-nowrap max-w-[210px]"
-                        onClick={(e) => {
-                          if (canImpersonate) {
-                            e.stopPropagation();
-                            handleEnterStoreBackend(acc);
-                          }
-                        }}
-                      >
-                        {isOwnerRole ? (
-                          <button
-                            type="button"
-                            disabled={!canImpersonate}
-                            onClick={() => canImpersonate && handleEnterStoreBackend(acc)}
-                            title="ຄລິກເພື່ອເຂົ້າຫຼັງບ້ານຮ້ານນີ້ທັນທີ (ບໍ່ຕ້ອງໃສ່ລະຫັດຜ່ານ)"
-                            className="inline-flex items-center gap-1.5 font-extrabold text-indigo-700 hover:text-indigo-900 hover:underline max-w-[200px] truncate cursor-pointer disabled:text-slate-800 disabled:no-underline disabled:cursor-default"
-                          >
-                            <Store className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
-                            <span className="truncate">{acc.storeName || acc.storeId || '-'}</span>
-                          </button>
-                        ) : (
-                          <span className="text-slate-600 font-medium">ທັງລະບົບ</span>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-600 max-w-[150px] truncate">
-                        {acc.bankAccountNumber
-                          ? `${acc.bankName || acc.bankId || ''} · ${acc.bankAccountNumber}`
-                          : '-'}
-                      </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        {acc.status === 'suspended' ? (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-bold">
-                            ລະງັບຊົ່ວຄາວ
+
+                      <td className="px-2 py-2.5 text-center">
+                        {isPrimary ? (
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold whitespace-nowrap">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>ລັອກຫຼັກ</span>
+                          </span>
+                        ) : acc.status === 'suspended' ? (
+                          <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-bold whitespace-nowrap">
+                            ລະງັບ
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold whitespace-nowrap">
                             ໃຊ້ງານໄດ້
                           </span>
                         )}
                       </td>
+
                       <td
                         onClick={(e) => e.stopPropagation()}
-                        className="px-3.5 py-2.5 text-right whitespace-nowrap"
+                        className="px-3 py-2.5 text-right"
                       >
-                        <div className="inline-flex items-center gap-1.5">
-                          {row.hasServerAccount && (
-                            <button
-                              type="button"
-                              onClick={() => setInspectedAccount(acc)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold cursor-pointer"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>ລາຍລະອຽດ</span>
-                            </button>
-                          )}
-                          {canImpersonate && (
-                            <button
-                              type="button"
-                              onClick={() => handleEnterStoreBackend(acc)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shadow-xs"
-                            >
-                              <LogIn className="w-3 h-3" />
-                              <span>ເຂົ້າຫຼັງບ້ານຮ້ານ</span>
-                            </button>
-                          )}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setInspectedAccount(acc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" />
+                          <span>ລາຍລະອຽດ</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1482,7 +1465,11 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
             <div className="px-5 py-4 bg-gradient-to-r from-[#0C4A6E] to-[#0284C7] text-white flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h4 className="font-display text-base sm:text-lg font-extrabold truncate">
-                  {inspectedAccount.displayName} ({inspectedAccount.shopCode || inspectedAccount.adminId})
+                  {inspectedAccount.displayName} (
+                  {isPrimaryAdminRow(inspectedAccount)
+                    ? PRIMARY_ADMIN_MEMBER_ID
+                    : inspectedAccount.shopCode || inspectedAccount.adminId}
+                  )
                 </h4>
                 <p className="text-xs text-sky-100 font-mono-tabular truncate">
                   ໂທ: {inspectedAccount.phone}
@@ -1499,7 +1486,16 @@ export const AdminRolesManagerTab: React.FC<AdminRolesManagerTabProps> = ({
             </div>
 
             <div className="p-5 overflow-y-auto space-y-4 text-xs">
-              {!inspectedAccount.isSuperAdmin && isSuperAdmin && (
+              {isPrimaryAdminRow(inspectedAccount) && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold flex items-center gap-2">
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>
+                    ບັນຊີແອັດມິນຫຼັກ ({PRIMARY_ADMIN_MEMBER_ID}) ຖືກລັອກໄວ້ຖາວອນ — ບໍ່ສາມາດລຶບ ຫຼື ລະງັບໄດ້
+                  </span>
+                </div>
+              )}
+
+              {!isPrimaryAdminRow(inspectedAccount) && isSuperAdmin && (
                 <div className="flex flex-wrap items-center gap-2">
                   {inspectedAccount.role === 'shop_owner' && inspectedAccount.storeId && (
                     <>
