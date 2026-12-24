@@ -1043,7 +1043,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   : 'ເປີດເບິ່ງບິນໃບເສັດທັນທີ';
 
               return (
-                <div className="max-w-2xl mx-auto space-y-4">
+                <div className="max-w-2xl md:max-w-[1360px] md:w-full mx-auto space-y-4">
                   {/* Paid Success Banner — Appears Immediately When Admin Approves */}
                   {isPaid ? (
                     <div className="rounded-3xl p-6 border-2 border-emerald-300 bg-emerald-50/80 text-center space-y-4">
@@ -1553,23 +1553,23 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       </div>
 
                       {/* iPad / Desktop: Stitch-style 2-card layout (Mobile unchanged above) */}
-                      <div className="hidden md:grid md:grid-cols-2 gap-5 lg:gap-6 items-stretch">
+                      <div className="hidden md:grid md:grid-cols-2 gap-6 lg:gap-8 xl:gap-10 items-stretch md:px-2 lg:px-6 xl:px-10 md:py-3">
                         {/* Left card: bank header + QR + account */}
                         <div
                           data-checkout-block="true"
-                          className="rounded-3xl border border-sky-200 bg-white/90 shadow-xs p-5 lg:p-6 flex flex-col min-h-[520px]"
+                          className="rounded-[28px] border border-sky-200 bg-white/95 shadow-[0_18px_50px_-24px_rgba(2,132,199,0.35)] p-6 lg:p-8 xl:p-10 flex flex-col min-h-[640px]"
                         >
                           <div className="flex items-center justify-between gap-3 pb-4 border-b border-sky-100">
                             <div className="flex items-center gap-3 min-w-0">
                               <BankLogo
                                 bankId={adminReceivingBank.bankId}
-                                className="w-11 h-11 shrink-0"
+                                className="w-14 h-14 shrink-0"
                               />
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-900 truncate">
+                                <p className="text-sm lg:text-base font-bold text-slate-900 leading-snug">
                                   {adminReceivingBank.bankFullName}
                                 </p>
-                                <p className="text-[11px] text-slate-500 truncate">
+                                <p className="text-xs text-slate-500 leading-snug">
                                   {adminReceivingBank.bankShortName} · {t.oneTimeScanBadge}
                                 </p>
                               </div>
@@ -1584,7 +1584,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                           </div>
 
                           <div className="flex-1 flex flex-col items-center justify-center gap-3 py-6">
-                            <div className="w-64 h-64 lg:w-72 lg:h-72 bg-white p-4 rounded-3xl border-2 border-sky-200 shadow-sm flex items-center justify-center">
+                            <div className="w-72 h-72 lg:w-[26rem] lg:h-[26rem] xl:w-[30rem] xl:h-[30rem] bg-white p-5 rounded-[28px] border-2 border-sky-200 shadow-sm flex items-center justify-center">
                               {adminReceivingBank.qrImageUrl?.trim() ? (
                                 <img
                                   src={adminReceivingBank.qrImageUrl.trim()}
@@ -1606,7 +1606,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             </p>
                           </div>
 
-                          <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-sky-50/80 border border-sky-100">
+                          <div className="flex flex-col gap-3 p-5 rounded-2xl bg-sky-50/80 border border-sky-100">
                             <div className="min-w-0 text-left">
                               {adminReceivingBank.isConfigured ? (
                                 <>
@@ -1616,7 +1616,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                       {adminReceivingBank.accountName}
                                     </strong>
                                   </p>
-                                  <p className="font-mono-tabular text-lg font-bold text-slate-950 break-all">
+                                  <p className="font-mono-tabular text-2xl lg:text-3xl font-bold text-slate-950 tracking-wide">
                                     {adminReceivingBank.accountNumber}
                                   </p>
                                 </>
@@ -1632,7 +1632,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                                 </p>
                               )}
                             </div>
-                            <div className="flex flex-col gap-1.5 shrink-0">
+                            <div className="grid grid-cols-2 gap-2.5">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1692,13 +1692,13 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                         <form
                           data-checkout-block="true"
                           onSubmit={handleSubmitProof}
-                          className="rounded-3xl border border-sky-200 bg-white/90 shadow-xs p-5 lg:p-6 flex flex-col gap-4 min-h-[520px]"
+                          className="rounded-[28px] border border-sky-200 bg-white/95 shadow-[0_18px_50px_-24px_rgba(2,132,199,0.35)] p-6 lg:p-8 xl:p-10 flex flex-col gap-5 min-h-[640px]"
                         >
-                          <div className="rounded-2xl bg-sky-50 border border-sky-100 text-center py-5 px-4">
+                          <div className="rounded-2xl bg-sky-50 border border-sky-100 text-center py-7 px-4">
                             <p className="text-xs font-semibold text-slate-500">
                               {t.grandTotalLabel}
                             </p>
-                            <p className="font-mono-tabular text-4xl font-bold text-sky-700 mt-1">
+                            <p className="font-mono-tabular text-5xl lg:text-6xl font-bold text-sky-700 mt-1">
                               {formatPrice(pendingOrder.total)}
                             </p>
                             <p className="font-mono-tabular text-[11px] font-semibold text-sky-800 mt-1">
@@ -1706,7 +1706,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                             </p>
                           </div>
 
-                          <div className="space-y-1.5 text-sm text-slate-600">
+                          <div className="space-y-2.5 text-sm lg:text-base text-slate-600">
                             <div className="flex justify-between gap-2">
                               <span>{t.subtotalLabel}</span>
                               <span className="font-mono-tabular font-semibold text-slate-900">
